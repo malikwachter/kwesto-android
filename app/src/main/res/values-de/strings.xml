@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">Quests erledigen, Bosse besiegen.</string>
+
+    <string name="server_title">Dein Server</string>
+    <string name="server_hint">Die Adresse des Kwesto-Servers, auf dem du spielst.</string>
+    <string name="server_label">Server-Adresse</string>
+    <string name="server_placeholder">kwesto.example.com</string>
+    <string name="server_connect">Verbinden</string>
+    <string name="server_version">Server-Version %1$s</string>
+    <string name="server_change">Ändern</string>
+
+    <string name="login_title">Anmelden</string>
+    <string name="login_name">Name</string>
+    <string name="login_password">Passwort</string>
+    <string name="login_go">Los geht\'s</string>
+    <string name="password_show">Passwort zeigen</string>
+    <string name="password_hide">Passwort verbergen</string>
+    <string name="imprint">Impressum</string>
+    <string name="privacy">Datenschutz</string>
+    <string name="logged_out">Du bist abgemeldet.</string>
+
+    <string name="error_address_empty">Bitte gib die Adresse des Servers ein.</string>
+    <string name="error_address_invalid">Das sieht nicht nach einer Web-Adresse aus.</string>
+    <string name="error_https_only">Nur HTTPS-Adressen gehen: Der Server schickt seine Anmeldung nur über HTTPS.</string>
+    <string name="error_unreachable">Der Server ist nicht erreichbar (%1$s). Prüfe die Adresse und deine Verbindung.</string>
+    <string name="error_unknown_name">Dieses Handy kennt den Namen des Servers nicht. Ein Server zu Hause: Ist das Handy in deinem Heimnetz oder per VPN damit verbunden? Auch privates DNS in den Android-Einstellungen kann Namen deines Routers verstecken.</string>
+    <string name="error_local_network_denied">Dein Server ist im lokalen Netz, und Android lässt die App nur mit der Berechtigung „Lokales Netzwerk“ dorthin. Erlaube sie in den App-Einstellungen und versuch es nochmal.</string>
+    <string name="error_certificate">Dem Zertifikat des Servers wird nicht vertraut. Eigene CA? Installiere sie in den Android-Einstellungen (Sicherheit → Verschlüsselung &amp; Anmeldedaten).</string>
+    <string name="error_not_kwesto">Unter dieser Adresse antwortet kein Kwesto-Server.</string>
+    <string name="error_name_password_empty">Bitte gib Name und Passwort ein.</string>
+    <string name="error_wrong_password">Name oder Passwort falsch.</string>
+    <plurals name="error_too_many_logins">
+        <item quantity="one">Zu viele falsche Passwörter. Versuch es in %1$d Minute wieder.</item>
+        <item quantity="other">Zu viele falsche Passwörter. Versuch es in %1$d Minuten wieder.</item>
+    </plurals>
+    <string name="error_server">Der Server hat mit einem Fehler geantwortet (%1$s).</string>
+
+    <string name="no_app_for_link">Keine App kann diesen Link öffnen.</string>
+    <string name="file_saved">Gespeichert.</string>
+    <string name="file_not_saved">Die Datei konnte nicht gespeichert werden.</string>
+    <string name="page_error">Die Seite konnte nicht geladen werden.</string>
+    <string name="retry">Nochmal versuchen</string>
+
+    <string name="mode_login">Anmelden</string>
+    <string name="mode_signup">Neues Konto</string>
+    <string name="signup_title">Konto erstellen</string>
+    <string name="signup_name_hint">Buchstaben, Ziffern und . _ - (bis 30). Andere sehen ihn in der Bestenliste.</string>
+    <string name="signup_password_hint">Mindestens 8 Zeichen.</string>
+    <string name="password_repeat">Passwort wiederholen</string>
+    <string name="signup_go">Abenteuer starten</string>
+    <string name="signup_privacy">Ein Konto speichert deinen Namen und dein Spiel auf diesem Server.</string>
+    <string name="error_name_empty">Bitte wähle einen Namen.</string>
+    <string name="error_name_invalid">Namen dürfen nur Buchstaben A–Z, Ziffern und . _ - haben (bis 30).</string>
+    <string name="error_name_taken">Dieser Name ist schon vergeben.</string>
+    <plurals name="error_password_short">
+        <item quantity="one">Das Passwort braucht mindestens %1$d Zeichen.</item>
+        <item quantity="other">Das Passwort braucht mindestens %1$d Zeichen.</item>
+    </plurals>
+    <plurals name="error_password_long">
+        <item quantity="one">Das Passwort darf höchstens %1$d Zeichen haben.</item>
+        <item quantity="other">Das Passwort darf höchstens %1$d Zeichen haben.</item>
+    </plurals>
+    <string name="error_passwords_differ">Die beiden Passwörter sind nicht gleich.</string>
+    <string name="error_signup_closed">Dieser Server nimmt (gerade) keine neuen Konten an.</string>
+    <plurals name="error_too_many_signups">
+        <item quantity="one">Zu viele neue Konten von hier. Versuch es in %1$d Minute wieder.</item>
+        <item quantity="other">Zu viele neue Konten von hier. Versuch es in %1$d Minuten wieder.</item>
+    </plurals>
+    <string name="code_hint">Für %1$s ist die Zwei-Faktor-Anmeldung an. Gib den 6-stelligen Code aus deiner Authenticator-App ein.</string>
+    <string name="code_recovery_hint">Gib einen der Wiederherstellungscodes für %1$s ein. Jeder funktioniert einmal.</string>
+    <string name="code_label">Code</string>
+    <string name="code_recovery">Wiederherstellungscode</string>
+    <string name="code_back">Zurück</string>
+    <string name="code_use_recovery">Handy weg? Wiederherstellungscode</string>
+    <string name="code_use_app">Code aus der App</string>
+    <string name="error_code_empty">Gib den Code ein.</string>
+    <string name="error_wrong_code">Der Code ist falsch oder wurde schon benutzt.</string>
+    <plurals name="recovery_used">
+        <item quantity="one">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es in ⚙ auf der Seite.</item>
+        <item quantity="other">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es in ⚙ auf der Seite.</item>
+    </plurals>
+    <string name="about">Über</string>
+    <string name="about_title">Über Kwesto Android</string>
+    <string name="about_license">Kwesto Android ist freie Software: Du kannst sie unter den Bedingungen der GNU General Public License, Version 3 oder (nach deiner Wahl) jeder späteren Version, weitergeben und verändern. Sie kommt OHNE JEDE GEWÄHRLEISTUNG.</string>
+    <string name="about_source">Quellcode</string>
+    <string name="about_read_license">Lizenz (GPL-3.0)</string>
+    <string name="about_libraries">Enthaltene Bibliotheken</string>
+    <string name="about_libraries_hint">Die App enthält diese Open-Source-Bibliotheken, jeweils unter der Apache License 2.0.</string>
+    <string name="about_website">Webseite</string>
+    <string name="about_close">Schließen</string>
+    <string name="about_back">Zurück</string>
+</resources>

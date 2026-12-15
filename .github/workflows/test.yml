@@ -1,0 +1,31 @@
+# Builds the app, runs the unit tests and Android lint on every push and pull request,
+# so a red mark shows a problem before it reaches main.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_call:          # the release workflow reuses this one before it builds anything
+
+permissions:
+  contents: read          # only reads the code: a token that can't write anything
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6   # checks the wrapper and caches the downloads
+      - name: Unit tests, lint and a debug build
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Lint report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore

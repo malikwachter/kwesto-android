@@ -1,0 +1,18 @@
+<p>Kwesto turns your to-do list into a pixel adventure: complete quests, fight a boss every evening, raise a pet, find loot – with real consequences when you slack off.</p>
+
+<p>This is the Android app for <b>Kwesto, the to-do game you host yourself</b>. It needs a running Kwesto server (a small container for your home server or VPS). Log in once, natively, and play the game as if it were part of your phone.</p>
+
+<p><b>Features</b></p>
+<ul>
+<li>Native login: your server's address, then name and password</li>
+<li>Checks the address first and shows the server's version</li>
+<li>Create a new account, if the server's admin allows it</li>
+<li>Two-factor login with the code from your authenticator app</li>
+<li>Works with servers in your home network (Android 17: asks for the local network permission)</li>
+<li>The game is always the version your server runs</li>
+<li>Import and export of your game, links open in your browser</li>
+<li>Follows the server's color schemes, dark and light</li>
+<li>German and English</li>
+</ul>
+
+<p><b>Privacy</b>: no trackers, no ads, no Google services. The app only talks to the server you enter. Your password is not stored; the login is the server's own cookie.</p>

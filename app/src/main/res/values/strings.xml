@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Kwesto</string>
+    <string name="tagline">Complete quests, defeat bosses.</string>
+
+    <!-- Step 1: which server -->
+    <string name="server_title">Your server</string>
+    <string name="server_hint">The address of the Kwesto server you play on.</string>
+    <string name="server_label">Server address</string>
+    <string name="server_placeholder">kwesto.example.com</string>
+    <string name="server_connect">Connect</string>
+    <string name="server_version">Server version %1$s</string>
+    <string name="server_change">Change</string>
+
+    <!-- Step 2: log in -->
+    <string name="login_title">Log in</string>
+    <string name="login_name">Name</string>
+    <string name="login_password">Password</string>
+    <string name="login_go">Let\'s go</string>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="imprint">Imprint</string>
+    <string name="privacy">Privacy</string>
+    <string name="logged_out">You are logged out.</string>
+
+    <!-- Errors -->
+    <string name="error_address_empty">Please enter the server\'s address.</string>
+    <string name="error_address_invalid">That doesn\'t look like a web address.</string>
+    <string name="error_https_only">Only HTTPS addresses work: the server sends its login over HTTPS only.</string>
+    <string name="error_unreachable">The server can\'t be reached (%1$s). Check the address and your connection.</string>
+    <string name="error_unknown_name">This phone doesn\'t know the server\'s name. A server at home: is the phone in your home network, or connected to it through a VPN? Private DNS in Android\'s settings can hide names from your router, too.</string>
+    <string name="error_local_network_denied">Your server is in the local network, and Android only lets the app reach it with the "local network" permission. Allow it in the app\'s settings, then try again.</string>
+    <string name="error_certificate">The server\'s certificate isn\'t trusted. Your own CA? Install it in Android\'s settings (Security → Encryption &amp; credentials).</string>
+    <string name="error_not_kwesto">No Kwesto server answers at this address.</string>
+    <string name="error_name_password_empty">Please enter your name and password.</string>
+    <string name="error_wrong_password">Wrong name or password.</string>
+    <plurals name="error_too_many_logins">
+        <item quantity="one">Too many wrong passwords. Try again in %1$d minute.</item>
+        <item quantity="other">Too many wrong passwords. Try again in %1$d minutes.</item>
+    </plurals>
+    <string name="error_server">The server answered with an error (%1$s).</string>
+
+    <!-- In the app -->
+    <string name="no_app_for_link">No app can open this link.</string>
+    <string name="file_saved">Saved.</string>
+    <string name="file_not_saved">Couldn\'t save the file.</string>
+    <string name="page_error">The page couldn\'t be loaded.</string>
+    <string name="retry">Try again</string>
+
+    <!-- Sign-up: only when the server's admin allows it -->
+    <string name="mode_login">Log in</string>
+    <string name="mode_signup">New account</string>
+    <string name="signup_title">Create account</string>
+    <string name="signup_name_hint">Letters, digits and . _ - (up to 30). Others see it on the leaderboard.</string>
+    <string name="signup_password_hint">At least 8 characters.</string>
+    <string name="password_repeat">Repeat password</string>
+    <string name="signup_go">Start the adventure</string>
+    <string name="signup_privacy">Creating an account stores your name and your game on this server.</string>
+    <string name="error_name_empty">Please choose a name.</string>
+    <string name="error_name_invalid">Names may only have letters A–Z, digits and . _ - (up to 30).</string>
+    <string name="error_name_taken">This name is already taken.</string>
+    <plurals name="error_password_short">
+        <item quantity="one">The password needs at least %1$d character.</item>
+        <item quantity="other">The password needs at least %1$d characters.</item>
+    </plurals>
+    <plurals name="error_password_long">
+        <item quantity="one">The password may have at most %1$d character.</item>
+        <item quantity="other">The password may have at most %1$d characters.</item>
+    </plurals>
+    <string name="error_passwords_differ">The two passwords are not the same.</string>
+    <string name="error_signup_closed">This server doesn\'t take new accounts (any more).</string>
+    <plurals name="error_too_many_signups">
+        <item quantity="one">Too many new accounts from here. Try again in %1$d minute.</item>
+        <item quantity="other">Too many new accounts from here. Try again in %1$d minutes.</item>
+    </plurals>
+    <string name="code_hint">Two-factor login is on for %1$s. Type the 6-digit code from your authenticator app.</string>
+    <string name="code_recovery_hint">Type one of the recovery codes for %1$s. Each one works once.</string>
+    <string name="code_label">Code</string>
+    <string name="code_recovery">Recovery code</string>
+    <string name="code_back">Back</string>
+    <string name="code_use_recovery">Phone gone? Recovery code</string>
+    <string name="code_use_app">Code from the app</string>
+    <string name="error_code_empty">Type the code.</string>
+    <string name="error_wrong_code">The code is wrong or was used already.</string>
+    <plurals name="recovery_used">
+        <item quantity="one">Recovery code used. %1$d is left: make new ones in ⚙ on the page.</item>
+        <item quantity="other">Recovery code used. %1$d are left: make new ones in ⚙ on the page.</item>
+    </plurals>
+    <string name="about">About</string>
+    <string name="about_title">About Kwesto Android</string>
+    <string name="about_license">Kwesto Android is free software: you can share and change it under the terms of the GNU General Public License, version 3 or (at your option) any later version. It comes WITHOUT ANY WARRANTY.</string>
+    <string name="about_source">Source code</string>
+    <string name="about_read_license">License (GPL-3.0)</string>
+    <string name="about_libraries">Libraries inside</string>
+    <string name="about_libraries_hint">The app contains these open source libraries, each under the Apache License 2.0.</string>
+    <string name="about_website">Website</string>
+    <string name="about_close">Close</string>
+    <string name="about_back">Back</string>
+</resources>

@@ -1,0 +1,7 @@
+Erste Version.
+- Native Anmeldung: Server-Adresse, dann Name und Passwort
+- Neues Konto erstellen, wenn der Server es erlaubt
+- Zwei-Faktor-Anmeldung: der Code aus deiner Authenticator-App oder ein Wiederherstellungscode
+- Das Spiel in der App, angemeldet; Import und Export, Links öffnen im Browser
+- Server im Heimnetz: fragt nach der Berechtigung für das lokale Netzwerk (Android 17)
+- Deutsch und Englisch, dunkel und hell

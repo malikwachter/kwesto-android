@@ -1,0 +1,202 @@
+# Development
+
+Kotlin, Jetpack Compose for the native screens, a WebView for the game. No server code here:
+the app talks to a Kwesto server like the browser does.
+
+## Build it locally
+
+You need JDK 21 and the Android SDK (Android Studio brings both).
+
+```bash
+./gradlew assembleDebug           # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest       # unit tests
+./gradlew lintDebug               # Android lint
+```
+
+Or open the folder in Android Studio and press Run.
+
+The debug build is called "Kwesto" too, but has its own app id (`de.kwesto.debug`): it installs
+next to the release app. It also accepts plain HTTP, for a local test server:
+
+```bash
+# in the server's folder
+KW_PASSWORD=test KW_COOKIE_SECURE=0 python3 app/server.py
+```
+
+In the Android emulator the computer is `http://10.0.2.2:8080`; on a phone in the same network,
+use the computer's address. Release builds only accept HTTPS.
+
+## How it fits together
+
+```
+MainActivity ──► AppViewModel ──► Screen.Login ──► LoginScreen (Compose)
+                     │                              │ KwestoServer: /api/logged-in, /api/login
+                     │                              ▼
+                     └──────────► Screen.Game ──► GameScreen (WebView with the server's page)
+                                                    └ PAGE_SCRIPT ⇄ bridge "KwestoApp"
+```
+
+The login is the server's own cookie (`kw_session`, HttpOnly, Secure). The native login gets it
+with `POST /api/login` and puts it into the WebView's cookie store; from then on the page uses it
+like in a browser. The app stores the server's address and the name, never the password.
+
+Native login and WebView send the same User-Agent (the WebView's, plus `KwestoAndroid/<version>`),
+so the server lists them as one device in ⚙.
+
+## Files
+
+| File | What's inside | Change it for … |
+|---|---|---|
+| `app/src/main/kotlin/de/kwesto/MainActivity.kt` | the one activity, picks the screen | – |
+| `…/AppViewModel.kt` | state of the app: starting, login (two steps), game; logging in and out | login flow |
+| `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
+| `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up | new native calls |
+| `…/data/Settings.kt` | what the app remembers (server, name), in DataStore | new settings |
+| `…/ui/theme/Theme.kt` | the server's colors (night, parchment) and fonts | look |
+| `…/ui/theme/Pixel.kt` | pixel parts: card, button, link, hero, eye | new pixel parts |
+| `…/ui/login/LoginScreen.kt` | the native login | login look |
+| `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
+| `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
+| `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
+| `…/LocalNetwork.kt` | Android 17's local network permission | – |
+| `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
+| `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
+| `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
+| `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
+| `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
+| `.github/workflows/` | tests on every push, release on every version tag | CI and releases |
+
+## The bridge between page and app
+
+`PAGE_SCRIPT` is put into the server's page after it loaded. It only watches and reports; it
+changes nothing in the game. It talks to the app through `KwestoApp`
+(`WebViewCompat.addWebMessageListener`), which only the server's own origin can reach:
+
+| Message | When | The app … |
+|---|---|---|
+| `logged-out` | the page's own login form shows | clears the cookie, shows the native login |
+| `theme-color` | the page's color scheme changes | colors the area behind the system bars |
+| `download` | the page saves a file (the game export) | asks where to save it |
+| `app-news-seen` | the page's "New in …" popup with the app's news was closed | remembers them as seen |
+| `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
+
+The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
+page (`addDocumentStartJavaScript`): its version, the release notes not seen on this phone yet
+(`news`) and all of them (`changes`). A server that knows the app shows them in its own popup.
+
+New app features that show in the page should go the same way: the page asks what the app can do
+and draws its own parts, the app answers through the bridge.
+
+## Sign-up (needs a server that offers it)
+
+If the server's admin lets anybody create an account, step 2 of the login shows two tabs,
+"Log in" and "New account". The app is ready for it; the server side follows these rules, the same
+as when an admin creates an account (`accounts.create`):
+
+| | |
+|---|---|
+| Offered? | `GET /api/logged-in` answers `"signup": true`. Missing or `false` (every server before it): no tab. |
+| Create | `POST /api/signup` with `{"name": …, "password": …}`, JSON, no Origin header (like the login). |
+| Success | `200 {"ok": true}` and the new account's login cookie (`Set-Cookie: kw_session=…`), role "user": the app goes straight into the game. |
+| Name | `[A-Za-z0-9_.-]{1,30}`, else `400 error.bad_account_name`; taken: `400 error.account_exists` |
+| Password | at least 8, at most 256 characters: `400 error.password_too_short {min}` / `error.password_too_long {max}` |
+| Switched off | `403 error.signup_closed` (a server without it: `404 error.not_found`, treated the same) |
+| Too many | `429 error.too_many_signups {minutes}`, counted per client address |
+
+The app checks name and password against the same rules before sending (`data/Signup.kt`) and asks
+for the password twice. `KwestoServerTest` plays these answers through against a stand-in server.
+
+## Two-factor login
+
+An account can have two-factor login switched on (in ⚙ on the page, it is the server's feature).
+The native login then has a third step, after the password:
+
+| | |
+|---|---|
+| Password alone | `POST /api/login` answers `401 error.code_required` (and sets no cookie): the app shows the code field |
+| With the code | the same request again, with `"code": …` next to name and password: the 6 digits, or a recovery code |
+| Success | `200 {"ok": true}` and the cookie; after a recovery code also `"recovery_left": n` (the app shows it) |
+| Wrong code | `401 error.wrong_code`; a code works only once. Wrong codes count like wrong passwords (`429 error.too_many_logins`). |
+
+The app keeps the password only in memory, for this one extra request, like while it is typed.
+A server without two-factor login never answers `error.code_required`, so nothing changes there.
+
+## License notices
+
+The app is GPL-3.0-or-later; the GPL wants its license, the missing warranty and the way to the
+source code reachable in the app. The About screen (`ui/about/About.kt`) has them, opened from the
+version line on the login screen and from "About the app" in the page's ⚙.
+
+- The source link is `kwesto.sourceUrl` in `gradle.properties` (becomes `BuildConfig.SOURCE_URL`).
+- The license texts are in the APK: `LICENSE` is copied to `assets/licenses/gpl-3.0.txt` at build
+  time, the Apache-2.0 text lives in `app/src/main/assets/licenses/`.
+- `LIBRARIES` in `About.kt` lists what the release APK contains. After adding a dependency, check
+  `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` and add it there, with
+  its license text if it is not Apache-2.0.
+
+## Release notes
+
+Written once per version, in `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt`
+(`en-US` and `de-DE`), plain text: a short line, then a `- ` list. The same text goes to
+
+- F-Droid (it reads these files),
+- the GitHub release (the English one is the release's notes; the tag's text is only its title),
+- the app: the build copies them into the APK (`changelogAssets` in `app/build.gradle.kts`).
+
+After an update the app shows them once, without a popup of its own: a server that knows the app
+puts them into its "New in …" popup, below its own news (one popup, even when both were updated);
+the app's version and history are in ⚙ under the server's. A server older than the app support
+shows none of it (the notes are still on F-Droid and GitHub). A fresh install shows nothing. What was seen is stored on the phone (it's this phone's app, not the account's).
+
+## Security
+
+- Release builds talk HTTPS only (`res/xml/network_security_config.xml`); the debug build also allows HTTP. Trusted are the system's CAs and the ones the owner installed (a home server with its own CA), like in the browser.
+- Links leave the app only for `https`, `http`, `mailto` and `otpauth` (`openOutside`), and only to apps that open links (`CATEGORY_BROWSABLE`).
+- The WebView's Safe Browsing and usage statistics are off (manifest): it only shows the own server, and both would report to the WebView's maker.
+- Answers to the app's own calls are read up to 100 000 characters, so another service at the address can't fill the memory.
+- The password goes to the server once and is not stored. The cookie isn't in any backup
+  (`allowBackup="false"`, `data_extraction_rules.xml`).
+- Links to other sites leave the WebView and open in their own app. No file access for the page.
+- The bridge only listens to the server's own origin, main frame only.
+
+## F-Droid
+
+The app is built to be accepted by F-Droid:
+
+- Only free libraries (AndroidX, Jetpack Compose, Kotlin coroutines), from Google's Maven and Maven Central. No Google Play Services, Firebase, ML Kit, crash reporting or analytics. New libraries must keep it that way.
+- No dependency metadata blob in the APK (`dependenciesInfo` off), no network access besides the server the player enters.
+- `versionName` and `versionCode` are written out in `app/build.gradle.kts`, so F-Droid's update check (tags) can read them.
+- Store texts, icon and changelogs live in `fastlane/metadata/android/` (`en-US`, `de-DE`); `tools/icon.py` also makes the store icon. Screenshots go to `images/phoneScreenshots/`.
+- Release builds are meant to be reproducible: the same source gives the same APK, so F-Droid can publish it with our signature.
+
+## Android 17: local network
+
+A server in the home network (a private address, or a name only the router's DNS knows) needs
+the runtime permission `ACCESS_LOCAL_NETWORK` on Android 17+. Browsers have it, the app asks for
+it: before connecting, the app resolves the server's name; if it leads into the local network
+and the permission is missing, Android's dialog shows first (`LocalNetwork.kt`). A connection
+that fails with `EPERM` asks too. Public servers never see the dialog.
+
+## Branches and releases
+
+- `main` holds only released versions. Work happens in a branch per version, e.g. `release/v0.2`.
+- When a version is done: pull request into `main`, merge, then tag `main` with an annotated tag (`git tag -a v0.2.0 -m "Kwesto Android v0.2.0"`). The tag's text is the release's title; the notes come from the changelog files.
+- Before the tag, in the release branch: set `versionName` and `versionCode` in `app/build.gradle.kts` (`0.2.0` → `200`) and write `fastlane/metadata/android/*/changelogs/<versionCode>.txt` (English and German, short, for F-Droid).
+- The tag starts `.github/workflows/release.yml`: tests, a check that the tag, `versionName`, `versionCode` and the changelog fit together, then the APK, signed, attached to a GitHub release as `kwesto-v0.2.0.apk`.
+- Bug fix for a released version: branch `fix/v0.2.1` from `main`, same way back, then merge it into the running version branch too.
+- Versions follow [Semantic Versioning](https://semver.org/). The version code Android needs: `1.2.3` → `10203` (minor and patch stay below 100).
+
+### The release key
+
+Android only installs an update signed with the same key as the installed app. The key is kept
+in four repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Content |
+|---|---|
+| `KWESTO_KEYSTORE_BASE64` | the keystore file (PKCS12), Base64: `base64 -w0 release.p12` |
+| `KWESTO_KEYSTORE_PASSWORD` | the keystore's password |
+| `KWESTO_KEY_ALIAS` | the key's name in the keystore |
+| `KWESTO_KEY_PASSWORD` | the key's password |
+
+Keep a copy of the keystore and its password outside GitHub. Without it no update can ever be
+installed over the app again; every user would have to uninstall it first.
