@@ -1,0 +1,7 @@
+First version.
+- Native login: server address, then name and password
+- Create a new account, if the server allows it
+- Two-factor login: the code from your authenticator app, or a recovery code
+- The game in the app, logged in; import and export, links open in the browser
+- Servers in the home network: asks for Android 17's local network permission
+- German and English, dark and light

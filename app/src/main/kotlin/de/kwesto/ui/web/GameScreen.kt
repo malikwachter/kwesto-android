@@ -1,0 +1,330 @@
+package de.kwesto.ui.web
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Base64
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.toColorInt
+import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import de.kwesto.AppNews
+import de.kwesto.BuildConfig
+import de.kwesto.R
+import de.kwesto.data.pageInfo
+import de.kwesto.ui.about.AboutDialog
+import de.kwesto.ui.theme.Kwesto
+import de.kwesto.ui.theme.PixelButton
+import de.kwesto.ui.theme.PixelCard
+import org.json.JSONObject
+
+/** A file from the page's export, waiting for the player to pick where it goes. */
+private class PendingDownload(val name: String, val bytes: ByteArray)
+
+/**
+ * The game: the server's own page in a WebView, logged in with the cookie the native login stored.
+ * The app adds what a browser tab would do itself: links to other sites open in the browser,
+ * files can be picked (import) and saved (export), the back button goes back in the page.
+ */
+@Composable
+fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSeen: () -> Unit) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
+    val currentOnNewsSeen by rememberUpdatedState(onNewsSeen)
+
+    // The page's background (its theme-color), behind the status and navigation bar.
+    val night = Kwesto.colors.night
+    var pageColor by remember { mutableStateOf(night) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
+    // A new number makes a new WebView: after its render process died (see onRenderProcessGone).
+    var generation by remember { mutableIntStateOf(0) }
+
+    // Import: the page's <input type="file"> asks, the system's file picker answers.
+    var fileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })   // null = cancelled, the page must hear that too
+        fileCallback = null
+    }
+
+    // Export: the page hands over the file, the player picks the place.
+    var pending by remember { mutableStateOf<PendingDownload?>(null) }
+    val saveFile = rememberLauncherForActivityResult(
+        // Kwesto's only download is the game export, a JSON file.
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        val download = pending
+        pending = null
+        if (uri != null && download != null) {
+            val ok = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(download.bytes) } != null
+            }.getOrDefault(false)
+            toast(context, if (ok) R.string.file_saved else R.string.file_not_saved)
+        }
+    }
+
+    val webView = remember(origin, generation) {
+        createWebView(
+            context = context,
+            origin = origin,
+            onMessage = { message ->
+                when (message.optString("type")) {
+                    "logged-out" -> currentOnLoggedOut()
+                    "app-news-seen" -> currentOnNewsSeen()
+                    "app-about" -> about = true
+                    "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
+                    "download" -> runCatching {
+                        PendingDownload(
+                            name = message.optString("name").ifBlank { "kwesto.json" },
+                            bytes = Base64.decode(message.optString("data"), Base64.DEFAULT),
+                        )
+                    }.getOrNull()?.let {
+                        pending = it
+                        saveFile.launch(it.name)
+                    }
+                }
+            },
+            onHistoryChange = { canGoBack = it },
+            onLoadFailed = { loadFailed = true },
+            onRendererGone = { generation++ },
+            onFileChooser = { callback, types ->
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                pickFile.launch(types)
+            },
+        )
+    }
+    // The app's release notes: globalThis.kwestoApp for the page, set before its scripts run; the
+    // server shows them in its own "New in …" popup (servers without app support simply don't). Renewed when the news were
+    // seen, so a reload doesn't show them again; the page is loaded once, after the first one.
+    val pageInfo = remember(news) { pageInfo(BuildConfig.VERSION_NAME, news.news, news.all) }
+    DisposableEffect(webView, pageInfo) {
+        val handler = if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;", setOf(origin))
+        } else {
+            null
+        }
+        if (webView.url == null) webView.loadUrl("$origin/")
+        onDispose { handler?.remove() }
+    }
+
+    DisposableEffect(webView) {
+        onDispose { webView.destroy() }
+    }
+
+    // In the background the page's timers and animations rest (battery). Back in front, the page
+    // sees itself visible again and fetches the game anew (app.js, "visibilitychange").
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        webView.onPause()
+        webView.pauseTimers()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        webView.resumeTimers()
+        webView.onResume()
+    }
+
+    // Status bar icons dark on a light page (parchment), light on a dark one.
+    LaunchedEffect(pageColor) {
+        activity?.window?.let { window ->
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                val light = pageColor.luminance() > 0.5f
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
+
+    BackHandler(enabled = canGoBack) { webView.goBack() }
+
+    Box(Modifier.fillMaxSize().background(pageColor)) {
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        )
+        if (about) AboutDialog(onDismiss = { about = false })
+        if (loadFailed) {
+            LoadError(
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                onRetry = {
+                    loadFailed = false
+                    webView.reload()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoadError(modifier: Modifier, onRetry: () -> Unit) {
+    PixelCard(modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(R.string.page_error),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Kwesto.colors.text,
+                textAlign = TextAlign.Center,
+            )
+            PixelButton(stringResource(R.string.retry), onRetry)
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+private fun createWebView(
+    context: Context,
+    origin: String,
+    onMessage: (JSONObject) -> Unit,
+    onHistoryChange: (Boolean) -> Unit,
+    onLoadFailed: () -> Unit,
+    onRendererGone: () -> Unit,
+    onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
+): WebView = WebView(context).apply {
+    setBackgroundColor(android.graphics.Color.TRANSPARENT)   // no white flash before the page draws
+    settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true       // the page keeps its look (kw-prefs) in localStorage
+        allowFileAccess = false
+        allowContentAccess = false
+        setSupportMultipleWindows(false)
+        userAgentString = appUserAgent(context)
+    }
+    // The page has its own color schemes: Android must not darken it on top.
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+        WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, false)
+    }
+    // The bridge for PAGE_SCRIPT, only for the server's own page: nothing else can talk to the app.
+    val bridge = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+    // (Checked again right here, not via `bridge`: lint only accepts the check around the call.)
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+        WebViewCompat.addWebMessageListener(this, "KwestoApp", setOf(origin)) { _, message, source, isMainFrame, _ ->
+            if (!isMainFrame || source.toString() != origin) return@addWebMessageListener
+            runCatching { JSONObject(message.data.orEmpty()) }.getOrNull()?.let(onMessage)
+        }
+    }
+
+    webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val url = request.url
+            if (sameOrigin(url, origin)) return false
+            // Everything else (a link in a quest note, a mail link, the two-factor setup's otpauth link)
+            // opens outside, in its own app.
+            openOutside(context, url)
+            return true
+        }
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            onHistoryChange(view.canGoBack())
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            if (bridge && url != null && sameOrigin(url.toUri(), origin)) view.evaluateJavascript(PAGE_SCRIPT, null)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            onHistoryChange(view.canGoBack())
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            // Only when the page itself fails (offline the service worker usually still has it).
+            if (request.isForMainFrame) onLoadFailed()
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            // The page's process crashed or was ended to free memory. Without this the whole app
+            // would close; a new WebView loads the page again.
+            onRendererGone()
+            return true
+        }
+    }
+
+    webChromeClient = object : WebChromeClient() {
+        override fun onShowFileChooser(
+            view: WebView,
+            callback: ValueCallback<Array<Uri>>,
+            params: FileChooserParams,
+        ): Boolean {
+            // The page asks for ".json,application/json": the picker understands only the media types.
+            val types = params.acceptTypes.flatMap { it.split(",") }.map { it.trim() }.filter { "/" in it }
+            onFileChooser(callback, types.ifEmpty { listOf("*/*") }.toTypedArray())
+            return true
+        }
+    }
+}
+
+private fun sameOrigin(url: Uri, origin: String): Boolean {
+    val port = if (url.port == -1) "" else ":${url.port}"
+    return "${url.scheme}://${url.host}$port".equals(origin, ignoreCase = true)
+}
+
+/**
+ * Schemes another app may open: web and mail links, and otpauth:// (the two-factor setup, for the
+ * authenticator app). Nothing else: no intent://, file:// or content:// from a page into the phone.
+ */
+private val OUTSIDE_SCHEMES = setOf("https", "http", "mailto", "otpauth")
+
+internal fun openOutside(context: Context, url: Uri) {
+    if (url.scheme?.lowercase() !in OUTSIDE_SCHEMES) return toast(context, R.string.no_app_for_link)
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, url)
+                .addCategory(Intent.CATEGORY_BROWSABLE)   // only apps that say they open links
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    } catch (_: ActivityNotFoundException) {
+        toast(context, R.string.no_app_for_link)
+    }
+}
+
+private fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+private fun parseColor(value: String): Color? = runCatching { Color(value.trim().toColorInt()) }.getOrNull()

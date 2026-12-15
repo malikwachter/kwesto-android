@@ -1,0 +1,96 @@
+# A new version tag (v1.2.3) on main makes a GitHub release:
+#   1. the tests must pass,
+#   2. the version in app/build.gradle.kts must match the tag; the APK is built and signed with the release key,
+#   3. the release gets the tag's title, the English changelog as notes and the APK (Obtainium finds it there).
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write     # create the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # full history, to check that the tag is on main
+
+      - name: Check that the tag is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Merge the release branch first, then tag main."
+            exit 1
+          fi
+
+      - name: Read the version and the release title from the tag
+        id: meta
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          # The checkout may keep the tag as a plain one; fetch the annotated tags with their texts.
+          git fetch --force --tags origin
+          {
+            echo "title=$(git for-each-ref "refs/tags/$TAG" --format='%(contents:subject)')"
+            echo "version=${TAG#v}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check that the app's version matches the tag
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          grep -q "versionName = \"$VERSION\"" app/build.gradle.kts || {
+            echo "::error::versionName in app/build.gradle.kts is not \"$VERSION\". Set it in the release branch first."; exit 1; }
+          grep -q "versionCode = $CODE\$" app/build.gradle.kts || {
+            echo "::error::versionCode in app/build.gradle.kts is not $CODE (from $VERSION)."; exit 1; }
+          for LOCALE in en-US de-DE; do
+            test -f "fastlane/metadata/android/$LOCALE/changelogs/$CODE.txt" || {
+              echo "::error::fastlane/metadata/android/$LOCALE/changelogs/$CODE.txt is missing."; exit 1; }
+          done
+          # The English changelog is the release's notes (the same text F-Droid and the app show).
+          cp "fastlane/metadata/android/en-US/changelogs/$CODE.txt" notes.md
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build and sign the APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KWESTO_KEYSTORE_BASE64 }}
+          KWESTO_KEYSTORE_PASSWORD: ${{ secrets.KWESTO_KEYSTORE_PASSWORD }}
+          KWESTO_KEY_ALIAS: ${{ secrets.KWESTO_KEY_ALIAS }}
+          KWESTO_KEY_PASSWORD: ${{ secrets.KWESTO_KEY_PASSWORD }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The release key is missing: set the KWESTO_* repository secrets (see docs/development.md)."
+            exit 1
+          fi
+          export KWESTO_KEYSTORE="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$KWESTO_KEYSTORE"' EXIT   # the key leaves the runner's disk even if the build fails
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$KWESTO_KEYSTORE"
+          ./gradlew --no-daemon assembleRelease
+          APK="kwesto-v$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          # Refuse to publish an APK that isn't signed (it couldn't be installed anyway).
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$APKSIGNER" verify "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | grep "SHA-256"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: ${{ steps.meta.outputs.title }}   # via env: the tag's text never becomes part of the script
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$TITLE" --notes-file notes.md "$APK"

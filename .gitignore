@@ -1,0 +1,36 @@
+# Build output: Gradle and Android Studio create it again
+build/
+.gradle/
+.kotlin/
+captures/
+*.apk
+*.aab
+
+# Machine-specific: where the Android SDK lives on this computer
+local.properties
+
+# Signing: the release key lives in the repository secrets only, never in git
+*.jks
+*.keystore
+*.p12
+keystore.properties
+
+# Secrets: passwords/tokens only as environment variables
+.env
+*.env
+
+# Private: AI assistant settings, working notes, own planning
+.claude/
+CLAUDE.md
+STARTPROMPT.md
+IDEEN.md
+IDEAS.md
+planung/
+
+# Editor and system files
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+.DS_Store

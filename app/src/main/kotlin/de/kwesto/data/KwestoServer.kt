@@ -1,0 +1,233 @@
+package de.kwesto.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URI
+import java.net.URL
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
+
+/** What the server says about itself before anyone logs in. */
+data class ServerInfo(
+    /** "0.6.1", or "dev" for a server built without release notes. */
+    val version: String,
+    /** Which of "imprint" and "privacy" the admin filled in. */
+    val legal: List<String>,
+    /** The admin lets anybody create an account here ("signup" in /api/logged-in; older servers: false). */
+    val signup: Boolean = false,
+)
+
+sealed interface CheckResult {
+    data class Ok(val info: ServerInfo) : CheckResult
+    data class Unreachable(val reason: Unreachability) : CheckResult
+    data object Certificate : CheckResult
+    data object NotKwesto : CheckResult
+}
+
+/** What can come back from creating an account (see docs/development.md, "Sign-up"). */
+sealed interface SignupResult {
+    /** [cookie]: the new account is logged in right away, like after a login. */
+    data class Ok(val cookie: String) : SignupResult
+    data object NameTaken : SignupResult
+    data object BadName : SignupResult
+    data class PasswordTooShort(val min: Int) : SignupResult
+    data class PasswordTooLong(val max: Int) : SignupResult
+    /** The admin switched sign-up off meanwhile (or the server doesn't have it). */
+    data object Closed : SignupResult
+    data class Limited(val minutes: Int) : SignupResult
+    data class Unreachable(val reason: Unreachability) : SignupResult
+    data object Certificate : SignupResult
+    data class ServerError(val detail: String) : SignupResult
+}
+
+sealed interface LoginResult {
+    /**
+     * [cookie] is the whole Set-Cookie header, ready for the WebView's cookie store.
+     * [recoveryLeft]: a recovery code was used instead of the 6 digits, this many are left.
+     */
+    data class Ok(val cookie: String, val recoveryLeft: Int? = null) : LoginResult
+    data object WrongPassword : LoginResult
+    /** The password was right, but the account has two-factor login: the code is needed too. */
+    data object CodeRequired : LoginResult
+    data object WrongCode : LoginResult
+    data class Locked(val minutes: Int) : LoginResult
+    data class Unreachable(val reason: Unreachability) : LoginResult
+    data object Certificate : LoginResult
+    data class ServerError(val detail: String) : LoginResult
+}
+
+/** Why a server couldn't be reached, as far as the app can tell. */
+sealed interface Unreachability {
+    /** The name isn't known to this phone's DNS (a home server's name only resolves at home). */
+    data object UnknownName : Unreachability
+    /** Android blocked the connection: local network access isn't allowed (Android 17+). */
+    data object Blocked : Unreachability
+    /** Anything else: offline, timeout, refused. [detail] names the error for the screen. */
+    data class Other(val detail: String) : Unreachability
+}
+
+/** Sorts a failed connection into an [Unreachability]. */
+fun unreachability(error: IOException): Unreachability {
+    val text = generateSequence<Throwable>(error) { it.cause }.joinToString(" ") { it.message.orEmpty() }
+    return when {
+        error is UnknownHostException -> Unreachability.UnknownName
+        "EPERM" in text || "Operation not permitted" in text -> Unreachability.Blocked
+        else -> Unreachability.Other(error.javaClass.simpleName)
+    }
+}
+
+/**
+ * The few server calls the app makes itself, before the WebView takes over.
+ * Everything else (the game) runs in the server's own page.
+ *
+ * [userAgent] is the WebView's plus "KwestoAndroid/…": the server names the login after it in ⚙
+ * ("Kwesto App · Android"), and the WebView sends the same one later, so it is one device there.
+ */
+class KwestoServer(private val userAgent: String) {
+
+    /** Is there a Kwesto server at [origin]? Asks "/api/logged-in", which answers without a login. */
+    suspend fun check(origin: String): CheckResult =
+        call(CheckResult.Certificate, CheckResult::Unreachable) {
+            val response = request("$origin/api/logged-in", body = null)
+            val json = response.json
+            if (response.status != 200 || json == null || !json.has("logged_in")) return@call CheckResult.NotKwesto
+            val legal = json.optJSONArray("legal")
+            CheckResult.Ok(
+                ServerInfo(
+                    version = json.optString("version", "dev"),
+                    legal = List(legal?.length() ?: 0) { legal!!.optString(it) },
+                    signup = json.optBoolean("signup", false),
+                ),
+            )
+        }
+
+    /**
+     * Logs in like the server's own login form does: POST /api/login with name and password. With
+     * two-factor login the server answers the password alone with "error.code_required"; the next
+     * try sends all three together ([code]: the 6 digits from the authenticator app, or a recovery code).
+     */
+    suspend fun login(origin: String, name: String, password: String, code: String? = null): LoginResult =
+        call(LoginResult.Certificate, LoginResult::Unreachable) {
+            val body = JSONObject().put("name", name).put("password", password)
+                .apply { if (code != null) put("code", code) }
+            val response = request("$origin/api/login", body.toString())
+            when (response.error) {
+                "" -> if (response.status == 200) {
+                    val left = response.json?.takeIf { it.has("recovery_left") }?.optInt("recovery_left")
+                    response.sessionCookie?.let { LoginResult.Ok(it, left) } ?: LoginResult.ServerError("no cookie")
+                } else {
+                    LoginResult.ServerError("HTTP ${response.status}")
+                }
+                "error.wrong_password" -> LoginResult.WrongPassword
+                "error.code_required" -> LoginResult.CodeRequired
+                "error.wrong_code" -> LoginResult.WrongCode
+                "error.too_many_logins" -> LoginResult.Locked(response.param("minutes", 5))
+                else -> LoginResult.ServerError(response.error)
+            }
+        }
+
+    /**
+     * Creates an account, if the server's admin allows it: POST /api/signup with name and password.
+     * Like a login, the answer carries the new account's login cookie.
+     */
+    suspend fun signup(origin: String, name: String, password: String): SignupResult =
+        call(SignupResult.Certificate, SignupResult::Unreachable) {
+            val body = JSONObject().put("name", name).put("password", password).toString()
+            val response = request("$origin/api/signup", body)
+            when (response.error) {
+                "" -> if (response.status == 200) {
+                    response.sessionCookie?.let { SignupResult.Ok(it) } ?: SignupResult.ServerError("no cookie")
+                } else {
+                    SignupResult.ServerError("HTTP ${response.status}")
+                }
+                "error.account_exists" -> SignupResult.NameTaken
+                "error.bad_account_name" -> SignupResult.BadName
+                "error.password_too_short" -> SignupResult.PasswordTooShort(response.param("min", PASSWORD_MIN))
+                "error.password_too_long" -> SignupResult.PasswordTooLong(response.param("max", PASSWORD_MAX))
+                "error.signup_closed", "error.not_found" -> SignupResult.Closed
+                "error.too_many_signups" -> SignupResult.Limited(response.param("minutes", 60))
+                else -> SignupResult.ServerError(response.error)
+            }
+        }
+
+    /**
+     * Does the server's name lead into the local network (home network, VPN to it)? Then Android 17+
+     * asks for the "local network" permission first. Unknown names count as not local.
+     */
+    suspend fun isLocal(origin: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val host = URI(origin).host ?: return@withContext false
+            InetAddress.getAllByName(host).any(::isLocalAddress)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** One server call off the main thread; a bad certificate and a failed connection have their own results. */
+    private suspend fun <T> call(certificate: T, unreachable: (Unreachability) -> T, block: () -> T): T =
+        withContext(Dispatchers.IO) {
+            try {
+                block()
+            } catch (_: SSLException) {
+                certificate
+            } catch (e: IOException) {
+                unreachable(unreachability(e))
+            }
+        }
+
+    /** The answer, read once: [json] is null if it isn't JSON, [error] "" if there is no error key. */
+    private class Response(val status: Int, text: String, private val setCookies: List<String>) {
+        val json: JSONObject? = runCatching { JSONObject(text) }.getOrNull()
+        val error: String = json?.optString("error").orEmpty()
+        val sessionCookie: String? get() = findSessionCookie(setCookies)
+        fun param(name: String, default: Int) = json?.optJSONObject("params")?.optInt(name, default) ?: default
+    }
+
+    /** One request: GET without [body], POST with it (as JSON, the only type the server takes). */
+    private fun request(url: String, body: String?): Response {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000          // a wrong password waits 1.5 s on the server
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.setRequestProperty("User-Agent", userAgent)
+            connection.setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                connection.requestMethod = "POST"
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toByteArray()) }
+            }
+            val status = connection.responseCode
+            val stream = if (status >= 400) connection.errorStream else connection.inputStream
+            val text = stream?.bufferedReader()?.use(::readLimited).orEmpty()
+            val cookies = connection.headerFields.entries
+                .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
+                .flatMap { it.value }
+            return Response(status, text, cookies)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private companion object {
+        const val MAX_ANSWER = 100_000   // these answers are tiny; anything bigger isn't Kwesto
+
+        /** At most MAX_ANSWER characters: something else at that address can't fill the phone's memory. */
+        fun readLimited(reader: java.io.Reader): String {
+            val buffer = CharArray(MAX_ANSWER)
+            var length = 0
+            while (length < MAX_ANSWER) {
+                val read = reader.read(buffer, length, MAX_ANSWER - length)
+                if (read < 0) break
+                length += read
+            }
+            return String(buffer, 0, length)
+        }
+    }
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only HTTPS: the server sends its login cookie over HTTPS only anyway.
+     Trusted: the phone's certificate authorities and those the owner added in Android's settings
+     (a home server often has a certificate from its own small CA, which the browser accepts the
+     same way). Debug builds have their own copy (src/debug) that also allows plain HTTP. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="false" tools:ignore="AcceptsUserCertificates">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

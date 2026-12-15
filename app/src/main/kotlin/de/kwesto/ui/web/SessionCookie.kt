@@ -1,0 +1,39 @@
+package de.kwesto.ui.web
+
+import android.content.Context
+import android.webkit.CookieManager
+import android.webkit.WebSettings
+import de.kwesto.BuildConfig
+import de.kwesto.data.SESSION_COOKIE
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+/**
+ * The login lives in one place only: the WebView's cookie store, as the server's own cookie
+ * (HttpOnly, Secure). The native login puts it there; the page uses it like in a browser.
+ * The app never keeps the password.
+ */
+object SessionCookie {
+    private val cookies: CookieManager get() = CookieManager.getInstance()
+
+    fun exists(origin: String): Boolean =
+        cookies.getCookie(origin).orEmpty().split(";").any {
+            val (name, value) = it.split("=", limit = 2).let { p -> p[0].trim() to p.getOrElse(1) { "" }.trim() }
+            name == SESSION_COOKIE && value.isNotEmpty()
+        }
+
+    /** [setCookie] is the server's whole Set-Cookie header (with Path, Max-Age, Secure, HttpOnly). */
+    suspend fun store(origin: String, setCookie: String) {
+        suspendCancellableCoroutine { done -> cookies.setCookie(origin, setCookie) { done.resume(Unit) } }
+        cookies.flush()   // written to disk now, not some time later: survives the app being closed
+    }
+
+    suspend fun clear(origin: String) = store(origin, "$SESSION_COOKIE=; Path=/; Max-Age=0")
+}
+
+/**
+ * The WebView's own User-Agent plus the app's name and version. The server names a login after
+ * it in ⚙ ("Kwesto App · Android"); the native login and the WebView send the same one.
+ */
+fun appUserAgent(context: Context): String =
+    "${WebSettings.getDefaultUserAgent(context)} KwestoAndroid/${BuildConfig.VERSION_NAME}"

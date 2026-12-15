@@ -1,0 +1,51 @@
+# Kwesto for Android
+
+The Android app for [Kwesto](#the-server), the gamified to-do app you host yourself.
+Log in to your own Kwesto server once, natively, and play the game as if it were part of the phone.
+
+## Features
+
+- Native login: enter your server's address, then your name and password
+- Checks the address first: is a Kwesto server there, which version does it run
+- Create a new account right in the app, if the server's admin allows sign-up
+- Two-factor login: asks for the 6-digit code from your authenticator app (or a recovery code), if your account has it switched on
+- The game itself is the server's own page, logged in, always the version your server runs
+- The look follows the server: the status bar takes the page's color scheme
+- Import and export of your game work like in the browser
+- Links in quest notes open in your browser, the back button works in the page
+- Logging out in ⚙ (or a login that ran out) brings you back to the native login
+- German and English, dark and light (follows the phone)
+- Servers in your home network work too (Android 17 asks for the local network permission)
+- Small: one APK of about 1.5 MB, no trackers, no Google services, ready for F-Droid
+
+## Install
+
+Download the APK from the latest release and open it on your phone.
+To get updates automatically, add this repository's address to [Obtainium](https://obtainium.imranr.dev/).
+
+Requirements: Android 8 or newer, and a Kwesto server reachable over **HTTPS**. A certificate from your own
+CA works once that CA is installed on the phone (Android settings → Security → Encryption & credentials).
+
+## The server
+
+The app is a client only: it needs a running Kwesto server (self-hosted, as a container).
+How to host one is described in the server's README.
+
+## How it works
+
+```
+Native login ──POST /api/login──► Kwesto server
+     │ cookie into the WebView's cookie store
+     ▼
+WebView ──► the server's page (the whole game)
+     └─ small bridge: logged out, page color, file export ──► the app
+```
+
+The app never stores your password. The login is the server's own cookie, kept in the WebView like
+in a browser; logging out of this device in ⚙ ends it on the server too.
+
+Development, building and releases: [docs/development.md](docs/development.md)
+
+## License
+
+[GPL-3.0-or-later](LICENSE)
