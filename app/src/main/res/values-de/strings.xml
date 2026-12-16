@@ -90,4 +90,10 @@
     <string name="about_website">Webseite</string>
     <string name="about_close">Schließen</string>
     <string name="about_back">Zurück</string>
+    <string name="crash_title">Kwesto ist abgestürzt</string>
+    <string name="crash_question">Bericht ansehen oder teilen?</string>
+    <string name="crash_show">Bericht ansehen</string>
+    <string name="crash_share">Bericht teilen</string>
+    <string name="crash_close">Schließen</string>
+    <string name="crash_subject">Absturzbericht Kwesto Android</string>
 </resources>

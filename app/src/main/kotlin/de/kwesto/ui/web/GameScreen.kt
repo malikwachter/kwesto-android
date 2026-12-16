@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Base64
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -58,7 +59,9 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.kwesto.AppNews
 import de.kwesto.BuildConfig
+import de.kwesto.CrashCatcher
 import de.kwesto.R
+import de.kwesto.data.RepeatGuard
 import de.kwesto.data.pageInfo
 import de.kwesto.ui.about.AboutDialog
 import de.kwesto.ui.theme.Kwesto
@@ -89,6 +92,9 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
     var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
     // A new number makes a new WebView: after its render process died (see onRenderProcessGone).
     var generation by remember { mutableIntStateOf(0) }
+    val deaths = remember { RepeatGuard() }
+    // Too many deaths in a row: the dead WebView is taken off the screen, the error card shows.
+    var rendererStopped by remember { mutableStateOf(false) }
 
     // Import: the page's <input type="file"> asks, the system's file picker answers.
     var fileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -136,7 +142,11 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
             },
             onHistoryChange = { canGoBack = it },
             onLoadFailed = { loadFailed = true },
-            onRendererGone = { generation++ },
+            onRendererGone = { crashed ->
+                if (crashed) CrashCatcher.webViewCrashed(context)
+                // Dying again and again: stop here instead of reloading forever, the player decides.
+                if (deaths.tooMany(SystemClock.elapsedRealtime())) rendererStopped = true else generation++
+            },
             onFileChooser = { callback, types ->
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
@@ -164,13 +174,18 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
 
     // In the background the page's timers and animations rest (battery). Back in front, the page
     // sees itself visible again and fetches the game anew (app.js, "visibilitychange").
+    // A WebView whose page process died must not be used any more, so the stopped one is left alone.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-        webView.onPause()
-        webView.pauseTimers()
+        if (!rendererStopped) {
+            webView.onPause()
+            webView.pauseTimers()
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        webView.resumeTimers()
-        webView.onResume()
+        if (!rendererStopped) {
+            webView.resumeTimers()
+            webView.onResume()
+        }
     }
 
     // Status bar icons dark on a light page (parchment), light on a dark one.
@@ -187,17 +202,25 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
     BackHandler(enabled = canGoBack) { webView.goBack() }
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-        )
+        if (!rendererStopped) {
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            )
+        }
         if (about) AboutDialog(onDismiss = { about = false })
-        if (loadFailed) {
+        if (loadFailed || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 onRetry = {
+                    if (rendererStopped) {
+                        // A fresh WebView; the old one is destroyed by its DisposableEffect.
+                        rendererStopped = false
+                        generation++
+                    } else {
+                        webView.reload()
+                    }
                     loadFailed = false
-                    webView.reload()
                 },
             )
         }
@@ -226,7 +249,7 @@ private fun createWebView(
     onMessage: (JSONObject) -> Unit,
     onHistoryChange: (Boolean) -> Unit,
     onLoadFailed: () -> Unit,
-    onRendererGone: () -> Unit,
+    onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
 ): WebView = WebView(context).apply {
     setBackgroundColor(android.graphics.Color.TRANSPARENT)   // no white flash before the page draws
@@ -281,8 +304,8 @@ private fun createWebView(
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             // The page's process crashed or was ended to free memory. Without this the whole app
-            // would close; a new WebView loads the page again.
-            onRendererGone()
+            // would close; a new WebView loads the page again. Only a real crash is reported.
+            onRendererGone(detail.didCrash())
             return true
         }
     }

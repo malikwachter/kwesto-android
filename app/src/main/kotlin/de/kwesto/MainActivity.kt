@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
+import de.kwesto.ui.crash.CrashDialog
 import de.kwesto.ui.login.LoginActions
 import de.kwesto.ui.login.LoginScreen
 import de.kwesto.ui.theme.Kwesto
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashCatcher.install(this)   // first, so even a crash while starting is caught
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
@@ -37,6 +39,9 @@ private fun App(model: AppViewModel) {
     val screen by model.screen.collectAsStateWithLifecycle()
     val login by model.login.collectAsStateWithLifecycle()
     val news by model.news.collectAsStateWithLifecycle()
+    val crash by model.crash.collectAsStateWithLifecycle()
+    // Above whichever screen shows: after a crash the app asks once, then plays on as usual.
+    crash?.let { CrashDialog(it, onDone = model::onCrashSeen) }
     when (val current = screen) {
         Screen.Starting -> Box(Modifier.fillMaxSize().background(Kwesto.colors.night))
         Screen.Login -> LoginScreen(

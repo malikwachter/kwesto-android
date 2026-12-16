@@ -24,11 +24,13 @@ import de.kwesto.data.shortAddress
 import de.kwesto.data.unseen
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * A text for the screen: a string resource and its values (so it follows the phone's language).
@@ -93,11 +95,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _news = MutableStateFlow(AppNews())
     val news: StateFlow<AppNews> = _news.asStateFlow()
 
+    /** The report of the last crash, waiting to be looked at once (see [CrashCatcher]). */
+    private val _crash = MutableStateFlow<String?>(null)
+    val crash: StateFlow<String?> = _crash.asStateFlow()
+
     /** What to do again once the local network permission was answered. */
     private var afterPermission: (() -> Unit)? = null
 
     init {
         viewModelScope.launch {
+            _crash.value = withContext(Dispatchers.IO) { CrashCatcher.store(application).load() }
             val saved = settings.load()
             loadNews(saved.newsSeen)
             val origin = saved.origin
@@ -267,6 +274,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (_news.value.news.isEmpty()) return
         _news.update { it.copy(news = emptyList()) }
         viewModelScope.launch { settings.saveNewsSeen(BuildConfig.VERSION_CODE) }
+    }
+
+    /** The crash dialog was closed (after looking or sharing, or not): the report is gone, it asks once. */
+    fun onCrashSeen() {
+        _crash.value = null
+        viewModelScope.launch(Dispatchers.IO) { CrashCatcher.store(getApplication()).clear() }
     }
 
     /** A fresh install has nothing new to tell: everything up to now counts as seen. */

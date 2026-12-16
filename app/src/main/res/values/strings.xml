@@ -96,4 +96,10 @@
     <string name="about_website">Website</string>
     <string name="about_close">Close</string>
     <string name="about_back">Back</string>
+    <string name="crash_title">Kwesto crashed</string>
+    <string name="crash_question">Look at the report or share it?</string>
+    <string name="crash_show">Show report</string>
+    <string name="crash_share">Share report</string>
+    <string name="crash_close">Close</string>
+    <string name="crash_subject">Kwesto Android crash report</string>
 </resources>

@@ -59,6 +59,9 @@ so the server lists them as one device in ⚙.
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
 | `…/LocalNetwork.kt` | Android 17's local network permission | – |
+| `…/CrashCatcher.kt` | catches crashes (app and WebView), writes the report | – |
+| `…/data/CrashReport.kt` | what a crash report says, the file it is kept in, the WebView's restart limit | report content |
+| `…/ui/crash/CrashDialog.kt` | "Kwesto crashed": show or share the report | – |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
@@ -120,6 +123,23 @@ The native login then has a third step, after the password:
 
 The app keeps the password only in memory, for this one extra request, like while it is typed.
 A server without two-factor login never answers `error.code_required`, so nothing changes there.
+
+## Crash reports
+
+No crash reporting service, nothing is sent. A crash stays on the phone:
+
+- `CrashCatcher` becomes Android's handler for uncaught exceptions (first thing in `MainActivity`),
+  writes the report to `noBackupFilesDir/crash-report.txt` and hands the crash on, so the app
+  closes as before. Only the last report is kept, at most 20 000 characters.
+- The report has the app version, the phone (maker, model, Android, WebView version) and the
+  exceptions with their code lines. **No exception messages**: they can hold the player's text,
+  the server's address or a typed password. Nothing about the account, no cookie.
+- The WebView's page process can die on its own (`onRenderProcessGone`). Only a real crash
+  (`didCrash()`) writes a report (no stack trace exists, just that it happened); being ended to
+  free memory doesn't. Either way a new WebView loads the page, but after the third death within
+  a minute the app stops and shows the error card with "Try again".
+- At the next start a dialog asks once: show the report, share it (Android's share menu, plain
+  text) or close. Afterwards the report is deleted.
 
 ## License notices
 
