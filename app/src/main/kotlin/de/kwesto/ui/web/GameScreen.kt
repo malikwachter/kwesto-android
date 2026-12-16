@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Base64
+import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -252,6 +253,10 @@ private fun createWebView(
     onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
 ): WebView = WebView(context).apply {
+    // Without this, Compose gives the WebView WRAP_CONTENT, and the page sees a viewport of almost
+    // no height: 100vh, dvh and the "100%" of fixed popups shrink to nearly nothing, so every
+    // <dialog> (sort menu, questions, quest form) is cut down to a thin strip.
+    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     setBackgroundColor(android.graphics.Color.TRANSPARENT)   // no white flash before the page draws
     settings.apply {
         javaScriptEnabled = true
