@@ -64,7 +64,7 @@ so the server lists them as one device in ⚙.
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
-| `.github/workflows/` | tests on every push, release on every version tag | CI and releases |
+| `.github/workflows/` | tests on every push, release on every version tag or by hand | CI and releases |
 
 ## The bridge between page and app
 
@@ -183,6 +183,7 @@ that fails with `EPERM` asks too. Public servers never see the dialog.
 - When a version is done: pull request into `main`, merge, then tag `main` with an annotated tag (`git tag -a v0.2.0 -m "Kwesto Android v0.2.0"`). The tag's text is the release's title; the notes come from the changelog files.
 - Before the tag, in the release branch: set `versionName` and `versionCode` in `app/build.gradle.kts` (`0.2.0` → `200`) and write `fastlane/metadata/android/*/changelogs/<versionCode>.txt` (English and German, short, for F-Droid).
 - The tag starts `.github/workflows/release.yml`: tests, a check that the tag, `versionName`, `versionCode` and the changelog fit together, then the APK, signed, attached to a GitHub release as `kwesto-v0.2.0.apk`.
+- Without a terminal: on GitHub, **Actions → Release → Run workflow**, branch `main`, version `0.2.0`. The workflow does the same checks and build, then tags `main` itself (`v0.2.0`, "Kwesto Android v0.2.0") and makes the release. It refuses a branch other than `main` and a version that is already tagged.
 - Bug fix for a released version: branch `fix/v0.2.1` from `main`, same way back, then merge it into the running version branch too.
 - Versions follow [Semantic Versioning](https://semver.org/). The version code Android needs: `1.2.3` → `10203` (minor and patch stay below 100).
 
