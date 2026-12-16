@@ -1,12 +1,22 @@
-# A new version tag (v1.2.3) on main makes a GitHub release:
+# Makes a GitHub release of main, started in one of two ways:
+#   - a version tag (v1.2.3, annotated) pushed to main, or
+#   - by hand on GitHub: Actions -> Release -> "Run workflow" on main, with the version (1.2.3).
+#     The workflow then makes the annotated tag itself ("Kwesto Android v1.2.3"), once the APK is built.
+# Either way:
 #   1. the tests must pass,
-#   2. the version in app/build.gradle.kts must match the tag; the APK is built and signed with the release key,
+#   2. the version in app/build.gradle.kts must match; the APK is built and signed with the release key,
 #   3. the release gets the tag's title, the English changelog as notes and the APK (Obtainium finds it there).
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without v (e.g. 0.1.0). Must match app/build.gradle.kts."
+        required: true
+        type: string
 
 jobs:
   tests:
@@ -16,29 +26,50 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     permissions:
-      contents: write     # create the release
+      contents: write     # create the tag (when started by hand) and the release
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # full history, to check that the tag is on main
 
-      - name: Check that the tag is on main
+      - name: Check that it is main
         run: |
           git fetch origin main
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run the release on main (chosen: $GITHUB_REF_NAME). Merge the release branch first."
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::$GITHUB_REF_NAME is not on main. Merge the release branch first, then tag main."
             exit 1
           fi
 
-      - name: Read the version and the release title from the tag
+      - name: Read the version and the release title
         id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}   # via env: typed text never becomes part of the script
         run: |
-          TAG="$GITHUB_REF_NAME"
-          # The checkout may keep the tag as a plain one; fetch the annotated tags with their texts.
+          # The checkout may keep a tag as a plain one; fetch the annotated tags with their texts.
           git fetch --force --tags origin
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_VERSION#v}"
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::\"$INPUT_VERSION\" is not a version like 0.1.0."; exit 1
+            fi
+            TAG="v$VERSION"
+            if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+              echo "::error::$TAG exists already. A new release needs a new version."; exit 1
+            fi
+            TITLE="Kwesto Android $TAG"
+          else
+            TAG="$GITHUB_REF_NAME"
+            VERSION="${TAG#v}"
+            TITLE="$(git for-each-ref "refs/tags/$TAG" --format='%(contents:subject)')"
+          fi
           {
-            echo "title=$(git for-each-ref "refs/tags/$TAG" --format='%(contents:subject)')"
-            echo "version=${TAG#v}"
+            echo "tag=$TAG"
+            echo "title=$TITLE"
+            echo "version=$VERSION"
           } >> "$GITHUB_OUTPUT"
 
       - name: Check that the app's version matches the tag
@@ -88,9 +119,23 @@ jobs:
           "$APKSIGNER" verify --print-certs "$APK" | grep "SHA-256"
           echo "APK=$APK" >> "$GITHUB_ENV"
 
+      - name: Tag main (only when started by hand)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          TITLE: ${{ steps.meta.outputs.title }}
+        run: |
+          # Only now, with a built and signed APK: a failed run leaves no tag behind.
+          # (Pushed with the workflow's own token, so it doesn't start this workflow a second time.)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "$TITLE" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
           TITLE: ${{ steps.meta.outputs.title }}   # via env: the tag's text never becomes part of the script
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$TITLE" --notes-file notes.md "$APK"
+          gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file notes.md "$APK"
