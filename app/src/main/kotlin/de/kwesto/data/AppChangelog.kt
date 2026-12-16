@@ -36,10 +36,14 @@ object AppChangelog {
     }
 }
 
-/** What the page gets as globalThis.kwestoApp (the server's app.js reads it). */
+/**
+ * What the page gets as globalThis.kwestoApp (the server's app.js reads it). vibrate: the app has
+ * the VIBRATE permission, so the page's navigator.vibrate() works in the WebView.
+ */
 fun pageInfo(version: String, news: List<AppRelease>, all: List<AppRelease>): String {
     fun entries(list: List<AppRelease>) = JSONArray(
         list.map { JSONObject().put("version", it.version).put("text", JSONObject(it.texts.toMap())) },
     )
-    return JSONObject().put("version", version).put("news", entries(news)).put("changes", entries(all)).toString()
+    return JSONObject().put("version", version).put("news", entries(news)).put("changes", entries(all))
+        .put("vibrate", true).toString()
 }

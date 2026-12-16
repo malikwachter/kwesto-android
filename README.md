@@ -12,6 +12,7 @@ Log in to your own Kwesto server once, natively, and play the game as if it were
 - The game itself is the server's own page, logged in, always the version your server runs
 - The look follows the server: the status bar takes the page's color scheme
 - Import and export of your game work like in the browser
+- Battles vibrate (boss hit, critical hit, level-up; switch in ⚙) and keep the screen on, with a server from v0.7
 - Links in quest notes open in your browser, the back button works in the page
 - Logging out in ⚙ (or a login that ran out) brings you back to the native login
 - German and English, dark and light (follows the phone)

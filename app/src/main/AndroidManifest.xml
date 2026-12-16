@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 17+: needed to reach a server in the home network (asked only for such a server). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- For the page's navigator.vibrate() (battle and level-up). A normal permission: no dialog. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- allowBackup off: the login cookie is a key to the account and must not end up in a cloud backup. -->
     <application

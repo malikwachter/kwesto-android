@@ -62,6 +62,7 @@ so the server lists them as one device in ⚙.
 | `…/CrashCatcher.kt` | catches crashes (app and WebView), writes the report | – |
 | `…/data/CrashReport.kt` | what a crash report says, the file it is kept in, the WebView's restart limit | report content |
 | `…/ui/crash/CrashDialog.kt` | "Kwesto crashed": show or share the report | – |
+| `…/data/KeepAwake.kt` | how long the screen stays on during a battle | the time |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
@@ -82,10 +83,14 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `download` | the page saves a file (the game export) | asks where to save it |
 | `app-news-seen` | the page's "New in …" popup with the app's news was closed | remembers them as seen |
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
+| `keep-awake` | a battle opened or a turn was played (`on: true`), the battle closed (`on: false`) | keeps the screen on for 2 minutes after the last one (`data/KeepAwake.kt`), only while the app is in front |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
 page (`addDocumentStartJavaScript`): its version, the release notes not seen on this phone yet
 (`news`) and all of them (`changes`). A server that knows the app shows them in its own popup.
+`vibrate: true` says the app has the `VIBRATE` permission: the page's own `navigator.vibrate()`
+then works in the WebView (patterns for boss hit, critical hit and level-up, a switch in the
+page's ⚙). The patterns and the switch are the server's; an older server just doesn't use them.
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.

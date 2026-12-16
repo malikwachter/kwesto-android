@@ -37,6 +37,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -63,11 +64,14 @@ import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
 import de.kwesto.R
 import de.kwesto.data.RepeatGuard
+import de.kwesto.data.keepAwakeLeft
+import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.pageInfo
 import de.kwesto.ui.about.AboutDialog
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 /** A file from the page's export, waiting for the player to pick where it goes. */
@@ -91,6 +95,8 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
     var canGoBack by remember { mutableStateOf(false) }
     var loadFailed by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
+    // During a battle the screen stays on until this time (elapsedRealtime), see data/KeepAwake.kt.
+    var awakeUntil by remember { mutableLongStateOf(0L) }
     // A new number makes a new WebView: after its render process died (see onRenderProcessGone).
     var generation by remember { mutableIntStateOf(0) }
     val deaths = remember { RepeatGuard() }
@@ -129,6 +135,7 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
                     "logged-out" -> currentOnLoggedOut()
                     "app-news-seen" -> currentOnNewsSeen()
                     "app-about" -> about = true
+                    "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
                     "download" -> runCatching {
                         PendingDownload(
@@ -186,6 +193,18 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
         if (!rendererStopped) {
             webView.resumeTimers()
             webView.onResume()
+        }
+    }
+
+    // Keeps the screen on while a battle runs. keepScreenOn belongs to the WebView: Android only
+    // honors it while the view is on screen, so in the background the screen goes dark as usual.
+    // Every new "keep-awake" restarts this effect (a new awakeUntil), which starts the time anew.
+    LaunchedEffect(webView, awakeUntil) {
+        val left = keepAwakeLeft(awakeUntil, SystemClock.elapsedRealtime())
+        webView.keepScreenOn = left > 0
+        if (left > 0) {
+            delay(left)
+            webView.keepScreenOn = false
         }
     }
 
