@@ -9,6 +9,8 @@ package de.kwesto.ui.web
  * - "theme-color": the page's color scheme changed; the app colors the area behind the status bar.
  * - "download": the game's export. The page saves it with a Blob link, which a WebView can't
  *   download; the file goes to the app as Base64, the app asks where to save it.
+ * - "jumps": which `/#go=…` jumps the page knows (`globalThis.kwestoJumps`), an empty list for an
+ *   older server. The app offers its shortcuts and "share to Kwesto" only for those.
  *
  * It only watches and reports, it changes nothing in the game, and does nothing if the bridge
  * is missing (old WebView).
@@ -32,6 +34,9 @@ internal const val PAGE_SCRIPT = """
     new MutationObserver(color).observe(meta, { attributes: true, attributeFilter: ["content"] });
     color();
   }
+
+  const jumps = globalThis.kwestoJumps;
+  send({ type: "jumps", list: Array.isArray(jumps) ? jumps.filter((j) => typeof j === "string") : [] });
 
   const blobs = new Map();
   const createUrl = URL.createObjectURL;

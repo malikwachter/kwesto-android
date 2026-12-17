@@ -63,6 +63,8 @@ so the server lists them as one device in ⚙.
 | `…/data/CrashReport.kt` | what a crash report says, the file it is kept in, the WebView's restart limit | report content |
 | `…/ui/crash/CrashDialog.kt` | "Kwesto crashed": show or share the report | – |
 | `…/data/KeepAwake.kt` | how long the screen stays on during a battle | the time |
+| `…/data/Jump.kt` | shortcuts and shared text as a jump into the page (`/#go=…`) | how shared text is split |
+| `…/AppShortcuts.kt` | the icon's shortcuts, the share target on/off, which intent asks for which jump | new shortcuts |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
@@ -84,6 +86,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-news-seen` | the page's "New in …" popup with the app's news was closed | remembers them as seen |
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
 | `keep-awake` | a battle opened or a turn was played (`on: true`), the battle closed (`on: false`) | keeps the screen on for 2 minutes after the last one (`data/KeepAwake.kt`), only while the app is in front |
+| `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
 page (`addDocumentStartJavaScript`): its version, the release notes not seen on this phone yet
@@ -94,6 +97,22 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
+
+## Shortcuts and sharing (needs a server from v0.8)
+
+The page knows jumps behind the `#` of its address: `/#go=new&title=…&note=…` opens the quest
+form filled in, `/#go=today` the quest list, `/#go=battle` the battle. The `#` part never goes to
+the server, so shared text isn't in its log. The app:
+
+- makes dynamic shortcuts on the icon (long press) for the jumps the page reported (`jumps`). An
+  older server reports none: no shortcuts, and the share target (`.ShareTarget`, an
+  `activity-alias` of `MainActivity`, off in the manifest) stays off.
+- turns text shared from another app (`ACTION_SEND`, `text/plain`) into a new quest: the subject
+  is the title and the text the note; without a subject the first line is the title
+  (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
+- keeps the jump through the login (`AppViewModel.jump`). A running page gets it as a new
+  `location.hash` (no reload, nothing typed is lost); `MainActivity` is `singleTask`, so a share
+  comes to the running app (`onNewIntent`) instead of starting a second one.
 
 ## Sign-up (needs a server that offers it)
 

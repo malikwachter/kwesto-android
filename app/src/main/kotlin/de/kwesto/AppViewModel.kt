@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import de.kwesto.data.AddressProblem
 import de.kwesto.data.AddressResult
 import de.kwesto.data.AppChangelog
+import de.kwesto.data.Jump
 import de.kwesto.data.AppRelease
 import de.kwesto.data.CheckResult
 import de.kwesto.data.KwestoServer
@@ -98,6 +99,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** The report of the last crash, waiting to be looked at once (see [CrashCatcher]). */
     private val _crash = MutableStateFlow<String?>(null)
     val crash: StateFlow<String?> = _crash.asStateFlow()
+
+    /**
+     * A shortcut or a share that the page hasn't done yet (data/Jump.kt). Waits here through the
+     * login: the game screen hands it to the page as soon as it shows.
+     */
+    private val _jump = MutableStateFlow<Jump?>(null)
+    val jump: StateFlow<Jump?> = _jump.asStateFlow()
+
+    fun onJump(jump: Jump?) {
+        if (jump != null) _jump.value = jump
+    }
+
+    fun onJumpDone() {
+        _jump.value = null
+    }
 
     /** What to do again once the local network permission was answered. */
     private var afterPermission: (() -> Unit)? = null

@@ -1,5 +1,6 @@
 package de.kwesto
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -26,11 +27,20 @@ class MainActivity : ComponentActivity() {
         CrashCatcher.install(this)   // first, so even a crash while starting is caught
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Started by a shortcut or a share. Not again after turning the phone (savedInstanceState):
+        // the same intent would jump a second time.
+        if (savedInstanceState == null) model.onJump(AppShortcuts.jumpOf(this, intent))
         setContent {
             KwestoTheme {
                 App(model)
             }
         }
+    }
+
+    /** Kwesto was running already (singleTask in the manifest): the shortcut or share comes here. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        model.onJump(AppShortcuts.jumpOf(this, intent))
     }
 }
 
@@ -40,6 +50,7 @@ private fun App(model: AppViewModel) {
     val login by model.login.collectAsStateWithLifecycle()
     val news by model.news.collectAsStateWithLifecycle()
     val crash by model.crash.collectAsStateWithLifecycle()
+    val jump by model.jump.collectAsStateWithLifecycle()
     // Above whichever screen shows: after a crash the app asks once, then plays on as usual.
     crash?.let { CrashDialog(it, onDone = model::onCrashSeen) }
     when (val current = screen) {
@@ -67,6 +78,8 @@ private fun App(model: AppViewModel) {
             news = news,
             onLoggedOut = { model.onLoggedOut(current.origin) },
             onNewsSeen = model::onNewsSeen,
+            jump = jump,
+            onJumpDone = model::onJumpDone,
         )
     }
 }

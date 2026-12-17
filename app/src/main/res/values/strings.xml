@@ -102,4 +102,9 @@
     <string name="crash_share">Share report</string>
     <string name="crash_close">Close</string>
     <string name="crash_subject">Kwesto Android crash report</string>
+
+    <!-- Long press on the app icon (shortcuts) -->
+    <string name="shortcut_new">New quest</string>
+    <string name="shortcut_today">Today</string>
+    <string name="shortcut_battle">Battle</string>
 </resources>

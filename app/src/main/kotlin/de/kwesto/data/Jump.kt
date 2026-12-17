@@ -1,0 +1,57 @@
+package de.kwesto.data
+
+import java.net.URLEncoder
+
+/**
+ * A jump into one part of the server's page: the shortcuts on the app icon and "share to Kwesto".
+ * The page does the jump itself (`/#go=…`, `jump()` in the server's `app.js`); the app only builds
+ * the address part after the `#`, which never travels to the server.
+ *
+ * `go` is one of [JUMPS]. `title` and `note` only fill in the new quest's form: the player still
+ * taps "Create" there, nothing is made by itself.
+ */
+data class Jump(val go: String, val title: String = "", val note: String = "") {
+    /** The part after `#`, e.g. `go=new&title=Buy+milk`. `+` and `%..` are what the page's URLSearchParams reads. */
+    fun fragment(): String = buildList {
+        add("go=${encode(go)}")
+        if (title.isNotEmpty()) add("title=${encode(title)}")
+        if (note.isNotEmpty()) add("note=${encode(note)}")
+    }.joinToString("&")
+}
+
+/** The jumps the app knows, in the order of the shortcuts. A server lists its own (`globalThis.kwestoJumps`). */
+val JUMPS = listOf("new", "today", "battle")
+
+/** The same limits as the server (`TITLE_MAX`, `NOTE_MAX` in `game.py`); the page cuts again. */
+const val TITLE_MAX = 100
+const val NOTE_MAX = 2000
+
+/** A jump from a shortcut, or null for anything the app doesn't know. */
+fun shortcutJump(go: String?): Jump? = go?.takeIf { it in JUMPS }?.let { Jump(it) }
+
+/**
+ * Text shared from another app becomes a new quest. A subject (a browser shares the page's title)
+ * is the title and the text (the link) the note. Without a subject the first line is the title and
+ * the rest the note; a first line too long for a title stays in the note, nothing is cut away there.
+ * Nothing shared at all: null.
+ */
+fun sharedJump(subject: String?, text: String?): Jump? {
+    val head = subject.orEmpty().trim()
+    val body = text.orEmpty().trim()
+    if (head.isEmpty() && body.isEmpty()) return null
+    if (head.isNotEmpty()) return Jump("new", oneLine(head).take(TITLE_MAX), body.take(NOTE_MAX))
+    val first = body.substringBefore('\n').trim()
+    val rest = body.substringAfter('\n', "").trim()
+    return if (first.length <= TITLE_MAX) {
+        Jump("new", oneLine(first), rest.take(NOTE_MAX))
+    } else {
+        Jump("new", "", body.take(NOTE_MAX))
+    }
+}
+
+/** The jumps of a server's page that the app can offer, from the page's list (missing: none). */
+fun offeredJumps(listed: List<String>): List<String> = JUMPS.filter { it in listed }
+
+private fun oneLine(text: String) = text.replace(Regex("\\s+"), " ")
+
+private fun encode(text: String) = URLEncoder.encode(text, "UTF-8")   // the Charset version needs Android 13

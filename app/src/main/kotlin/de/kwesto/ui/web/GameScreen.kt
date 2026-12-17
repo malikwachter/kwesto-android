@@ -61,7 +61,9 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.kwesto.AppNews
 import de.kwesto.BuildConfig
+import de.kwesto.AppShortcuts
 import de.kwesto.CrashCatcher
+import de.kwesto.data.Jump
 import de.kwesto.R
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.keepAwakeLeft
@@ -72,6 +74,7 @@ import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
 import kotlinx.coroutines.delay
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** A file from the page's export, waiting for the player to pick where it goes. */
@@ -83,11 +86,19 @@ private class PendingDownload(val name: String, val bytes: ByteArray)
  * files can be picked (import) and saved (export), the back button goes back in the page.
  */
 @Composable
-fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSeen: () -> Unit) {
+fun GameScreen(
+    origin: String,
+    news: AppNews,
+    onLoggedOut: () -> Unit,
+    onNewsSeen: () -> Unit,
+    jump: Jump?,
+    onJumpDone: () -> Unit,
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
     val currentOnNewsSeen by rememberUpdatedState(onNewsSeen)
+    val currentOnJumpDone by rememberUpdatedState(onJumpDone)
 
     // The page's background (its theme-color), behind the status and navigation bar.
     val night = Kwesto.colors.night
@@ -135,6 +146,7 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
                     "logged-out" -> currentOnLoggedOut()
                     "app-news-seen" -> currentOnNewsSeen()
                     "app-about" -> about = true
+                    "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
                     "download" -> runCatching {
@@ -172,8 +184,19 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
         } else {
             null
         }
-        if (webView.url == null) webView.loadUrl("$origin/")
         onDispose { handler?.remove() }
+    }
+
+    // The page is loaded once, after the effect above. A shortcut or share (jump) goes behind the #:
+    // with the first load, or later into the shown page, which does it without loading again.
+    LaunchedEffect(webView, jump) {
+        val hash = jump?.let { "#" + it.fragment() }.orEmpty()
+        if (webView.url == null) {
+            webView.loadUrl("$origin/$hash")
+        } else if (jump != null) {
+            webView.evaluateJavascript("location.hash = ${JSONObject.quote(hash)};", null)
+        }
+        if (jump != null) currentOnJumpDone()
     }
 
     DisposableEffect(webView) {
@@ -373,5 +396,8 @@ internal fun openOutside(context: Context, url: Uri) {
 }
 
 private fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+/** The texts in a list from the page; missing (an older server): an empty list. */
+private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { optString(it) }
 
 private fun parseColor(value: String): Color? = runCatching { Color(value.trim().toColorInt()) }.getOrNull()

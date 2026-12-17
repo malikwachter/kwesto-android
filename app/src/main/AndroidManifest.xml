@@ -26,16 +26,33 @@
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
         <!-- configChanges: turning the phone or the keyboard keeps the activity, so the page in
-             the WebView isn't loaded again (and nothing typed there is lost). Compose redraws itself. -->
+             the WebView isn't loaded again (and nothing typed there is lost). Compose redraws itself.
+             singleTask: a shortcut or a share comes to the one running Kwesto (onNewIntent), with
+             its page and anything typed there, instead of starting a second one. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- "Share to Kwesto": text becomes a new quest, filled in, the player confirms.
+             Off until the server's page says it can do that (AppShortcuts.update). -->
+        <activity-alias
+            android:name=".ShareTarget"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>
