@@ -52,9 +52,9 @@ so the server lists them as one device in ⚙.
 | `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
 | `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up, reminders | new native calls |
 | `…/data/Settings.kt` | what the app remembers (server, name), in DataStore | new settings |
-| `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`) and fonts | look |
+| `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`), each with its shape (`SchemeShape`: standard, Rubin, Verlies, Arcade, Handheld, Siegel, Kohle) and fonts | look |
 | `…/data/Scheme.kt` | the scheme ids and the fallback (Glut) | look |
-| `…/ui/theme/Pixel.kt` | pixel parts: card, button, link, hero, eye; pixel art in four tones for Handheld (`toTones`, like `sprites.js`) | new pixel parts |
+| `…/ui/theme/Pixel.kt` | pixel parts: card (`pixelFrame`) and button drawn in the scheme's shape like the page's `html[data-theme]` rules, link, hero, eye; pixel art in four tones for Handheld (`toTones`, like `sprites.js`) | new pixel parts |
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
