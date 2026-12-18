@@ -29,7 +29,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The reminders' moving parts, in one place (the rules of "when" are in data/Reminders.kt):
@@ -73,7 +78,7 @@ object Reminding {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms(context).canScheduleExactAlarms()
 
     suspend fun stop(context: Context) {
-        debug("stop")
+        debug("stop: no reminders, plan and alarm removed")
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
         alarms(context).cancel(alarmIntent(context))
         val settings = Settings(context)
@@ -87,7 +92,7 @@ object Reminding {
             is ReminderFetch.Ok -> {
                 val now = System.currentTimeMillis()
                 val answer = parseReminders(fetch.text, now) ?: return true.also { debug("answer unreadable") }
-                debug("answer: ${answer.reminders.map { "${it.kind} in ${(it.time - now) / 1000} s" }}")
+                debug("plan: " + answer.reminders.joinToString(", ") { "${it.kind} ${clock(it.time)}" }.ifEmpty { "nothing" })
                 val kept = settings.loadReminders()
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
@@ -116,8 +121,9 @@ object Reminding {
         if (fetch == ReminderFetch.LoggedOut || fetch == ReminderFetch.Unsupported) return stop(context)
         val fresh = (fetch as? ReminderFetch.Ok)?.let { parseReminders(it.text, now) }
         val due = dueNow(keptAnswer, fresh, now, kept.shown, kept.seenBattle)
-        debug("alarm: kept ${keptAnswer.reminders.size}, fresh ${fresh?.reminders?.size}, due ${due.map { it.kind }}, " +
-            "allowed ${Notifications.allowed(context)}")
+        debug("ALARM went off: shows " + due.joinToString(", ") { it.kind }.ifEmpty { "nothing (done meanwhile?)" } +
+            (if (fresh == null) ", server not reached: kept plan" else "") +
+            (if (Notifications.allowed(context)) "" else ", BUT notifications are not allowed"))
         due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle) }
         val battle = fresh?.lastAutoBattle?.takeIf { b -> due.any { it.kind == "result" } }?.event
         val answer = fresh ?: keptAnswer
@@ -149,11 +155,20 @@ object Reminding {
         val result = try {
             val cookie = SessionCookie.header(origin) ?: return ReminderFetch.LoggedOut
             KwestoServer(appUserAgent(context)).reminders(origin, cookie)
+        } catch (e: CancellationException) {
+            throw e   // the job was stopped (a newer one replaced it): no error, let it end
         } catch (e: Exception) {
-            debug("fetch error: ${e.javaClass.simpleName}")
+            debug("server: error ${e.javaClass.simpleName}")
             ReminderFetch.Failed
         }
-        debug("fetch: ${result.javaClass.simpleName}")
+        debug(
+            "server: " + when (result) {
+                is ReminderFetch.Ok -> "answered"
+                ReminderFetch.LoggedOut -> "logged out"
+                ReminderFetch.Unsupported -> "has no reminders (older than v0.8)"
+                ReminderFetch.Failed -> "not reached"
+            },
+        )
         return result
     }
 
@@ -163,6 +178,19 @@ object Reminding {
      */
     private fun debug(text: String) {
         if (BuildConfig.DEBUG) Log.i("KwestoReminders", text)
+    }
+
+    /** A time for the log, as a person reads it: "Fri 22:15 (in 10 min)". */
+    private fun clock(time: Long): String {
+        val at = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
+        val seconds = (time - System.currentTimeMillis()) / 1000
+        val left = when {
+            seconds < 0 -> "${-seconds} s ago"
+            seconds < 60 -> "in $seconds s"
+            seconds < 3600 -> "in ${seconds / 60} min"
+            else -> "in ${seconds / 3600} h ${seconds % 3600 / 60} min"
+        }
+        return "${at.format(DateTimeFormatter.ofPattern("EEE HH:mm", Locale.getDefault()))} ($left)"
     }
 
     /**
@@ -175,18 +203,18 @@ object Reminding {
         val intent = alarmIntent(context)
         val alarms = alarms(context)
         if (time == null) {
-            debug("no alarm: nothing ahead")
+            debug("alarm: none, nothing ahead")
             return alarms.cancel(intent)
         }
         try {
             if (exactAllowed(context)) {
-                debug("exact alarm in ${(time - System.currentTimeMillis()) / 1000} s")
+                debug("alarm set: ${clock(time)}, exact")
                 return alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
             }
         } catch (_: SecurityException) {
             // taken back just now: the window below
         }
-        debug("window alarm in ${(time - System.currentTimeMillis()) / 1000} s")
+        debug("alarm set: ${clock(time)}, up to 10 min later (exact alarms not allowed)")
         alarms.setWindow(AlarmManager.RTC_WAKEUP, time, WINDOW, intent)
     }
 
