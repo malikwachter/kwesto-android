@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -12,6 +13,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import de.kwesto.BuildConfig
 import de.kwesto.data.KeptReminders
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.ReminderFetch
@@ -71,6 +73,7 @@ object Reminding {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms(context).canScheduleExactAlarms()
 
     suspend fun stop(context: Context) {
+        debug("stop")
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
         alarms(context).cancel(alarmIntent(context))
         val settings = Settings(context)
@@ -83,7 +86,8 @@ object Reminding {
         return when (val fetch = fetch(context, settings)) {
             is ReminderFetch.Ok -> {
                 val now = System.currentTimeMillis()
-                val answer = parseReminders(fetch.text, now) ?: return true
+                val answer = parseReminders(fetch.text, now) ?: return true.also { debug("answer unreadable") }
+                debug("answer: ${answer.reminders.map { "${it.kind} in ${(it.time - now) / 1000} s" }}")
                 val kept = settings.loadReminders()
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
@@ -112,6 +116,8 @@ object Reminding {
         if (fetch == ReminderFetch.LoggedOut || fetch == ReminderFetch.Unsupported) return stop(context)
         val fresh = (fetch as? ReminderFetch.Ok)?.let { parseReminders(it.text, now) }
         val due = dueNow(keptAnswer, fresh, now, kept.shown, kept.seenBattle)
+        debug("alarm: kept ${keptAnswer.reminders.size}, fresh ${fresh?.reminders?.size}, due ${due.map { it.kind }}, " +
+            "allowed ${Notifications.allowed(context)}")
         due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle) }
         val battle = fresh?.lastAutoBattle?.takeIf { b -> due.any { it.kind == "result" } }?.event
         val answer = fresh ?: keptAnswer
@@ -133,10 +139,30 @@ object Reminding {
         soon(context)
     }
 
+    /**
+     * Only a missing cookie means "logged out". Any error on the way (the WebView's cookie store or
+     * User-Agent in the background) counts as "failed": the plan stays, it is tried again later.
+     * Before, an error here counted as logged out, and stop() threw the whole plan away.
+     */
     private suspend fun fetch(context: Context, settings: Settings): ReminderFetch {
         val origin = settings.load().origin ?: return ReminderFetch.LoggedOut
-        val cookie = runCatching { SessionCookie.header(origin) }.getOrNull() ?: return ReminderFetch.LoggedOut
-        return KwestoServer(appUserAgent(context)).reminders(origin, cookie)
+        val result = try {
+            val cookie = SessionCookie.header(origin) ?: return ReminderFetch.LoggedOut
+            KwestoServer(appUserAgent(context)).reminders(origin, cookie)
+        } catch (e: Exception) {
+            debug("fetch error: ${e.javaClass.simpleName}")
+            ReminderFetch.Failed
+        }
+        debug("fetch: ${result.javaClass.simpleName}")
+        return result
+    }
+
+    /**
+     * A line in Android's log (logcat), only in the debug app: what the reminders did and when.
+     * Never quest titles or the cookie, only kinds, numbers and times.
+     */
+    private fun debug(text: String) {
+        if (BuildConfig.DEBUG) Log.i("KwestoReminders", text)
     }
 
     /**
@@ -148,12 +174,19 @@ object Reminding {
     private fun plan(context: Context, time: Long?) {
         val intent = alarmIntent(context)
         val alarms = alarms(context)
-        if (time == null) return alarms.cancel(intent)
+        if (time == null) {
+            debug("no alarm: nothing ahead")
+            return alarms.cancel(intent)
+        }
         try {
-            if (exactAllowed(context)) return alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
+            if (exactAllowed(context)) {
+                debug("exact alarm in ${(time - System.currentTimeMillis()) / 1000} s")
+                return alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
+            }
         } catch (_: SecurityException) {
             // taken back just now: the window below
         }
+        debug("window alarm in ${(time - System.currentTimeMillis()) / 1000} s")
         alarms.setWindow(AlarmManager.RTC_WAKEUP, time, WINDOW, intent)
     }
 
