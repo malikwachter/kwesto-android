@@ -19,6 +19,7 @@ import de.kwesto.R
 import de.kwesto.data.AutoBattle
 import de.kwesto.data.Reminder
 import de.kwesto.data.ReminderButton
+import de.kwesto.data.StickyView
 import de.kwesto.data.laterChoices
 import de.kwesto.data.reminderButton
 import de.kwesto.data.reminderJump
@@ -119,25 +120,48 @@ object Notifications {
 
     fun cancel(context: Context, reminder: Reminder) = NotificationManagerCompat.from(context).cancel(reminder.key, 1)
 
+    /** Android 16+ can highlight an ongoing notification in the status bar ("live update"). */
+    val canPromote: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+
     /**
-     * The quiet lasting notification "3 open": shown (or its number changed) for [count] > 0, gone at 0.
-     * Ongoing: it stays until the count is 0. Android 14+ lets the player swipe even an ongoing one away,
-     * so swiping tells the app (delete intent) and it comes right back: off only in the settings (by design).
-     * No buttons: tapping opens today's quests. Only a number, so the lock screen may show it as it is.
+     * The lasting notification "right now" ([view] from data/Reminders.kt stickyView, null = gone).
+     * Ongoing: Android 14+ lets the player swipe even an ongoing one away, so swiping tells the app
+     * (delete intent) and it comes right back: off only in the settings (by design). Quest titles only
+     * unlocked, the lock screen gets the public version with numbers. Tapping opens today's quests,
+     * "Fight" while the battle waits. Within the hour of the next time it counts down (chronometer).
      */
-    fun sticky(context: Context, count: Int) {
+    fun sticky(context: Context, view: StickyView?, now: Long) {
         val manager = NotificationManagerCompat.from(context)
-        if (count <= 0 || !allowed(context)) return manager.cancel(STICKY, 1)
+        if (view == null || !allowed(context)) return manager.cancel(STICKY, 1)
         createChannels(context)
-        val text = context.resources.getQuantityString(R.plurals.remind_sticky_text, count, count)
+        val texts = StickyNotification(context, view, now)
         val tap = PendingIntent.getActivity(
             context, STICKY.hashCode(), AppShortcuts.jumpIntent(context, "today"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, channel(STICKY))
+        fun base(title: String) = NotificationCompat.Builder(context, channel(STICKY))
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(text)
+            .setContentTitle(title)
             .setContentIntent(tap)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)   // a new text doesn't make it sound or pop up
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .apply {
+                val countdown = view.countdown
+                setShowWhen(countdown != null)
+                if (countdown != null) setWhen(countdown).setUsesChronometer(true).setChronometerCountDown(true)
+            }
+        val promote = view.sticky.promote && canPromote && texts.chip != null
+        val notification = base(texts.title)
+            .setContentText(texts.text)
+            .setSubText(texts.subText)
+            .setStyle(texts.dayStyle() ?: texts.listStyle())
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(base(texts.publicTitle()).build())
+            .apply {
+                if (view.battleUntil != null) addAction(0, context.getString(R.string.remind_button_fight), jump(context, "battle"))
+                if (promote) setRequestPromotedOngoing(true).setShortCriticalText(texts.chip)
+            }
             .setDeleteIntent(
                 PendingIntent.getBroadcast(
                     context, STICKY.hashCode(),
@@ -145,11 +169,6 @@ object Notifications {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)   // a new number doesn't make it sound or pop up
-            .setShowWhen(false)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .build()
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ||
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
@@ -157,6 +176,12 @@ object Notifications {
             manager.notify(STICKY, 1, notification)
         }
     }
+
+    /** Opens the game at [target] (#go=…), from the lasting notification. */
+    private fun jump(context: Context, target: String) = PendingIntent.getActivity(
+        context, "$STICKY-$target".hashCode(), AppShortcuts.jumpIntent(context, target),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun tapIntent(context: Context, reminder: Reminder) = PendingIntent.getActivity(
         context, reminder.kind.hashCode(), AppShortcuts.jumpIntent(context, reminderJump(reminder.kind)),

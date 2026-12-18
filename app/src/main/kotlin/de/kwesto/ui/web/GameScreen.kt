@@ -219,7 +219,7 @@ fun GameScreen(
     // The app's release notes: globalThis.kwestoApp for the page, set before its scripts run; the
     // server shows them in its own "New in …" popup (servers without app support simply don't). Renewed when the news were
     // seen, so a reload doesn't show them again; the page is loaded once, after the first one.
-    val pageInfo = remember(news) { pageInfo(BuildConfig.VERSION_NAME, news.news, news.all) }
+    val pageInfo = remember(news) { pageInfo(BuildConfig.VERSION_NAME, news.news, news.all, Notifications.canPromote) }
     DisposableEffect(webView, pageInfo) {
         val handler = if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;", setOf(origin))

@@ -165,6 +165,37 @@
         <item quantity="one">%d Quest heute offen</item>
         <item quantity="other">%d Quests heute offen</item>
     </plurals>
+    <string name="remind_sticky_at">%1$s · %2$s</string>
+    <string name="remind_sticky_since">%1$s · seit %2$s</string>
+    <plurals name="remind_sticky_days_over">
+        <item quantity="one">%1$s · %2$d Tag drüber</item>
+        <item quantity="other">%1$s · %2$d Tage drüber</item>
+    </plurals>
+    <string name="remind_sticky_due">%s · Frist heute</string>
+    <string name="remind_sticky_milestone">%s · Zwischenziel heute</string>
+    <string name="remind_sticky_next">Als Nächstes: %1$s %2$s</string>
+    <string name="remind_sticky_battle">Kampf wartet · bis %s</string>
+    <plurals name="remind_sticky_more">
+        <item quantity="one">und %d weitere</item>
+        <item quantity="other">und %d weitere</item>
+    </plurals>
+    <plurals name="remind_sticky_open">
+        <item quantity="one">%d offen</item>
+        <item quantity="other">%d offen</item>
+    </plurals>
+    <string name="remind_sticky_chip_battle">Kampf</string>
+    <string name="remind_sticky_all_done">Alles erledigt</string>
+    <string name="remind_sticky_closed">Tag abgeschlossen</string>
+    <string name="remind_sticky_nothing">Heute nichts offen</string>
+    <string name="remind_sticky_quests">Quests %1$d/%2$d</string>
+    <string name="remind_sticky_earned">+%1$d XP · +%2$d Gold</string>
+    <plurals name="remind_sticky_taps">
+        <item quantity="one">%d-mal Gutes getan</item>
+        <item quantity="other">%d-mal Gutes getan</item>
+    </plurals>
+    <string name="remind_sticky_streak">Serie %d</string>
+    <string name="remind_sticky_boss_safe">Boss morgen: kein Angriff (%1$d/%2$d HP)</string>
+    <string name="remind_sticky_boss">Boss: %1$d/%2$d HP</string>
     <string name="remind_button_done">Erledigt</string>
     <string name="remind_button_fight">Kämpfen</string>
     <string name="remind_button_open">Öffnen</string>

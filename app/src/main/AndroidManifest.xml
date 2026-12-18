@@ -14,6 +14,9 @@
     <!-- Reminders on time ("Alarms & reminders"): Android 12+ lets the player allow it, the app asks
          once. Without it a reminder comes up to 10 minutes late. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Android 16+: the lasting notification may be highlighted in the status bar ("live update"),
+         only if the player switches it on in ⚙. A normal permission, the player can still turn it off. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <!-- allowBackup off: the login cookie is a key to the account and must not end up in a cloud backup. -->
     <application
