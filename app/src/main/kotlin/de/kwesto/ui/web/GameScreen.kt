@@ -184,6 +184,8 @@ fun GameScreen(
                     "app-about" -> about = true
                     // "Advanced" in ⚙'s notifications: Android's own settings (permission, sound per channel).
                     "app-notifications" -> Notifications.openSettings(context)
+                    // Something was saved in the page: a reminder may have a new time.
+                    "changed" -> Reminding.soon(context)
                     // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
                     "scheme" -> currentOnScheme(message.optString("scheme"))
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())

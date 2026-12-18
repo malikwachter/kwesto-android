@@ -94,6 +94,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
 | `keep-awake` | a battle opened or a turn was played (`on: true`), the battle closed (`on: false`) | keeps the screen on for 2 minutes after the last one (`data/KeepAwake.kt`), only while the app is in front |
 | `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
+| `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
@@ -130,8 +131,9 @@ every time (`GET /api/widget`, `game.reminders()` there: day change, battle dead
 the switches per kind in its ⚙); the app knows no game rule.
 
 - **Asking:** WorkManager every 3 hours, only with a network, also when the app is closed
-  (`Reminding.start`, when the game shows), and once soon whenever the player leaves or opens the
-  app (`Reminding.soon`: a daily's new time counts at once). The answer is kept in DataStore
+  (`Reminding.start`, when the game shows), and once soon whenever the page saved something
+  (bridge message `changed`) and the player leaves or opens the app (`Reminding.soon`: a daily's
+  new time counts at once). The answer is kept in DataStore
   (`Settings.saveReminders`): only on the phone, `allowBackup` is off.
 - **One alarm** for the next time (`nextAlarm`). With "Alarms & reminders" allowed
   (`SCHEDULE_EXACT_ALARM`, Android 12+; before that every app may) an exact one

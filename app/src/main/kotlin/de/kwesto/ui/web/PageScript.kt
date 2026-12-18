@@ -15,6 +15,9 @@ package de.kwesto.ui.web
  * - "jumps": which `/#go=…` jumps the page knows (`globalThis.kwestoJumps`), an empty list for an
  *   older server. The app offers its shortcuts and "share to Kwesto" only for those.
  *
+ * - "changed": the page saved something (a successful POST to `/api/…`, at most one message per
+ *   2 seconds). The app asks for the reminders again (reminders/Reminding.kt).
+ *
  * It only watches and reports, it changes nothing in the game, and does nothing if the bridge
  * is missing (old WebView).
  */
@@ -45,6 +48,24 @@ internal const val PAGE_SCRIPT = """
 
   const jumps = globalThis.kwestoJumps;
   send({ type: "jumps", list: Array.isArray(jumps) ? jumps.filter((j) => typeof j === "string") : [] });
+
+  // Something was saved (every change in the game is a POST to /api/…): the app asks for the
+  // reminders again, so a daily's new time counts at once. Several saves in a row: one message.
+  let changed = 0;
+  const pageFetch = globalThis.fetch;
+  globalThis.fetch = function (input, options) {
+    const result = pageFetch.apply(this, arguments);
+    const post = String(options?.method || "GET").toUpperCase() === "POST";
+    const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+    if (post && url.origin === location.origin && url.pathname.startsWith("/api/")) {
+      result.then((response) => {
+        if (!response.ok) return;
+        clearTimeout(changed);
+        changed = setTimeout(() => send({ type: "changed" }), 2000);
+      }, () => {});
+    }
+    return result;
+  };
 
   const blobs = new Map();
   const createUrl = URL.createObjectURL;
