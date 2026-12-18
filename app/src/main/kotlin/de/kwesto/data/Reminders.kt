@@ -52,10 +52,49 @@ data class Reminder(
 data class AutoBattle(val event: Long, val day: String, val result: String, val hp: Int, val hpMax: Int)
 
 /**
- * The quiet lasting notification: [count] quests open today. [until]: the day change (phone's clock),
- * then the count belongs to a new day. null from servers before it was sent.
+ * One quest of "right now", as the server ordered it. [group]: overdue, time, due or anytime.
+ * [reason]: time (a daily's own time, at [time] on the phone's clock), deadline ([days] past it, 0 =
+ * today) or milestone. [check]: the quest the window may check off (7c), null = only open the game.
  */
-data class Sticky(val count: Int, val until: Long?)
+data class StickyItem(
+    val id: Long,
+    val title: String,
+    val group: String,
+    val reason: String?,
+    val time: Long? = null,
+    val days: Int? = null,
+    val check: Long? = null,
+)
+
+/** The day's numbers once nothing is open (or the day is closed): for the celebration. */
+data class DayDone(
+    val quests: Int,
+    val of: Int,
+    val xp: Int,
+    val gold: Int,
+    val taps: Int,
+    val streak: Int,
+    val perfect: Boolean,
+    val bossHp: Int,
+    val bossHpMax: Int,
+    val closed: Boolean,
+)
+
+/**
+ * The lasting notification "right now": [count] quests open today. [until]: the day change (phone's
+ * clock), then it all belongs to a new day; null from servers before it was sent. [items], [more],
+ * [next], [battleUntil], [done], [promote]: since server 0.8, older ones only send the count.
+ */
+data class Sticky(
+    val count: Int,
+    val until: Long?,
+    val items: List<StickyItem> = emptyList(),
+    val more: Int = 0,
+    val next: StickyItem? = null,
+    val battleUntil: Long? = null,
+    val done: DayDone? = null,
+    val promote: Boolean = false,
+)
 
 data class ReminderAnswer(val reminders: List<Reminder>, val lastAutoBattle: AutoBattle?, val sticky: Sticky? = null)
 
@@ -100,11 +139,47 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val battle = json.optJSONObject("last_auto_battle")?.let {
         AutoBattle(it.getLong("event"), it.optString("day"), it.optString("result"), it.optInt("hp"), it.optInt("hp_max"))
     }
-    val sticky = json.optJSONObject("sticky")?.let {
-        Sticky(it.optInt("count", 0), if (it.has("until")) receivedAt + it.getLong("until") * 1000 else null)
-    }
+    val sticky = json.optJSONObject("sticky")?.let { parseSticky(it, receivedAt) }
     ReminderAnswer(reminders, battle, sticky)
 }.getOrNull()
+
+/** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */
+private fun JSONObject.timeOf(key: String, receivedAt: Long): Long? =
+    if (has(key) && !isNull(key)) receivedAt + getLong(key) * 1000 else null
+
+private fun JSONObject.intOrNull(key: String): Int? = if (has(key) && !isNull(key)) getInt(key) else null
+
+private fun parseStickyItem(e: JSONObject, receivedAt: Long) = StickyItem(
+    id = e.getLong("id"),
+    title = e.optString("title"),
+    group = e.optString("group"),
+    reason = if (e.isNull("reason")) null else e.optString("reason"),
+    time = e.timeOf("in", receivedAt),
+    days = e.intOrNull("days"),
+    check = if (e.has("check") && !e.isNull("check")) e.getLong("check") else null,
+)
+
+private fun parseSticky(s: JSONObject, receivedAt: Long): Sticky {
+    val items = s.optJSONArray("items")
+    val done = s.optJSONObject("done")?.let {
+        val boss = it.optJSONObject("boss")
+        DayDone(
+            it.optInt("quests"), it.optInt("of"), it.optInt("xp"), it.optInt("gold"), it.optInt("taps"),
+            it.optInt("streak"), it.optBoolean("perfect"), boss?.optInt("hp") ?: 0, boss?.optInt("hp_max") ?: 0,
+            it.optBoolean("closed"),
+        )
+    }
+    return Sticky(
+        count = s.optInt("count", 0),
+        until = s.timeOf("until", receivedAt),
+        items = List(items?.length() ?: 0) { parseStickyItem(items!!.getJSONObject(it), receivedAt) },
+        more = s.optInt("more", 0),
+        next = s.optJSONObject("next")?.let { parseStickyItem(it, receivedAt) },
+        battleUntil = s.optJSONObject("battle")?.timeOf("until", receivedAt),
+        done = done,
+        promote = s.optBoolean("promote", false),
+    )
+}
 
 /**
  * When the one alarm should go off: the next reminder after [now], or null if there is none.
@@ -112,15 +187,84 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
  * lasting notification is on: its count must be the new day's (the alarm asks the server again).
  */
 fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList()): Long? =
-    ((answer.reminders + later).map { it.time } + listOfNotNull(answer.sticky?.until)).filter { it > now }.minOrNull()
+    ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky)).filter { it > now }.minOrNull()
+
+/** Below this the lasting notification counts down to the next time ("in 20 min"). */
+const val STICKY_COUNTDOWN_MS = 60 * 60_000L
+
+/** How far ahead the server lists timed dailies (STICKY_AHEAD_HOURS): then `next` gets a place. */
+const val STICKY_AHEAD_MS = 3 * 60 * 60_000L
 
 /**
- * What the lasting notification shows: the open quests, or 0 = no notification (switched off, none
- * open, or the day has changed since the answer: yesterday's count would be wrong).
+ * When the lasting notification changes on its own, so the app asks again: the day change, a shown
+ * quest's time (then it is overdue) and an hour before (the countdown starts), the next daily entering
+ * the window, the battle's deadline and an hour before.
  */
-fun stickyCount(answer: ReminderAnswer?, now: Long): Int {
-    val sticky = answer?.sticky ?: return 0
-    return if (sticky.until != null && now >= sticky.until) 0 else sticky.count
+fun stickyWakeUps(sticky: Sticky?): List<Long> {
+    sticky ?: return emptyList()
+    val times = sticky.items.mapNotNull { it.time } + listOfNotNull(sticky.battleUntil)
+    return listOfNotNull(sticky.until) + times + times.map { it - STICKY_COUNTDOWN_MS } +
+        listOfNotNull(sticky.next?.time?.minus(STICKY_AHEAD_MS))
+}
+
+/** What kind of day the lasting notification shows. */
+enum class StickyMood {
+    OPEN,        // quests open: what's next
+    CELEBRATE,   // all done (quests == of): green bar with a star
+    CLOSED,      // the day was closed with quests left: plain, no celebration
+    EMPTY,       // nothing planned today: "nothing open"
+}
+
+/**
+ * What the lasting notification shows at [now], worked out from the kept answer (also offline):
+ * [countdown] = the time it counts down to (the next quest or the battle, within the hour), else null.
+ */
+data class StickyView(
+    val mood: StickyMood,
+    val sticky: Sticky,
+    val battleUntil: Long?,
+    val countdown: Long?,
+)
+
+/**
+ * null = no notification: switched off, a pause day, or the day has changed since the answer
+ * (yesterday's list would be wrong). Old servers send no "done": with nothing open it goes, as before.
+ */
+fun stickyView(answer: ReminderAnswer?, now: Long): StickyView? {
+    val sticky = answer?.sticky ?: return null
+    if (sticky.until != null && now >= sticky.until) return null
+    val battle = sticky.battleUntil?.takeIf { it > now }
+    val done = sticky.done
+    val mood = when {
+        sticky.count > 0 -> StickyMood.OPEN
+        done == null -> if (battle != null) StickyMood.EMPTY else return null
+        done.of > 0 && done.quests >= done.of -> StickyMood.CELEBRATE
+        done.closed -> StickyMood.CLOSED
+        else -> StickyMood.EMPTY
+    }
+    val soon = (sticky.items.mapNotNull { it.time } + listOfNotNull(battle))
+        .filter { it > now && it - now <= STICKY_COUNTDOWN_MS }.minOrNull()
+    return StickyView(mood, sticky, battle, soon)
+}
+
+/** A point on the day bar: [at] minutes into the game day, [missed] = its time has passed (red, else gold). */
+data class BarPoint(val at: Int, val missed: Boolean)
+
+/** The day bar (Android 16): [length] minutes from day change to day change, filled up to [now]. */
+data class DayBar(val length: Int, val now: Int, val points: List<BarPoint>)
+
+/**
+ * The game day as a time axis: it ends at the day change ([Sticky.until]) and began a day before
+ * (a day with a clock change is an hour off, harmless for a bar). Points at the shown quests' times
+ * and the next daily's; all done = full. No day change known (old server): no bar.
+ */
+fun dayBar(view: StickyView, now: Long): DayBar? {
+    val end = view.sticky.until ?: return null
+    val start = end - 24 * 60 * 60_000L
+    fun minutes(t: Long) = ((t.coerceIn(start, end) - start) / 60_000L).toInt()
+    if (view.mood == StickyMood.CELEBRATE) return DayBar(minutes(end), minutes(end), emptyList())
+    val times = (view.sticky.items + listOfNotNull(view.sticky.next)).mapNotNull { it.time }.filter { it in start..end }
+    return DayBar(minutes(end), minutes(now), times.distinct().sorted().map { BarPoint(minutes(it), it <= now) })
 }
 
 /** Kinds that only tell something: nothing to do later. */

@@ -71,6 +71,7 @@ so the server lists them as one device in ⚙.
 | `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off | when a reminder shows |
 | `…/reminders/Reminding.kt` | reminders: asking every few hours (WorkManager), the one alarm, start and stop | timing |
 | `…/reminders/Notifications.kt` | reminders: channels in groups, the texts of each kind, lock screen version, Android's settings | new kinds, wording order |
+| `…/reminders/StickyNotification.kt` | the lasting display "right now": its lines, celebration, day bar (Android 16) or list, status bar chip | wording, colors of the bar |
 | `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm, the "done" button and the phone's restart | – |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
@@ -105,6 +106,7 @@ page (`addDocumentStartJavaScript`): its version, the release notes not seen on 
 then works in the WebView (patterns for boss hit, critical hit and level-up, a switch in the
 page's ⚙). The patterns and the switch are the server's; an older server just doesn't use them.
 `reminders: true` says the app sends reminders: the page then shows "Advanced" in its ⚙.
+`promote: true` (Android 16+ only) shows the switch "highlight in the status bar" there.
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
@@ -173,13 +175,32 @@ the switches per kind in its ⚙); the app knows no game rule.
   `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
   (done %, streak, boss HP without its name: boss names live in the page; no "later", it is news).
   Kinds the server may add later are left out.
-- **Lasting display** (`sticky`, channel quiet, `IMPORTANCE_LOW`): an ongoing notification "3 quests
-  open today", without buttons, tapping opens today. Updated after every answer and every alarm
-  (`Notifications.sticky`), gone at 0, when switched off or logged out. Its `until` (the day change)
-  is one more time for the one alarm (`nextAlarm`), so the count becomes the new day's; offline past
-  it the count is unknown and the notification goes (`stickyCount`). Android 14+ lets the player swipe
-  even an ongoing notification away: its delete intent (`ReminderReceiver.ACTION_STICKY_GONE`) shows it
-  again at once from the kept answer (`Reminding.stickyAgain`). It goes only with its switch in ⚙.
+- **Lasting display "right now"** (`sticky`, channel quiet, `IMPORTANCE_LOW`): an ongoing notification
+  with what to do next today. The server picks and orders the quests (`sticky.items`, groups and places),
+  the app only reads them (`Sticky`, `StickyItem`, `DayDone` in `data/Reminders.kt`) and decides the
+  mood at the moment (`stickyView`, also offline from the kept answer): **open** (the first line as
+  title, the second and "and 3 more" below, "Next: 21:15 …" when nothing presses), **celebrate** (only
+  when `done.quests == done.of > 0`: quests, XP and gold, good deeds, streak, boss tomorrow),
+  **closed** (closed with quests left, plain) and **empty** ("nothing open today", also 0 of 0). A
+  waiting battle is the first line, with a "Fight" button. Quest titles only unlocked (public version
+  with numbers). Within the hour of the next time (quest or battle) it counts down (chronometer,
+  `StickyView.countdown`). Texts and look in `reminders/StickyNotification.kt`.
+- **Day bar** (Android 16+, `ProgressStyle`, `dayBar`): the game day as a time axis from day change to
+  day change, filled up to now, points at the shown quests' times (red = missed, gold = to come), the
+  pointer an emerald pixel diamond (`ic_day_tracker`), all done: full and green with a pixel star
+  (`ic_day_star`). Older Android: a list (`InboxStyle`, up to 9 lines, the count on top).
+- **Wake-ups** (`stickyWakeUps`, part of `nextAlarm`): the day change, every shown time and an hour
+  before (countdown), the next daily entering the server's 3-hour window, the battle's deadline and an
+  hour before. Each alarm asks the server again, so the list changes as the day goes on. Offline past
+  the day change the list is unknown and the notification goes. Old servers without `items`: only the
+  count, gone at 0, as before.
+- **Live update** (Android 16+): the page shows the switch "highlight in the status bar" only if the
+  app says `kwestoApp.promote` (`pageInfo`). The account's choice comes back as `sticky.promote`; then
+  `setRequestPromotedOngoing` and a short chip text ("4 open", "Battle"), not for celebrate, closed or
+  empty. Permission `POST_PROMOTED_NOTIFICATIONS` (normal, the player can still turn it off in Android).
+- Android 14+ lets the player swipe even an ongoing notification away: its delete intent
+  (`ReminderReceiver.ACTION_STICKY_GONE`) shows it again at once from the kept answer
+  (`Reminding.stickyAgain`). It goes only with its switch in ⚙. Tapping opens today (7c: the window).
 - `LaterActivity` reads the kept scheme (`Settings.loadScheme`) before it draws, so it looks like the game.
 
 ## Sign-up (needs a server that offers it)

@@ -40,12 +40,14 @@ object AppChangelog {
  * What the page gets as globalThis.kwestoApp (the server's app.js reads it). vibrate: the app has
  * the VIBRATE permission, so the page's navigator.vibrate() works in the WebView.
  */
-fun pageInfo(version: String, news: List<AppRelease>, all: List<AppRelease>): String {
+fun pageInfo(version: String, news: List<AppRelease>, all: List<AppRelease>, promote: Boolean = false): String {
     fun entries(list: List<AppRelease>) = JSONArray(
         list.map { JSONObject().put("version", it.version).put("text", JSONObject(it.texts.toMap())) },
     )
     return JSONObject().put("version", version).put("news", entries(news)).put("changes", entries(all))
         .put("vibrate", true)
         // The page shows "Advanced" (Android's notification channels) in ⚙ only for an app that sends reminders.
-        .put("reminders", true).toString()
+        .put("reminders", true)
+        // The switch "highlight in the status bar" only where Android can (16+: live updates).
+        .put("promote", promote).toString()
 }
