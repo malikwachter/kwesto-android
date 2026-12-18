@@ -122,6 +122,12 @@
     <string name="channel_overdue">Project overdue</string>
     <string name="channel_week_goal">Weekly goal tight</string>
 
+    <!-- Reminders: asked once for exact alarms; Android's own name of the permission in quotes -->
+    <string name="exact_title">Reminders on time</string>
+    <string name="exact_text">For reminders to come at their time, Kwesto needs Android\'s permission \"Alarms &amp; reminders\". Without it they come up to 10 minutes late.</string>
+    <string name="exact_allow">Allow</string>
+    <string name="exact_later">Not now</string>
+
     <!-- Reminders: the notifications. "public" = on the lock screen, numbers only, no quest titles -->
     <string name="remind_daily_title">Time for your daily</string>
     <plurals name="remind_daily_public">

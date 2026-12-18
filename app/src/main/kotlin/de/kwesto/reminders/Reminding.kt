@@ -4,8 +4,10 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -39,6 +41,8 @@ object Reminding {
     private const val WORK = "reminders"
     private const val HOURS_BETWEEN = 3L   // the server looks 36 hours ahead: plenty of room for a missed one
     private const val ALARM_WAIT = 6_000L  // an alarm's receiver has 10 seconds in all
+    private const val WORK_SOON = "reminders-soon"
+    private const val WINDOW = 10 * 60_000L   // without exact alarms; Android makes shorter windows 10 minutes anyway
 
     fun start(context: Context) {
         val request = PeriodicWorkRequestBuilder<ReminderWorker>(HOURS_BETWEEN, TimeUnit.HOURS)
@@ -48,13 +52,23 @@ object Reminding {
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
-    /** Ask once soon, e.g. after the phone started again (the periodic work may be hours away). */
+    /**
+     * Ask once soon: after the phone started again, or when the player leaves or opens the app (the
+     * periodic work may be hours away). REPLACE: asked again and again, it still runs only once.
+     */
     fun soon(context: Context) {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        WorkManager.getInstance(context).enqueue(request)
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK_SOON, ExistingWorkPolicy.REPLACE, request)
     }
+
+    /**
+     * May the app set exact alarms? Android 12+ asks the player ("Alarms & reminders"), before that
+     * every app may. Without it a reminder comes up to [WINDOW] late.
+     */
+    fun exactAllowed(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms(context).canScheduleExactAlarms()
 
     suspend fun stop(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
@@ -126,12 +140,21 @@ object Reminding {
     }
 
     /**
-     * Only ever one alarm: the next time. setAndAllowWhileIdle goes off even when the phone sleeps
-     * deeply, a few minutes late at most, and needs no permission (an exact alarm would).
+     * Only ever one alarm: the next time. With the player's permission an exact one, which goes off
+     * on time even when the phone sleeps deeply. Without it a window of [WINDOW]: no permission
+     * needed, but in deep sleep Android may wait longer. (An inexact alarm, setAndAllowWhileIdle,
+     * may wait up to 3/4 of the time until it: hours for a reminder planned in the morning.)
      */
     private fun plan(context: Context, time: Long?) {
         val intent = alarmIntent(context)
-        if (time == null) alarms(context).cancel(intent) else alarms(context).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
+        val alarms = alarms(context)
+        if (time == null) return alarms.cancel(intent)
+        try {
+            if (exactAllowed(context)) return alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
+        } catch (_: SecurityException) {
+            // taken back just now: the window below
+        }
+        alarms.setWindow(AlarmManager.RTC_WAKEUP, time, WINDOW, intent)
     }
 
     private fun alarms(context: Context) = context.getSystemService(AlarmManager::class.java)

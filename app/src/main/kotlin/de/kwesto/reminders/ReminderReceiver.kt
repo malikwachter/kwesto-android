@@ -9,14 +9,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Hears the reminder alarm, and the phone's start and an app update (both make Android forget
- * alarms). A receiver may only work for a few seconds: goAsync() keeps it alive until the short
+ * Hears the reminder alarm, the phone's start and an app update (both make Android forget
+ * alarms), and the player allowing exact alarms. A receiver may only work for a few seconds: goAsync() keeps it alive until the short
  * question to the server is answered, at most [LIMIT].
  */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
-        if (action != ACTION_ALARM && action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (action != ACTION_ALARM && action !in REPLAN) return
         val app = context.applicationContext
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -33,6 +33,12 @@ class ReminderReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_ALARM = "de.kwesto.action.REMIND"
+        /** The alarm is set again: after a restart, an update, and when exact alarms were just allowed. */
+        private val REPLAN = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",   // Android 12+
+        )
         private const val LIMIT = 9_000L   // Android ends a receiver after 10 seconds
     }
 }

@@ -116,6 +116,12 @@
     <string name="channel_overdue">Projekt überfällig</string>
     <string name="channel_week_goal">Wochenziel knapp</string>
 
+    <!-- Erinnerungen: einmal nach genauen Alarmen fragen; Androids eigener Name der Erlaubnis in Anführungszeichen -->
+    <string name="exact_title">Pünktliche Erinnerungen</string>
+    <string name="exact_text">Damit Erinnerungen zur eingestellten Zeit kommen, braucht Kwesto die Android-Erlaubnis „Wecker und Erinnerungen“. Ohne sie kommen sie bis zu 10 Minuten später.</string>
+    <string name="exact_allow">Erlauben</string>
+    <string name="exact_later">Nicht jetzt</string>
+
     <!-- Erinnerungen: die Benachrichtigungen. „public“ = Sperrbildschirm, nur Zahlen, keine Quest-Titel -->
     <string name="remind_daily_title">Zeit für dein Daily</string>
     <plurals name="remind_daily_public">

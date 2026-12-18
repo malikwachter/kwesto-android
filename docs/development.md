@@ -72,6 +72,7 @@ so the server lists them as one device in ⚙.
 | `…/reminders/Reminding.kt` | reminders: asking every few hours (WorkManager), the one alarm, start and stop | timing |
 | `…/reminders/Notifications.kt` | reminders: channels in groups, the texts of each kind, lock screen version, Android's settings | new kinds, wording order |
 | `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm and the phone's restart | – |
+| `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
@@ -129,10 +130,14 @@ every time (`GET /api/widget`, `game.reminders()` there: day change, battle dead
 the switches per kind in its ⚙); the app knows no game rule.
 
 - **Asking:** WorkManager every 3 hours, only with a network, also when the app is closed
-  (`Reminding.start`, when the game shows). The answer is kept in DataStore (`Settings.saveReminders`):
-  only on the phone, `allowBackup` is off.
-- **One alarm** for the next time (`nextAlarm`), with `AlarmManager.setAndAllowWhileIdle`: it goes
-  off in deep sleep too, a few minutes late at most, and needs no permission (an exact alarm would).
+  (`Reminding.start`, when the game shows), and once soon whenever the player leaves or opens the
+  app (`Reminding.soon`: a daily's new time counts at once). The answer is kept in DataStore
+  (`Settings.saveReminders`): only on the phone, `allowBackup` is off.
+- **One alarm** for the next time (`nextAlarm`). With "Alarms & reminders" allowed
+  (`SCHEDULE_EXACT_ALARM`, Android 12+; before that every app may) an exact one
+  (`setExactAndAllowWhileIdle`), on time even in deep sleep. Without it `setWindow` with 10 minutes,
+  which deep sleep may delay. Not `setAndAllowWhileIdle`: inexact alarms may wait up to 3/4 of the
+  time until them, hours for a reminder planned in the morning.
   Each entry's time is "when the answer came + `in`", so the phone's time zone and the server's
   time travel (dev mode) don't matter.
 - **When it goes off** (`ReminderReceiver`, `Reminding.alarm`): ask again (6 s at most) and show only
@@ -141,12 +146,14 @@ the switches per kind in its ⚙); the app knows no game rule.
   nothing shows. "Battle result" shows only for a new auto battle of that day (the app remembers the
   newest event id; the first answer ever only remembers it).
 - **Restart and update:** Android forgets alarms; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` set it
-  again from the kept answer and ask once soon.
+  again from the kept answer and ask once soon. So does allowing exact alarms
+  (`SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`).
 - **Channels** per kind, in groups like the page's switches (Day plan, Battle, Deadlines and goals).
   Sound and importance are the player's, in Android. The lock screen shows numbers only
   (`setPublicVersion`), quest titles only unlocked. Tapping opens `#go=battle` or `#go=today`.
 - **Permission** (Android 13+): asked once, when the game shows and the server has reminders. After
-  a "no" only through ⚙ → "Advanced" (Android's settings).
+  a "no" only through ⚙ → "Advanced" (Android's settings). With notifications allowed, the app asks
+  once more for exact alarms (`ExactAlarmDialog`: Android has no dialog for it, only a settings page).
 - **Logged out (401)** or a server without reminders (404): nothing kept, no alarm, no asking until
   the next login.
 - Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,

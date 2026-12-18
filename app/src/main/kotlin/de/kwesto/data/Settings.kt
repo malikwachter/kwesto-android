@@ -33,6 +33,7 @@ class Settings(private val context: Context) {
     private val shownKey = stringSetPreferencesKey("reminders_shown")
     private val battleKey = longPreferencesKey("battle_seen")
     private val askedKey = booleanPreferencesKey("notify_asked")
+    private val exactKey = booleanPreferencesKey("exact_asked")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -66,6 +67,13 @@ class Settings(private val context: Context) {
 
     suspend fun saveNotifyAsked() {
         context.dataStore.edit { it[askedKey] = true }
+    }
+
+    /** Asked for exact alarms ("Alarms & reminders", Android 12+) once already: never again by itself. */
+    suspend fun exactAsked(): Boolean = context.dataStore.data.first()[exactKey] == true
+
+    suspend fun saveExactAsked() {
+        context.dataStore.edit { it[exactKey] = true }
     }
 
     suspend fun saveNewsSeen(code: Int) {

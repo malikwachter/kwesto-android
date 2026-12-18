@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,6 +79,7 @@ import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -145,14 +147,29 @@ fun GameScreen(
 
     // Reminders: logged in now, so the app starts asking the server (reminders/Reminding.kt). If the
     // server has them (v0.8+), Android 13+ asks once for the permission; after a "no" only ⚙ "Advanced".
-    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // Then, with notifications allowed, once more for exact alarms ("Alarms & reminders", Android 12+).
+    val scope = rememberCoroutineScope()
+    var askExact by remember { mutableStateOf(false) }
+    suspend fun maybeAskExact() {
+        val settings = Settings(context)
+        if (Notifications.allowed(context) && !Reminding.exactAllowed(context) && !settings.exactAsked()) {
+            settings.saveExactAsked()
+            askExact = true
+        }
+    }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scope.launch { maybeAskExact() }
+    }
     LaunchedEffect(origin) {
         Reminding.start(context)
         val settings = Settings(context)
+        if (!Reminding.refresh(context)) return@LaunchedEffect
         // allowed() is always true below Android 13: there is nothing to ask there.
-        if (Reminding.refresh(context) && !Notifications.allowed(context) && !settings.notifyAsked()) {
+        if (!Notifications.allowed(context) && !settings.notifyAsked()) {
             settings.saveNotifyAsked()
             askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            maybeAskExact()
         }
     }
 
@@ -229,13 +246,17 @@ fun GameScreen(
     // In the background the page's timers and animations rest (battery). Back in front, the page
     // sees itself visible again and fetches the game anew (app.js, "visibilitychange").
     // A WebView whose page process died must not be used any more, so the stopped one is left alone.
+    // Reminders: leaving the app, the player may just have changed something (a daily's time), and
+    // coming back, something may have changed on another device: ask the server again soon.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        Reminding.soon(context)
         if (!rendererStopped) {
             webView.onPause()
             webView.pauseTimers()
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        Reminding.soon(context)
         if (!rendererStopped) {
             webView.resumeTimers()
             webView.onResume()
@@ -275,6 +296,7 @@ fun GameScreen(
             )
         }
         if (about) AboutDialog(onDismiss = { about = false })
+        if (askExact) ExactAlarmDialog(onDone = { askExact = false })
         if (loadFailed || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
