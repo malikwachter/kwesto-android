@@ -25,8 +25,15 @@ data class Reminder(
     val time: Long,
     val count: Int,
     val titles: List<String>,
-    /** "evening": the streak at risk, in days (0 = none). */
+    /** "evening": the streak at risk, in days (0 = none). "review": the streak now. */
     val streak: Int = 0,
+    /** "morning": deadlines today, and whether a battle waits. */
+    val deadlines: Int = 0,
+    val battle: Boolean = false,
+    /** "review": percent done of the week's settled days (null: none settled yet), the boss's HP (max 0 = no boss). */
+    val rate: Int? = null,
+    val bossHp: Int = 0,
+    val bossHpMax: Int = 0,
     /** "hp": the hero's HP, and the most there can be. */
     val hp: Int = 0,
     val hpMax: Int = 0,
@@ -44,13 +51,18 @@ data class Reminder(
 /** The newest auto battle, for "battle result". [event] grows with every new one. */
 data class AutoBattle(val event: Long, val day: String, val result: String, val hp: Int, val hpMax: Int)
 
-data class ReminderAnswer(val reminders: List<Reminder>, val lastAutoBattle: AutoBattle?)
-
 /**
- * The kinds this app version shows. The server may know more (morning overview, week review,
- * lasting notification come in a later version): those are left out, not guessed at.
+ * The quiet lasting notification: [count] quests open today. [until]: the day change (phone's clock),
+ * then the count belongs to a new day. null from servers before it was sent.
  */
-val REMINDER_KINDS = listOf("daily", "evening", "battle", "result", "hp", "due", "milestone", "overdue", "week_goal")
+data class Sticky(val count: Int, val until: Long?)
+
+data class ReminderAnswer(val reminders: List<Reminder>, val lastAutoBattle: AutoBattle?, val sticky: Sticky? = null)
+
+/** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
+val REMINDER_KINDS = listOf(
+    "daily", "evening", "battle", "result", "hp", "due", "milestone", "overdue", "week_goal", "morning", "review",
+)
 
 /** An alarm may go off a few minutes late. Older than this: the moment is gone, nothing is shown. */
 const val REMINDER_LATE_MS = 15 * 60_000L          // the same as REMIND_LATE_MINUTES on the server
@@ -65,6 +77,7 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val reminders = List(list.length()) { list.getJSONObject(it) }.map { e ->
         val titles = e.optJSONArray("titles")
         val info = e.optJSONObject("info") ?: JSONObject()
+        val boss = info.optJSONObject("boss")
         Reminder(
             kind = e.getString("kind"),
             day = e.optString("day"),
@@ -75,6 +88,11 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
             streak = info.optInt("streak", 0),
             hp = info.optInt("hp", 0),
             hpMax = info.optInt("hp_max", 0),
+            deadlines = info.optInt("deadlines", 0),
+            battle = info.optBoolean("battle", false),
+            rate = if (info.has("rate") && !info.isNull("rate")) info.getInt("rate") else null,
+            bossHp = boss?.optInt("hp", 0) ?: 0,
+            bossHpMax = boss?.optInt("hp_max", 0) ?: 0,
             until = if (e.has("until")) receivedAt + e.getLong("until") * 1000 else null,
             check = if (e.isNull("check")) null else e.getLong("check"),
         )
@@ -82,25 +100,41 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val battle = json.optJSONObject("last_auto_battle")?.let {
         AutoBattle(it.getLong("event"), it.optString("day"), it.optString("result"), it.optInt("hp"), it.optInt("hp_max"))
     }
-    ReminderAnswer(reminders, battle)
+    val sticky = json.optJSONObject("sticky")?.let {
+        Sticky(it.optInt("count", 0), if (it.has("until")) receivedAt + it.getLong("until") * 1000 else null)
+    }
+    ReminderAnswer(reminders, battle, sticky)
 }.getOrNull()
 
 /**
  * When the one alarm should go off: the next reminder after [now], or null if there is none.
- * [later]: the reminders the player put off, they need the same alarm.
+ * [later]: the reminders the player put off, they need the same alarm. The day change too, if the
+ * lasting notification is on: its count must be the new day's (the alarm asks the server again).
  */
 fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList()): Long? =
-    (answer.reminders + later).map { it.time }.filter { it > now }.minOrNull()
+    ((answer.reminders + later).map { it.time } + listOfNotNull(answer.sticky?.until)).filter { it > now }.minOrNull()
+
+/**
+ * What the lasting notification shows: the open quests, or 0 = no notification (switched off, none
+ * open, or the day has changed since the answer: yesterday's count would be wrong).
+ */
+fun stickyCount(answer: ReminderAnswer?, now: Long): Int {
+    val sticky = answer?.sticky ?: return 0
+    return if (sticky.until != null && now >= sticky.until) 0 else sticky.count
+}
+
+/** Kinds that only tell something: nothing to do later. */
+private val NEWS_KINDS = setOf("result", "review")
 
 /** The choices of "later", in minutes. */
 val LATER_MINUTES = listOf(15, 60, 180)
 
 /**
  * Which "later" choices make sense now: only those before the reminder's end ([Reminder.until]),
- * e.g. never past the battle's deadline. A battle result is news, not a to-do: no "later".
+ * e.g. never past the battle's deadline. A battle result or the week review is news, not a to-do: no "later".
  */
 fun laterChoices(r: Reminder, now: Long): List<Int> =
-    if (r.kind == "result") emptyList() else LATER_MINUTES.filter { r.until != null && now + it * 60_000L < r.until }
+    if (r.kind in NEWS_KINDS) emptyList() else LATER_MINUTES.filter { r.until != null && now + it * 60_000L < r.until }
 
 /** The reminder again, [minutes] from [now]. */
 fun putOff(r: Reminder, now: Long, minutes: Int): Reminder = r.copy(time = now + minutes * 60_000L, later = true)
@@ -119,6 +153,8 @@ fun reminderToJson(r: Reminder): String = JSONObject()
     .put("kind", r.kind).put("day", r.day).put("at", r.at).put("time", r.time).put("count", r.count)
     .put("titles", org.json.JSONArray(r.titles)).put("streak", r.streak).put("hp", r.hp).put("hp_max", r.hpMax)
     .put("until", r.until ?: JSONObject.NULL).put("check", r.check ?: JSONObject.NULL).put("later", r.later)
+    .put("deadlines", r.deadlines).put("battle", r.battle).put("rate", r.rate ?: JSONObject.NULL)
+    .put("boss_hp", r.bossHp).put("boss_hp_max", r.bossHpMax)
     .toString()
 
 fun reminderFromJson(text: String): Reminder? = runCatching {
@@ -131,6 +167,10 @@ fun reminderFromJson(text: String): Reminder? = runCatching {
         until = if (e.isNull("until")) null else e.getLong("until"),
         check = if (e.isNull("check")) null else e.getLong("check"),
         later = e.optBoolean("later"),
+        // optional: a reminder kept by app 0.2 before these were added still reads
+        deadlines = e.optInt("deadlines"), battle = e.optBoolean("battle"),
+        rate = if (e.has("rate") && !e.isNull("rate")) e.getInt("rate") else null,
+        bossHp = e.optInt("boss_hp"), bossHpMax = e.optInt("boss_hp_max"),
     )
 }.getOrNull()
 

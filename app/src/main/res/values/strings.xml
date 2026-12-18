@@ -121,6 +121,10 @@
     <string name="channel_milestone">Milestones</string>
     <string name="channel_overdue">Project overdue</string>
     <string name="channel_week_goal">Weekly goal tight</string>
+    <string name="channel_group_review">Review and display</string>
+    <string name="channel_morning">Morning overview</string>
+    <string name="channel_review">Week review</string>
+    <string name="channel_sticky">Lasting display</string>
 
     <!-- Reminders: asked once for exact alarms; Android's own name of the permission in quotes -->
     <string name="exact_title">Reminders on time</string>
@@ -147,6 +151,29 @@
     <string name="remind_result_normal">The day is fought. %1$d of %2$d HP left.</string>
     <string name="remind_result_death">Your hero has fallen.</string>
     <string name="remind_hp_text">Only %1$d of %2$d HP left.</string>
+    <!-- Morning overview: "Today: 5 quests, 1 deadline, Battle waiting" (%s = the parts there are) -->
+    <string name="remind_morning_text">Today: %s</string>
+    <plurals name="remind_morning_quests">
+        <item quantity="one">%d quest</item>
+        <item quantity="other">%d quests</item>
+    </plurals>
+    <plurals name="remind_morning_deadlines">
+        <item quantity="one">%d deadline</item>
+        <item quantity="other">%d deadlines</item>
+    </plurals>
+    <!-- Week review: one line each, only those there are -->
+    <string name="remind_review_rate">Done this week: %1$d%%</string>
+    <plurals name="remind_review_streak">
+        <item quantity="one">Streak: %d day</item>
+        <item quantity="other">Streak: %d days</item>
+    </plurals>
+    <string name="remind_review_boss">Boss: %1$d of %2$d HP</string>
+    <string name="remind_review_empty">The week ends today.</string>
+    <!-- Lasting display: quiet, only while quests are open today -->
+    <plurals name="remind_sticky_text">
+        <item quantity="one">%d quest open today</item>
+        <item quantity="other">%d quests open today</item>
+    </plurals>
     <string name="remind_button_done">Done</string>
     <string name="remind_button_fight">Fight</string>
     <string name="remind_button_open">Open</string>

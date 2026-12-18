@@ -32,7 +32,7 @@ class RemindersTest {
 
     @Test
     fun unknownKindsAndBrokenAnswersAreLeftOut() {
-        assertTrue(read(answer(listOf("morning", "x", 60, 1))).reminders.isEmpty())   // a later app version
+        assertTrue(read(answer(listOf("someday", "x", 60, 1))).reminders.isEmpty())   // a later app version
         assertNull(parseReminders("<html>not Kwesto</html>", 0))
         assertNull(parseReminders("""{"reminders": [{"kind": "daily"}]}""", 0))
     }
@@ -162,6 +162,41 @@ class RemindersTest {
         assertEquals(ReminderButton.DONE, reminderButton(withButtons("daily", "0", "7")))
         assertEquals(ReminderButton.OPEN, reminderButton(withButtons("due", "0", "null")))   // a project
         assertEquals(ReminderButton.FIGHT, reminderButton(withButtons("battle", "0", "null")))
+    }
+
+    /** One entry with its own "info", and the lasting count. */
+    private fun withInfo(kind: String, info: String, sticky: String = "null") = read(
+        """{"reminders": [{"kind": "$kind", "day": "2026-12-07", "at": "a", "in": 60, "until": 86400,
+            "count": 5, "titles": [], "check": null, "info": $info}], "last_auto_battle": null, "sticky": $sticky}""",
+    )
+
+    @Test
+    fun readsTheMorningOverviewAndTheWeekReview() {
+        val morning = withInfo("morning", """{"deadlines": 1, "battle": true}""").reminders.single()
+        assertEquals(Triple(5, 1, true), Triple(morning.count, morning.deadlines, morning.battle))
+        assertEquals(LATER_MINUTES, laterChoices(morning, now = 0))   // the day is still long
+        val review = withInfo("review", """{"rate": 80, "streak": 6, "boss": {"key": "x", "hp": 120, "hp_max": 300}}""")
+            .reminders.single()
+        assertEquals(listOf(80, 6, 120, 300), listOf(review.rate, review.streak, review.bossHp, review.bossHpMax))
+        assertEquals(emptyList<Int>(), laterChoices(review, now = 0))   // news: nothing to do later
+        val quiet = withInfo("review", """{"rate": null, "streak": 0, "boss": null}""").reminders.single()
+        assertEquals(listOf(null, 0), listOf(quiet.rate, quiet.bossHpMax))   // no day settled yet, no boss
+        assertEquals(review, reminderFromJson(reminderToJson(review)))
+        assertEquals(morning, reminderFromJson(reminderToJson(morning)))
+    }
+
+    @Test
+    fun theLastingCountAndTheDayChange() {
+        val a = withInfo("daily", "{}", sticky = """{"count": 3, "until": 600}""")
+        assertEquals(60_000L, nextAlarm(a, now = 0))
+        assertEquals(600_000L, nextAlarm(a, now = 60_000))   // the day change wakes the app too
+        assertEquals(3, stickyCount(a, now = 0))
+        assertEquals(0, stickyCount(a, now = 600_000))   // a new day, no new answer: yesterday's count is wrong
+        val old = withInfo("daily", "{}", sticky = """{"count": 3}""")   // server without "until"
+        assertEquals(3, stickyCount(old, now = 999_999_999))
+        assertNull(nextAlarm(old, now = 60_000))
+        assertEquals(0, stickyCount(withInfo("daily", "{}"), now = 0))   // switched off
+        assertEquals(0, stickyCount(null, now = 0))
     }
 
     @Test

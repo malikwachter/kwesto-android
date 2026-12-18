@@ -170,7 +170,14 @@ the switches per kind in its ⚙); the app knows no game rule.
 - **Logged out (401)** or a server without reminders (404): nothing kept, no alarm, no asking until
   the next login.
 - Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
-  `week_goal`. Others the server may send (`morning`, `review`, `sticky`) are left out.
+  `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
+  (done %, streak, boss HP without its name: boss names live in the page; no "later", it is news).
+  Kinds the server may add later are left out.
+- **Lasting display** (`sticky`, channel quiet, `IMPORTANCE_LOW`): an ongoing notification "3 quests
+  open today", without buttons, tapping opens today. Updated after every answer and every alarm
+  (`Notifications.sticky`), gone at 0, when switched off or logged out. Its `until` (the day change)
+  is one more time for the one alarm (`nextAlarm`), so the count becomes the new day's; offline past
+  it the count is unknown and the notification goes (`stickyCount`).
 
 ## Sign-up (needs a server that offers it)
 

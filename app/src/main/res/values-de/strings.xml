@@ -115,6 +115,10 @@
     <string name="channel_milestone">Zwischenziele</string>
     <string name="channel_overdue">Projekt überfällig</string>
     <string name="channel_week_goal">Wochenziel knapp</string>
+    <string name="channel_group_review">Rückblick und Anzeige</string>
+    <string name="channel_morning">Morgen-Übersicht</string>
+    <string name="channel_review">Wochenrückblick</string>
+    <string name="channel_sticky">Dauerhafte Anzeige</string>
 
     <!-- Erinnerungen: einmal nach genauen Alarmen fragen; Androids eigener Name der Erlaubnis in Anführungszeichen -->
     <string name="exact_title">Pünktliche Erinnerungen</string>
@@ -141,6 +145,26 @@
     <string name="remind_result_normal">Der Tag ist gekämpft. Noch %1$d von %2$d HP.</string>
     <string name="remind_result_death">Dein Held ist gefallen.</string>
     <string name="remind_hp_text">Nur noch %1$d von %2$d HP.</string>
+    <string name="remind_morning_text">Heute: %s</string>
+    <plurals name="remind_morning_quests">
+        <item quantity="one">%d Quest</item>
+        <item quantity="other">%d Quests</item>
+    </plurals>
+    <plurals name="remind_morning_deadlines">
+        <item quantity="one">%d Frist</item>
+        <item quantity="other">%d Fristen</item>
+    </plurals>
+    <string name="remind_review_rate">Diese Woche erledigt: %1$d %%</string>
+    <plurals name="remind_review_streak">
+        <item quantity="one">Serie: %d Tag</item>
+        <item quantity="other">Serie: %d Tage</item>
+    </plurals>
+    <string name="remind_review_boss">Boss: %1$d von %2$d HP</string>
+    <string name="remind_review_empty">Heute endet die Woche.</string>
+    <plurals name="remind_sticky_text">
+        <item quantity="one">%d Quest heute offen</item>
+        <item quantity="other">%d Quests heute offen</item>
+    </plurals>
     <string name="remind_button_done">Erledigt</string>
     <string name="remind_button_fight">Kämpfen</string>
     <string name="remind_button_open">Öffnen</string>

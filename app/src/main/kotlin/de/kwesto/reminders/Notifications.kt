@@ -33,11 +33,15 @@ import java.util.Locale
  * The game's own switches (on/off per kind) are at the account: the server sends only what is on.
  */
 object Notifications {
-    private class Kind(val group: String, val name: Int)
+    /** [importance]: the lasting notification is quiet (no sound, no pop-up). */
+    private class Kind(val group: String, val name: Int, val importance: Int = NotificationManager.IMPORTANCE_DEFAULT)
+
+    private const val STICKY = "sticky"
 
     private val KINDS = mapOf(
         "daily" to Kind("day", R.string.channel_daily),
         "evening" to Kind("day", R.string.channel_evening),
+        "morning" to Kind("day", R.string.channel_morning),
         "battle" to Kind("battle", R.string.channel_battle),
         "result" to Kind("battle", R.string.channel_result),
         "hp" to Kind("battle", R.string.channel_hp),
@@ -45,11 +49,14 @@ object Notifications {
         "milestone" to Kind("deadlines", R.string.channel_milestone),
         "overdue" to Kind("deadlines", R.string.channel_overdue),
         "week_goal" to Kind("deadlines", R.string.channel_week_goal),
+        "review" to Kind("review", R.string.channel_review),
+        STICKY to Kind("review", R.string.channel_sticky, NotificationManager.IMPORTANCE_LOW),
     )
     private val GROUPS = mapOf(
         "day" to R.string.channel_group_day,
         "battle" to R.string.channel_group_battle,
         "deadlines" to R.string.channel_group_deadlines,
+        "review" to R.string.channel_group_review,
     )
 
     private fun channel(kind: String) = "remind_$kind"
@@ -60,7 +67,7 @@ object Notifications {
         GROUPS.forEach { (id, name) -> manager.createNotificationChannelGroup(NotificationChannelGroup(id, context.getString(name))) }
         KINDS.forEach { (kind, k) ->
             manager.createNotificationChannel(
-                NotificationChannel(channel(kind), context.getString(k.name), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                NotificationChannel(channel(kind), context.getString(k.name), k.importance).apply {
                     group = k.group
                     // Only numbers on the lock screen (see the public version in show()).
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
@@ -111,6 +118,37 @@ object Notifications {
     }
 
     fun cancel(context: Context, reminder: Reminder) = NotificationManagerCompat.from(context).cancel(reminder.key, 1)
+
+    /**
+     * The quiet lasting notification "3 open": shown (or its number changed) for [count] > 0, gone at 0.
+     * Ongoing: it stays until the count is 0 (newer Android lets the player swipe it away anyway).
+     * No buttons: tapping opens today's quests. Only a number, so the lock screen may show it as it is.
+     */
+    fun sticky(context: Context, count: Int) {
+        val manager = NotificationManagerCompat.from(context)
+        if (count <= 0 || !allowed(context)) return manager.cancel(STICKY, 1)
+        createChannels(context)
+        val text = context.resources.getQuantityString(R.plurals.remind_sticky_text, count, count)
+        val tap = PendingIntent.getActivity(
+            context, STICKY.hashCode(), AppShortcuts.jumpIntent(context, "today"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, channel(STICKY))
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(text)
+            .setContentIntent(tap)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)   // a new number doesn't make it sound or pop up
+            .setShowWhen(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ||
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+        ) {
+            manager.notify(STICKY, 1, notification)
+        }
+    }
 
     private fun tapIntent(context: Context, reminder: Reminder) = PendingIntent.getActivity(
         context, reminder.kind.hashCode(), AppShortcuts.jumpIntent(context, reminderJump(reminder.kind)),
@@ -231,6 +269,25 @@ object Notifications {
                     title = res.getString(R.string.channel_overdue)
                     private = titles
                     public = plural(R.plurals.remind_overdue_public, r.count)
+                }
+                "morning" -> {   // "Today: 5 quests, 1 deadline, battle waiting" (parts only when there is something)
+                    title = res.getString(R.string.channel_morning)
+                    val parts = listOfNotNull(
+                        r.count.takeIf { it > 0 }?.let { plural(R.plurals.remind_morning_quests, it) },
+                        r.deadlines.takeIf { it > 0 }?.let { plural(R.plurals.remind_morning_deadlines, it) },
+                        if (r.battle) res.getString(R.string.channel_battle) else null,
+                    )
+                    private = res.getString(R.string.remind_morning_text, parts.joinToString(", "))
+                    public = private
+                }
+                "review" -> {   // one line each: done, streak, boss (only what there is)
+                    title = res.getString(R.string.channel_review)
+                    private = listOfNotNull(
+                        r.rate?.let { res.getString(R.string.remind_review_rate, it) },
+                        r.streak.takeIf { it > 0 }?.let { plural(R.plurals.remind_review_streak, it) },
+                        if (r.bossHpMax > 0) res.getString(R.string.remind_review_boss, r.bossHp, r.bossHpMax) else null,
+                    ).joinToString("\n").ifEmpty { res.getString(R.string.remind_review_empty) }
+                    public = private
                 }
                 else -> {   // week_goal
                     title = res.getString(R.string.channel_week_goal)

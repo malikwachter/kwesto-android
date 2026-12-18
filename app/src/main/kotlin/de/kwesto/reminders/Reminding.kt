@@ -27,6 +27,7 @@ import de.kwesto.data.knownBattle
 import de.kwesto.data.laterDue
 import de.kwesto.data.nextAlarm
 import de.kwesto.data.parseReminders
+import de.kwesto.data.stickyCount
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
 import kotlinx.coroutines.CoroutineScope
@@ -88,6 +89,7 @@ object Reminding {
         val settings = Settings(context)
         settings.saveReminders(settings.loadReminders().copy(text = null, shown = emptySet()))
         settings.editLater { emptyList() }
+        Notifications.sticky(context, 0)
     }
 
     /** "Later" (LaterActivity): the reminder once more in [minutes], with the alarm moved if it is sooner. */
@@ -143,6 +145,7 @@ object Reminding {
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
                 )
                 plan(context, nextAlarm(answer, now, kept.later))
+                Notifications.sticky(context, stickyCount(answer, now))
                 true
             }
             ReminderFetch.LoggedOut, ReminderFetch.Unsupported -> {
@@ -176,6 +179,7 @@ object Reminding {
         due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle) }
         val battle = fresh?.lastAutoBattle?.takeIf { b -> due.any { it.kind == "result" } }?.event
         val answer = fresh ?: keptAnswer
+        Notifications.sticky(context, stickyCount(answer, now))   // also the alarm at the day change: the new day's count
         val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
         settings.saveReminders(
             if (fetch is ReminderFetch.Ok && fresh != null) {
