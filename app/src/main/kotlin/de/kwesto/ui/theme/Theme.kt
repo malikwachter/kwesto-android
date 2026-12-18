@@ -35,6 +35,8 @@ data class KwestoColors(
     val red: Color,
     val ink: Color,        // text on gold and green
     val isDark: Boolean,
+    // Only these tones for pixel art, darkest first (style.css --px-tones); empty = the pictures' own colors.
+    val pixelTones: List<Color> = emptyList(),
 )
 
 val NightColors = KwestoColors(
@@ -100,6 +102,7 @@ val HandheldColors = KwestoColors(
     border = Color(0xFF2A0E10), text = Color(0xFF2A0E10), muted = Color(0xFF6E1F25),
     green = Color(0xFF6E1F25), gold = Color(0xFF6E1F25), red = Color(0xFFC4503F),
     ink = Color(0xFFF3D6C1), isDark = false,
+    pixelTones = listOf(Color(0xFF2A0E10), Color(0xFF6E1F25), Color(0xFFC4503F), Color(0xFFF3D6C1)),
 )
 val SiegelColors = KwestoColors(
     night = Color(0xFFEFE1C6), panel = Color(0xFFFAF1DE), panelLight = Color(0xFFE6D3AD),

@@ -102,10 +102,18 @@ fun PixelLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
 
 /**
  * Pixel art from rows of letters, like the server's sprites: every letter is one square in the
- * color [palette] gives it, "." stays empty.
+ * color [palette] gives it, "." stays empty. A scheme with only four tones (Handheld) gets the
+ * picture in those tones, like every picture on the page.
  */
 @Composable
 fun PixelArt(rows: List<String>, palette: Map<Char, Color>, modifier: Modifier = Modifier) {
+    val tones = Kwesto.colors.pixelTones
+    val colors = remember(palette, tones) { if (tones.size == 4) toTones(palette, tones) else palette }
+    PixelGrid(rows, colors, modifier)
+}
+
+@Composable
+private fun PixelGrid(rows: List<String>, palette: Map<Char, Color>, modifier: Modifier) {
     val width = rows.maxOf { it.length }
     Canvas(modifier.aspectRatio(width.toFloat() / rows.size)) {
         val dot = size.width / width
@@ -118,6 +126,25 @@ fun PixelArt(rows: List<String>, palette: Map<Char, Color>, modifier: Modifier =
             }
         }
     }
+}
+
+/**
+ * Every color takes one of four [tones] (darkest first) by its brightness, like the screen of an
+ * old handheld console. Same limits as toTones() in the server's sprites.js, so a picture looks
+ * the same in the app and on the page. 'r' (red) stays the third tone, so wounds still stand out.
+ */
+internal fun toTones(palette: Map<Char, Color>, tones: List<Color>): Map<Char, Color> {
+    val out = palette.mapValues { (_, color) ->
+        val l = luminance(color)
+        tones[if (l < 0.03) 0 else if (l < 0.12) 1 else if (l < 0.4) 2 else 3]
+    }
+    return if ('r' in out) out + ('r' to tones[2]) else out
+}
+
+/** Relative brightness of a color (WCAG), the same formula as luminance() in sprites.js. */
+internal fun luminance(color: Color): Double {
+    fun linear(c: Float): Double = if (c <= 0.03928f) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+    return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
 }
 
 /** The hero from the app icon (the server's tools/icons.py), bobbing a little like in the game. */
