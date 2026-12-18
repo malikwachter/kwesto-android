@@ -132,7 +132,7 @@ the switches per kind in its ⚙); the app knows no game rule.
 
 - **Asking:** WorkManager every 3 hours, only with a network, also when the app is closed
   (`Reminding.start`, when the game shows), and once soon whenever the page saved something
-  (bridge message `changed`) and the player leaves or opens the app (`Reminding.soon`: a daily's
+  (bridge message `changed`) or the player leaves or opens the app (`Reminding.soon`: a daily's
   new time counts at once). The answer is kept in DataStore
   (`Settings.saveReminders`): only on the phone, `allowBackup` is off.
 - **One alarm** for the next time (`nextAlarm`). With "Alarms & reminders" allowed
