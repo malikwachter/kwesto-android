@@ -101,4 +101,56 @@
     <string name="shortcut_new">Neue Quest</string>
     <string name="shortcut_today">Heute</string>
     <string name="shortcut_battle">Kampf</string>
+
+    <!-- Erinnerungen: Androids Benachrichtigungskanäle, gruppiert wie die Schalter in ⚙ der Seite -->
+    <string name="channel_group_day">Tagesplan</string>
+    <string name="channel_group_battle">Kampf</string>
+    <string name="channel_group_deadlines">Fristen und Ziele</string>
+    <string name="channel_daily">Dailies zur eigenen Uhrzeit</string>
+    <string name="channel_evening">Tag abschließen?</string>
+    <string name="channel_battle">Kampf wartet</string>
+    <string name="channel_result">Kampf-Ergebnis</string>
+    <string name="channel_hp">HP niedrig</string>
+    <string name="channel_due">Fristen</string>
+    <string name="channel_milestone">Zwischenziele</string>
+    <string name="channel_overdue">Projekt überfällig</string>
+    <string name="channel_week_goal">Wochenziel knapp</string>
+
+    <!-- Erinnerungen: die Benachrichtigungen. „public“ = Sperrbildschirm, nur Zahlen, keine Quest-Titel -->
+    <string name="remind_daily_title">Zeit für dein Daily</string>
+    <plurals name="remind_daily_public">
+        <item quantity="one">%d Daily ist dran</item>
+        <item quantity="other">%d Dailies sind dran</item>
+    </plurals>
+    <plurals name="remind_evening_text">
+        <item quantity="one">Heute ist noch %d Quest offen</item>
+        <item quantity="other">Heute sind noch %d Quests offen</item>
+    </plurals>
+    <plurals name="remind_streak_at_risk">
+        <item quantity="one">Deine Serie von %d Tag ist in Gefahr</item>
+        <item quantity="other">Deine Serie von %d Tagen ist in Gefahr</item>
+    </plurals>
+    <string name="remind_battle_text">Kämpfe, bevor die Frist abläuft.</string>
+    <string name="remind_result_victory">Sieg! Noch %1$d von %2$d HP.</string>
+    <string name="remind_result_normal">Der Tag ist gekämpft. Noch %1$d von %2$d HP.</string>
+    <string name="remind_result_death">Dein Held ist gefallen.</string>
+    <string name="remind_hp_text">Nur noch %1$d von %2$d HP.</string>
+    <string name="remind_due_title">Frist %s</string>
+    <plurals name="remind_due_public">
+        <item quantity="one">%d Frist</item>
+        <item quantity="other">%d Fristen</item>
+    </plurals>
+    <string name="remind_milestone_title">Zwischenziel %s</string>
+    <plurals name="remind_tasks_missing">
+        <item quantity="one">%d Aufgabe fehlt</item>
+        <item quantity="other">%d Aufgaben fehlen</item>
+    </plurals>
+    <plurals name="remind_overdue_public">
+        <item quantity="one">%d Projekt</item>
+        <item quantity="other">%d Projekte</item>
+    </plurals>
+    <plurals name="remind_week_goal_public">
+        <item quantity="one">%d Wochenziel</item>
+        <item quantity="other">%d Wochenziele</item>
+    </plurals>
 </resources>

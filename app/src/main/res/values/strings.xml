@@ -107,4 +107,56 @@
     <string name="shortcut_new">New quest</string>
     <string name="shortcut_today">Today</string>
     <string name="shortcut_battle">Battle</string>
+
+    <!-- Reminders: Android's notification channels, grouped like the switches in the page's settings -->
+    <string name="channel_group_day">Day plan</string>
+    <string name="channel_group_battle">Battle</string>
+    <string name="channel_group_deadlines">Deadlines and goals</string>
+    <string name="channel_daily">Dailies at their own time</string>
+    <string name="channel_evening">Close the day?</string>
+    <string name="channel_battle">Battle waiting</string>
+    <string name="channel_result">Battle result</string>
+    <string name="channel_hp">HP low</string>
+    <string name="channel_due">Deadlines</string>
+    <string name="channel_milestone">Milestones</string>
+    <string name="channel_overdue">Project overdue</string>
+    <string name="channel_week_goal">Weekly goal tight</string>
+
+    <!-- Reminders: the notifications. "public" = on the lock screen, numbers only, no quest titles -->
+    <string name="remind_daily_title">Time for your daily</string>
+    <plurals name="remind_daily_public">
+        <item quantity="one">%d daily is due</item>
+        <item quantity="other">%d dailies are due</item>
+    </plurals>
+    <plurals name="remind_evening_text">
+        <item quantity="one">%d quest still open today</item>
+        <item quantity="other">%d quests still open today</item>
+    </plurals>
+    <plurals name="remind_streak_at_risk">
+        <item quantity="one">Your %d-day streak is at risk</item>
+        <item quantity="other">Your %d-day streak is at risk</item>
+    </plurals>
+    <string name="remind_battle_text">Fight before the deadline runs out.</string>
+    <string name="remind_result_victory">Victory! %1$d of %2$d HP left.</string>
+    <string name="remind_result_normal">The day is fought. %1$d of %2$d HP left.</string>
+    <string name="remind_result_death">Your hero has fallen.</string>
+    <string name="remind_hp_text">Only %1$d of %2$d HP left.</string>
+    <string name="remind_due_title">Deadline %s</string>
+    <plurals name="remind_due_public">
+        <item quantity="one">%d deadline</item>
+        <item quantity="other">%d deadlines</item>
+    </plurals>
+    <string name="remind_milestone_title">Milestone %s</string>
+    <plurals name="remind_tasks_missing">
+        <item quantity="one">%d task missing</item>
+        <item quantity="other">%d tasks missing</item>
+    </plurals>
+    <plurals name="remind_overdue_public">
+        <item quantity="one">%d project</item>
+        <item quantity="other">%d projects</item>
+    </plurals>
+    <plurals name="remind_week_goal_public">
+        <item quantity="one">%d weekly goal</item>
+        <item quantity="other">%d weekly goals</item>
+    </plurals>
 </resources>

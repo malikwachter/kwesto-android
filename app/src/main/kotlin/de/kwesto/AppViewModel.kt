@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.kwesto.data.AddressProblem
+import de.kwesto.reminders.Reminding
 import de.kwesto.data.AddressResult
 import de.kwesto.data.AppChangelog
 import de.kwesto.data.Jump
@@ -326,6 +327,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (_screen.value != Screen.Game(origin)) return
         viewModelScope.launch {
             SessionCookie.clear(origin)
+            Reminding.stop(getApplication())   // logged out: no reminders, nothing of the account kept
             _login.update {
                 credentials(origin, it.name).copy(info = it.info, notice = Message(R.string.logged_out))
             }

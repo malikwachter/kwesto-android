@@ -1,0 +1,144 @@
+package de.kwesto.reminders
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import de.kwesto.data.KeptReminders
+import de.kwesto.data.KwestoServer
+import de.kwesto.data.ReminderFetch
+import de.kwesto.data.Settings
+import de.kwesto.data.dueNow
+import de.kwesto.data.keepShown
+import de.kwesto.data.knownBattle
+import de.kwesto.data.nextAlarm
+import de.kwesto.data.parseReminders
+import de.kwesto.ui.web.SessionCookie
+import de.kwesto.ui.web.appUserAgent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
+
+/**
+ * The reminders' moving parts, in one place (the rules of "when" are in data/Reminders.kt):
+ * - [start]: logged in, the game shows. WorkManager asks the server every few hours from now on,
+ *   also when the app is closed (only with a network), and survives a restart of the phone.
+ * - [refresh]: ask the server, keep the answer, set the one alarm for its next time.
+ * - [alarm]: the alarm went off (ReminderReceiver): ask again, show what is still true, next alarm.
+ * - [stop]: logged out (or the server has no reminders): nothing kept, no alarm, no asking.
+ */
+object Reminding {
+    private const val WORK = "reminders"
+    private const val HOURS_BETWEEN = 3L   // the server looks 36 hours ahead: plenty of room for a missed one
+    private const val ALARM_WAIT = 6_000L  // an alarm's receiver has 10 seconds in all
+
+    fun start(context: Context) {
+        val request = PeriodicWorkRequestBuilder<ReminderWorker>(HOURS_BETWEEN, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        // KEEP: a second start (every time the game shows) doesn't move the plan.
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    /** Ask once soon, e.g. after the phone started again (the periodic work may be hours away). */
+    fun soon(context: Context) {
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context).enqueue(request)
+    }
+
+    suspend fun stop(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        alarms(context).cancel(alarmIntent(context))
+        val settings = Settings(context)
+        settings.saveReminders(settings.loadReminders().copy(text = null, shown = emptySet()))
+    }
+
+    /** Asks the server. Returns false if there are no reminders to plan (logged out, old server). */
+    suspend fun refresh(context: Context): Boolean {
+        val settings = Settings(context)
+        return when (val fetch = fetch(context, settings)) {
+            is ReminderFetch.Ok -> {
+                val now = System.currentTimeMillis()
+                val answer = parseReminders(fetch.text, now) ?: return true
+                val kept = settings.loadReminders()
+                settings.saveReminders(
+                    KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
+                )
+                plan(context, nextAlarm(answer, now))
+                true
+            }
+            ReminderFetch.LoggedOut, ReminderFetch.Unsupported -> {
+                stop(context)
+                false
+            }
+            ReminderFetch.Failed -> true   // keep the plan as it is, WorkManager tries again later
+        }
+    }
+
+    /** The alarm went off: what is still true now is shown, then the alarm for the next time. */
+    suspend fun alarm(context: Context) {
+        val settings = Settings(context)
+        val kept = settings.loadReminders()
+        val keptAnswer = kept.answer ?: return
+        val now = System.currentTimeMillis()
+        // A hanging server (or a slow name lookup) must not cost the notification and the next alarm:
+        // after ALARM_WAIT the app goes on with what it has, the late answer is dropped.
+        val asking = CoroutineScope(Dispatchers.IO).async { fetch(context, settings) }
+        val fetch = withTimeoutOrNull(ALARM_WAIT) { asking.await() } ?: ReminderFetch.Failed
+        if (fetch == ReminderFetch.LoggedOut || fetch == ReminderFetch.Unsupported) return stop(context)
+        val fresh = (fetch as? ReminderFetch.Ok)?.let { parseReminders(it.text, now) }
+        val due = dueNow(keptAnswer, fresh, now, kept.shown, kept.seenBattle)
+        due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle) }
+        val battle = fresh?.lastAutoBattle?.takeIf { b -> due.any { it.kind == "result" } }?.event
+        val answer = fresh ?: keptAnswer
+        val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
+        settings.saveReminders(
+            if (fetch is ReminderFetch.Ok && fresh != null) {
+                KeptReminders(fetch.text, now, shown, battle ?: kept.seenBattle)
+            } else {
+                kept.copy(shown = shown)
+            },
+        )
+        plan(context, nextAlarm(answer, now))
+    }
+
+    /** After a restart of the phone or an app update Android has forgotten the alarm: set it again. */
+    suspend fun replan(context: Context) {
+        val answer = Settings(context).loadReminders().answer ?: return
+        plan(context, nextAlarm(answer, System.currentTimeMillis()))
+        soon(context)
+    }
+
+    private suspend fun fetch(context: Context, settings: Settings): ReminderFetch {
+        val origin = settings.load().origin ?: return ReminderFetch.LoggedOut
+        val cookie = runCatching { SessionCookie.header(origin) }.getOrNull() ?: return ReminderFetch.LoggedOut
+        return KwestoServer(appUserAgent(context)).reminders(origin, cookie)
+    }
+
+    /**
+     * Only ever one alarm: the next time. setAndAllowWhileIdle goes off even when the phone sleeps
+     * deeply, a few minutes late at most, and needs no permission (an exact alarm would).
+     */
+    private fun plan(context: Context, time: Long?) {
+        val intent = alarmIntent(context)
+        if (time == null) alarms(context).cancel(intent) else alarms(context).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, intent)
+    }
+
+    private fun alarms(context: Context) = context.getSystemService(AlarmManager::class.java)
+
+    /** The same PendingIntent every time: setting it again replaces the old alarm. */
+    private fun alarmIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context, 0, Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_ALARM),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+}

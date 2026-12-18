@@ -20,6 +20,12 @@ object AppShortcuts {
     /** The action of the shortcuts' intents; the jump is in [EXTRA_GO]. */
     private const val ACTION_JUMP = "de.kwesto.action.JUMP"
     private const val EXTRA_GO = "go"
+    /** Set by a shortcut, not by a tapped reminder: only shortcuts are reported to the launcher. */
+    private const val EXTRA_SHORTCUT = "shortcut"
+
+    /** Opens Kwesto at one part of the page (`#go=…`): for the shortcuts and for tapped reminders. */
+    fun jumpIntent(context: Context, go: String): Intent =
+        Intent(ACTION_JUMP).setClass(context, MainActivity::class.java).putExtra(EXTRA_GO, go)
 
     private val LABELS = mapOf(
         "new" to R.string.shortcut_new,
@@ -39,7 +45,7 @@ object AppShortcuts {
                 .setShortLabel(context.getString(LABELS.getValue(go)))
                 .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
                 .setRank(rank)
-                .setIntent(Intent(ACTION_JUMP).setClass(context, MainActivity::class.java).putExtra(EXTRA_GO, go))
+                .setIntent(jumpIntent(context, go).putExtra(EXTRA_SHORTCUT, true))
                 .build()
         }
         ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
@@ -61,7 +67,7 @@ object AppShortcuts {
     fun jumpOf(context: Context, intent: Intent?): Jump? = when (intent?.action) {
         // Told to the launcher (on the phone, nothing leaves it): it may sort the shortcuts by use.
         ACTION_JUMP -> shortcutJump(intent.getStringExtra(EXTRA_GO))
-            ?.also { ShortcutManagerCompat.reportShortcutUsed(context, it.go) }
+            ?.also { if (intent.getBooleanExtra(EXTRA_SHORTCUT, false)) ShortcutManagerCompat.reportShortcutUsed(context, it.go) }
         Intent.ACTION_SEND -> runCatching {
             sharedJump(
                 intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),

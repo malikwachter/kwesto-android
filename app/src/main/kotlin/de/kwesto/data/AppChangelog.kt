@@ -45,5 +45,7 @@ fun pageInfo(version: String, news: List<AppRelease>, all: List<AppRelease>): St
         list.map { JSONObject().put("version", it.version).put("text", JSONObject(it.texts.toMap())) },
     )
     return JSONObject().put("version", version).put("news", entries(news)).put("changes", entries(all))
-        .put("vibrate", true).toString()
+        .put("vibrate", true)
+        // The page shows "Advanced" (Android's notification channels) in ⚙ only for an app that sends reminders.
+        .put("reminders", true).toString()
 }

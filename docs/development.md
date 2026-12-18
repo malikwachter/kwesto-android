@@ -50,7 +50,7 @@ so the server lists them as one device in ⚙.
 | `app/src/main/kotlin/de/kwesto/MainActivity.kt` | the one activity, picks the screen | – |
 | `…/AppViewModel.kt` | state of the app: starting, login (two steps), game; logging in and out | login flow |
 | `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
-| `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up | new native calls |
+| `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up, reminders | new native calls |
 | `…/data/Settings.kt` | what the app remembers (server, name), in DataStore | new settings |
 | `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`) and fonts | look |
 | `…/data/Scheme.kt` | the scheme ids and the fallback (Glut) | look |
@@ -68,6 +68,10 @@ so the server lists them as one device in ⚙.
 | `…/AppShortcuts.kt` | the icon's shortcuts, the share target on/off, which intent asks for which jump | new shortcuts |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
+| `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off | when a reminder shows |
+| `…/reminders/Reminding.kt` | reminders: asking every few hours (WorkManager), the one alarm, start and stop | timing |
+| `…/reminders/Notifications.kt` | reminders: channels in groups, the texts of each kind, lock screen version, Android's settings | new kinds, wording order |
+| `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm and the phone's restart | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
@@ -89,6 +93,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
 | `keep-awake` | a battle opened or a turn was played (`on: true`), the battle closed (`on: false`) | keeps the screen on for 2 minutes after the last one (`data/KeepAwake.kt`), only while the app is in front |
 | `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
+| `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
 page (`addDocumentStartJavaScript`): its version, the release notes not seen on this phone yet
@@ -96,6 +101,7 @@ page (`addDocumentStartJavaScript`): its version, the release notes not seen on 
 `vibrate: true` says the app has the `VIBRATE` permission: the page's own `navigator.vibrate()`
 then works in the WebView (patterns for boss hit, critical hit and level-up, a switch in the
 page's ⚙). The patterns and the switch are the server's; an older server just doesn't use them.
+`reminders: true` says the app sends reminders: the page then shows "Advanced" in its ⚙.
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
@@ -115,6 +121,36 @@ the server, so shared text isn't in its log. The app:
 - keeps the jump through the login (`AppViewModel.jump`). A running page gets it as a new
   `location.hash` (no reload, nothing typed is lost); `MainActivity` is `singleTask`, so a share
   comes to the running app (`onNewIntent`) instead of starting a second one.
+
+## Reminders (needs a server from v0.8)
+
+Without Google: no push. The app asks the server itself and plans on the phone. The server works out
+every time (`GET /api/widget`, `game.reminders()` there: day change, battle deadline, pause days,
+the switches per kind in its ⚙); the app knows no game rule.
+
+- **Asking:** WorkManager every 3 hours, only with a network, also when the app is closed
+  (`Reminding.start`, when the game shows). The answer is kept in DataStore (`Settings.saveReminders`):
+  only on the phone, `allowBackup` is off.
+- **One alarm** for the next time (`nextAlarm`), with `AlarmManager.setAndAllowWhileIdle`: it goes
+  off in deep sleep too, a few minutes late at most, and needs no permission (an exact alarm would).
+  Each entry's time is "when the answer came + `in`", so the phone's time zone and the server's
+  time travel (dev mode) don't matter.
+- **When it goes off** (`ReminderReceiver`, `Reminding.alarm`): ask again (6 s at most) and show only
+  what the new answer still has (`dueNow`): the server keeps times of the last 15 minutes for that.
+  A quest done meanwhile reminds no more. Offline the kept answer counts; older than 15 minutes
+  nothing shows. "Battle result" shows only for a new auto battle of that day (the app remembers the
+  newest event id; the first answer ever only remembers it).
+- **Restart and update:** Android forgets alarms; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` set it
+  again from the kept answer and ask once soon.
+- **Channels** per kind, in groups like the page's switches (Day plan, Battle, Deadlines and goals).
+  Sound and importance are the player's, in Android. The lock screen shows numbers only
+  (`setPublicVersion`), quest titles only unlocked. Tapping opens `#go=battle` or `#go=today`.
+- **Permission** (Android 13+): asked once, when the game shows and the server has reminders. After
+  a "no" only through ⚙ → "Advanced" (Android's settings).
+- **Logged out (401)** or a server without reminders (404): nothing kept, no alarm, no asking until
+  the next login.
+- Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
+  `week_goal`. Others the server may send (`morning`, `review`, `sticky`) are left out.
 
 ## Sign-up (needs a server that offers it)
 

@@ -1,5 +1,6 @@
 package de.kwesto.ui.web
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -66,9 +67,12 @@ import de.kwesto.CrashCatcher
 import de.kwesto.data.Jump
 import de.kwesto.R
 import de.kwesto.data.RepeatGuard
+import de.kwesto.data.Settings
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.pageInfo
+import de.kwesto.reminders.Notifications
+import de.kwesto.reminders.Reminding
 import de.kwesto.ui.about.AboutDialog
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
@@ -139,6 +143,19 @@ fun GameScreen(
         }
     }
 
+    // Reminders: logged in now, so the app starts asking the server (reminders/Reminding.kt). If the
+    // server has them (v0.8+), Android 13+ asks once for the permission; after a "no" only ⚙ "Advanced".
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(origin) {
+        Reminding.start(context)
+        val settings = Settings(context)
+        // allowed() is always true below Android 13: there is nothing to ask there.
+        if (Reminding.refresh(context) && !Notifications.allowed(context) && !settings.notifyAsked()) {
+            settings.saveNotifyAsked()
+            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     val webView = remember(origin, generation) {
         createWebView(
             context = context,
@@ -148,6 +165,8 @@ fun GameScreen(
                     "logged-out" -> currentOnLoggedOut()
                     "app-news-seen" -> currentOnNewsSeen()
                     "app-about" -> about = true
+                    // "Advanced" in ⚙'s notifications: Android's own settings (permission, sound per channel).
+                    "app-notifications" -> Notifications.openSettings(context)
                     // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
                     "scheme" -> currentOnScheme(message.optString("scheme"))
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())

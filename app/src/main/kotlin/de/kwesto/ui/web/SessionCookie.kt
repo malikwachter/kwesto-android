@@ -28,6 +28,9 @@ object SessionCookie {
         cookies.flush()   // written to disk now, not some time later: survives the app being closed
     }
 
+    /** The cookies as a browser sends them ("name=value; …"), for the app's own calls as the player. Logged out: null. */
+    fun header(origin: String): String? = if (exists(origin)) cookies.getCookie(origin) else null
+
     suspend fun clear(origin: String) = store(origin, "$SESSION_COOKIE=; Path=/; Max-Age=0")
 }
 

@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- For the page's navigator.vibrate() (battle and level-up). A normal permission: no dialog. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Reminders: Android 13+ asks the player once (when the game shows first). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reminders: Android forgets alarms on a restart; the app sets its one alarm again. A normal permission. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- allowBackup off: the login cookie is a key to the account and must not end up in a cloud backup. -->
     <application
@@ -54,5 +58,16 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Reminders (reminders/ReminderReceiver.kt): the app's own alarm, the phone's start, an app
+             update. Not exported: no other app can set off a reminder; Android itself still reaches it. -->
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
