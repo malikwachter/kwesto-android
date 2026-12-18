@@ -2,11 +2,14 @@ package de.kwesto.ui.web
 
 /**
  * Put into the server's page after it has loaded. It talks to the app through `KwestoApp`
- * (WebViewCompat.addWebMessageListener, only for the server's own origin) and sends three things:
+ * (WebViewCompat.addWebMessageListener, only for the server's own origin) and sends these things:
  *
- * - "logged-out": the page's own login form shows (logged out in ⚙, or the login ran out).
+ * - "logged-out": the page's own login form shows (logged out in its settings, or the login ran out).
  *   The app then shows its native login instead.
  * - "theme-color": the page's color scheme changed; the app colors the area behind the status bar.
+ * - "scheme": which color scheme the page shows (`html[data-theme]`, e.g. "glut"); the app draws its
+ *   own screens in it (data/Scheme.kt). Read from the page itself, so older servers work too
+ *   (their "lava" becomes Glut, like on the server); a page without the attribute sends nothing.
  * - "download": the game's export. The page saves it with a Blob link, which a WebView can't
  *   download; the file goes to the app as Base64, the app asks where to save it.
  * - "jumps": which `/#go=…` jumps the page knows (`globalThis.kwestoJumps`), an empty list for an
@@ -34,6 +37,11 @@ internal const val PAGE_SCRIPT = """
     new MutationObserver(color).observe(meta, { attributes: true, attributeFilter: ["content"] });
     color();
   }
+
+  const root = document.documentElement;
+  const scheme = () => { if (root.dataset.theme) send({ type: "scheme", scheme: root.dataset.theme }); };
+  new MutationObserver(scheme).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  scheme();
 
   const jumps = globalThis.kwestoJumps;
   send({ type: "jumps", list: Array.isArray(jumps) ? jumps.filter((j) => typeof j === "string") : [] });

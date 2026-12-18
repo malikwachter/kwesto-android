@@ -1,8 +1,8 @@
 package de.kwesto.data
 
 /**
- * The server's color schemes (style.css, html[data-theme]), by the same ids. The page tells the app
- * which one it shows (`{"type": "scheme", ...}` in the bridge), so the native screens match.
+ * The server's color schemes (style.css, html[data-theme]), by the same ids. The page script
+ * (ui/web/PageScript.kt) reports which one the page shows, so the native screens match.
  * The colors themselves are in ui/theme/Theme.kt (SchemeColors).
  */
 val SCHEMES: List<String> = listOf(

@@ -19,8 +19,8 @@ import de.kwesto.data.DEFAULT_SCHEME
 import de.kwesto.data.schemeOrDefault
 
 /**
- * The server's colors (style.css, :root and html[data-theme="light"]), so the native screens
- * look like the page that follows them. Night for a dark phone, parchment for a light one.
+ * The server's colors (style.css, html[data-theme=…]), so the native screens look like the page
+ * that follows them. One set per scheme (SchemeColors below); which one shows is the account's scheme.
  */
 @Immutable
 data class KwestoColors(
@@ -155,9 +155,8 @@ private fun typography() = Typography().let { base ->
 fun KwestoTheme(scheme: String? = null, content: @Composable () -> Unit) {
     val id = scheme ?: if (isSystemInDarkTheme()) DEFAULT_SCHEME else "light"
     val colors = SchemeColors.getValue(schemeOrDefault(id))
-    val dark = colors.isDark
     // Material components (text fields, ripples, snackbars) get the same colors.
-    val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+    val material = (if (colors.isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = colors.gold, onPrimary = colors.ink,
         secondary = colors.green, onSecondary = colors.ink,
         background = colors.night, onBackground = colors.text,
@@ -167,7 +166,7 @@ fun KwestoTheme(scheme: String? = null, content: @Composable () -> Unit) {
         inverseSurface = colors.text, inverseOnSurface = colors.night,
     )
     CompositionLocalProvider(LocalKwestoColors provides colors) {
-        MaterialTheme(colorScheme = scheme, typography = typography(), content = content)
+        MaterialTheme(colorScheme = material, typography = typography(), content = content)
     }
 }
 

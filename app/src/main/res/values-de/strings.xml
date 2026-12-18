@@ -77,8 +77,8 @@
     <string name="error_code_empty">Gib den Code ein.</string>
     <string name="error_wrong_code">Der Code ist falsch oder wurde schon benutzt.</string>
     <plurals name="recovery_used">
-        <item quantity="one">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es in ⚙ auf der Seite.</item>
-        <item quantity="other">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es in ⚙ auf der Seite.</item>
+        <item quantity="one">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es unter Optionen auf der Seite.</item>
+        <item quantity="other">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es unter Optionen auf der Seite.</item>
     </plurals>
     <string name="about">Über</string>
     <string name="about_title">Über Kwesto Android</string>

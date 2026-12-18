@@ -83,8 +83,8 @@
     <string name="error_code_empty">Type the code.</string>
     <string name="error_wrong_code">The code is wrong or was used already.</string>
     <plurals name="recovery_used">
-        <item quantity="one">Recovery code used. %1$d is left: make new ones in ⚙ on the page.</item>
-        <item quantity="other">Recovery code used. %1$d are left: make new ones in ⚙ on the page.</item>
+        <item quantity="one">Recovery code used. %1$d is left: make new ones under Settings on the page.</item>
+        <item quantity="other">Recovery code used. %1$d are left: make new ones under Settings on the page.</item>
     </plurals>
     <string name="about">About</string>
     <string name="about_title">About Kwesto Android</string>

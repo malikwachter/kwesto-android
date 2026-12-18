@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Light here, dark in values-night: the page's "auto" color scheme follows this (prefers-color-scheme).
-         Only the window behind Compose: the night color, so the start doesn't flash white.
+         Only the window behind Compose: the icon's Glut background, so the start doesn't flash white.
          Everything else is drawn by Compose (ui/theme). -->
     <style name="Theme.Kwesto" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ic_launcher_background</item>

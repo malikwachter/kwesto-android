@@ -83,7 +83,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 |---|---|---|
 | `logged-out` | the page's own login form shows | clears the cookie, shows the native login |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
-| `scheme` | the page's color scheme changes (`scheme`: the server's id, e.g. `glut`) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
+| `scheme` | the page shows or changes its color scheme (`html[data-theme]`, e.g. `glut`; also on older servers, nothing without the attribute) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
 | `download` | the page saves a file (the game export) | asks where to save it |
 | `app-news-seen` | the page's "New in …" popup with the app's news was closed | remembers them as seen |
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
