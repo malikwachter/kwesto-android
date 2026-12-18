@@ -121,7 +121,8 @@ object Notifications {
 
     /**
      * The quiet lasting notification "3 open": shown (or its number changed) for [count] > 0, gone at 0.
-     * Ongoing: it stays until the count is 0 (newer Android lets the player swipe it away anyway).
+     * Ongoing: it stays until the count is 0. Android 14+ lets the player swipe even an ongoing one away,
+     * so swiping tells the app (delete intent) and it comes right back: off only in the settings (by design).
      * No buttons: tapping opens today's quests. Only a number, so the lock screen may show it as it is.
      */
     fun sticky(context: Context, count: Int) {
@@ -137,6 +138,13 @@ object Notifications {
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(text)
             .setContentIntent(tap)
+            .setDeleteIntent(
+                PendingIntent.getBroadcast(
+                    context, STICKY.hashCode(),
+                    Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_STICKY_GONE),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)   // a new number doesn't make it sound or pop up
             .setShowWhen(false)

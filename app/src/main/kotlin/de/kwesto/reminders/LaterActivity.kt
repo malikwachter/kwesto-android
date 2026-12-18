@@ -15,10 +15,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.lifecycleScope
 import de.kwesto.R
 import de.kwesto.data.Reminder
 import de.kwesto.data.laterChoices
+import de.kwesto.data.Settings
 import de.kwesto.data.reminderFromJson
+import de.kwesto.data.schemeOrDefault
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.KwestoTheme
 import de.kwesto.ui.theme.PixelButton
@@ -38,9 +41,14 @@ class LaterActivity : ComponentActivity() {
         val reminder = intent.getStringExtra(Notifications.EXTRA_REMINDER)?.let(::reminderFromJson)
         val choices = reminder?.let { laterChoices(it, System.currentTimeMillis()) }.orEmpty()
         if (reminder == null || choices.isEmpty()) return finish()   // the time is up meanwhile
-        setContent {
-            KwestoTheme {
-                LaterDialog(choices, onPick = { minutes -> pick(reminder, minutes) }, onCancel = ::finish)
+        // The account's scheme, as the page last said it (like the sign-in); read first, so the
+        // window doesn't flash in another look.
+        lifecycleScope.launch {
+            val scheme = Settings(applicationContext).loadScheme()?.let(::schemeOrDefault)
+            setContent {
+                KwestoTheme(scheme = scheme) {
+                    LaterDialog(choices, onPick = { minutes -> pick(reminder, minutes) }, onCancel = ::finish)
+                }
             }
         }
     }
