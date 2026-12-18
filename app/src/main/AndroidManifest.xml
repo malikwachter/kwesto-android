@@ -62,6 +62,15 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- A notification's "later" button (reminders/LaterActivity.kt): a small window, see-through
+             around it. Its own empty task, not in the recent apps, so it never brings the game along. -->
+        <activity
+            android:name=".reminders.LaterActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kwesto.Later" />
+
         <!-- Reminders (reminders/ReminderReceiver.kt): the app's own alarm, the phone's start, an app
              update. Not exported: no other app can set off a reminder; Android itself still reaches it. -->
         <receiver

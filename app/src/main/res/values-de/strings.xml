@@ -141,6 +141,22 @@
     <string name="remind_result_normal">Der Tag ist gekämpft. Noch %1$d von %2$d HP.</string>
     <string name="remind_result_death">Dein Held ist gefallen.</string>
     <string name="remind_hp_text">Nur noch %1$d von %2$d HP.</string>
+    <string name="remind_button_done">Erledigt</string>
+    <string name="remind_button_fight">Kämpfen</string>
+    <string name="remind_button_open">Öffnen</string>
+    <string name="remind_button_later">Später</string>
+    <string name="remind_done_failed">Abhaken hat nicht geklappt. Tippen öffnet Kwesto.</string>
+    <string name="remind_done_day_over">Dieser Tag ist schon vorbei.</string>
+    <string name="later_title">Nochmal erinnern</string>
+    <plurals name="later_minutes">
+        <item quantity="one">In %d Minute</item>
+        <item quantity="other">In %d Minuten</item>
+    </plurals>
+    <plurals name="later_hours">
+        <item quantity="one">In %d Stunde</item>
+        <item quantity="other">In %d Stunden</item>
+    </plurals>
+    <string name="later_cancel">Abbrechen</string>
     <string name="remind_due_title">Frist %s</string>
     <plurals name="remind_due_public">
         <item quantity="one">%d Frist</item>

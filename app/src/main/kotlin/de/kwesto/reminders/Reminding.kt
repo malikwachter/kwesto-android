@@ -14,13 +14,17 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import de.kwesto.BuildConfig
+import de.kwesto.data.CheckOff
 import de.kwesto.data.KeptReminders
 import de.kwesto.data.KwestoServer
+import de.kwesto.data.Reminder
+import de.kwesto.data.ReminderAnswer
 import de.kwesto.data.ReminderFetch
 import de.kwesto.data.Settings
 import de.kwesto.data.dueNow
 import de.kwesto.data.keepShown
 import de.kwesto.data.knownBattle
+import de.kwesto.data.laterDue
 import de.kwesto.data.nextAlarm
 import de.kwesto.data.parseReminders
 import de.kwesto.ui.web.SessionCookie
@@ -83,6 +87,47 @@ object Reminding {
         alarms(context).cancel(alarmIntent(context))
         val settings = Settings(context)
         settings.saveReminders(settings.loadReminders().copy(text = null, shown = emptySet()))
+        settings.editLater { emptyList() }
+    }
+
+    /** "Later" (LaterActivity): the reminder once more in [minutes], with the alarm moved if it is sooner. */
+    suspend fun putOff(context: Context, reminder: Reminder, minutes: Int) {
+        val settings = Settings(context)
+        val now = System.currentTimeMillis()
+        settings.editLater { list -> list.filter { it.key != reminder.key } + de.kwesto.data.putOff(reminder, now, minutes) }
+        debug("later: ${reminder.kind} in $minutes min")
+        planAll(context, settings, now)
+    }
+
+    /**
+     * "Done" (ReminderReceiver): checks the quest off at the server. Done: the notification goes and
+     * the plan is asked again (the evening's count changes). Else the notification says it didn't work.
+     */
+    suspend fun checkOff(context: Context, reminder: Reminder) {
+        val quest = reminder.check ?: return
+        val origin = Settings(context).load().origin
+        val result = try {
+            val cookie = origin?.let { SessionCookie.header(it) }
+            if (origin == null || cookie == null) CheckOff.FAILED
+            else KwestoServer(appUserAgent(context)).checkOff(origin, cookie, quest, reminder.day)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            CheckOff.FAILED
+        }
+        debug("done button: $result")
+        if (result == CheckOff.DONE) {
+            Notifications.cancel(context, reminder)
+            soon(context)
+        } else {
+            Notifications.showFailed(context, reminder, dayOver = result == CheckOff.DAY_OVER)
+        }
+    }
+
+    /** The one alarm for the next time: in the kept answer or put off. */
+    private suspend fun planAll(context: Context, settings: Settings, now: Long) {
+        val kept = settings.loadReminders()
+        plan(context, nextAlarm(kept.answer ?: ReminderAnswer(emptyList(), null), now, kept.later))
     }
 
     /** Asks the server. Returns false if there are no reminders to plan (logged out, old server). */
@@ -97,7 +142,7 @@ object Reminding {
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
                 )
-                plan(context, nextAlarm(answer, now))
+                plan(context, nextAlarm(answer, now, kept.later))
                 true
             }
             ReminderFetch.LoggedOut, ReminderFetch.Unsupported -> {
@@ -112,8 +157,12 @@ object Reminding {
     suspend fun alarm(context: Context) {
         val settings = Settings(context)
         val kept = settings.loadReminders()
-        val keptAnswer = kept.answer ?: return
         val now = System.currentTimeMillis()
+        // Put off by the player: shown as they are, the player chose them (see laterDue).
+        var laterNow = emptyList<Reminder>()
+        settings.editLater { list -> laterDue(list, now).also { laterNow = it.first }.second }
+        laterNow.forEach { Notifications.show(context, it, null) }
+        val keptAnswer = kept.answer ?: return planAll(context, settings, now)
         // A hanging server (or a slow name lookup) must not cost the notification and the next alarm:
         // after ALARM_WAIT the app goes on with what it has, the late answer is dropped.
         val asking = CoroutineScope(Dispatchers.IO).async { fetch(context, settings) }
@@ -121,7 +170,7 @@ object Reminding {
         if (fetch == ReminderFetch.LoggedOut || fetch == ReminderFetch.Unsupported) return stop(context)
         val fresh = (fetch as? ReminderFetch.Ok)?.let { parseReminders(it.text, now) }
         val due = dueNow(keptAnswer, fresh, now, kept.shown, kept.seenBattle)
-        debug("ALARM went off: shows " + due.joinToString(", ") { it.kind }.ifEmpty { "nothing (done meanwhile?)" } +
+        debug("ALARM went off: shows " + (due + laterNow).joinToString(", ") { it.kind }.ifEmpty { "nothing (done meanwhile?)" } +
             (if (fresh == null) ", server not reached: kept plan" else "") +
             (if (Notifications.allowed(context)) "" else ", BUT notifications are not allowed"))
         due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle) }
@@ -135,13 +184,14 @@ object Reminding {
                 kept.copy(shown = shown)
             },
         )
-        plan(context, nextAlarm(answer, now))
+        planAll(context, settings, now)
     }
 
     /** After a restart of the phone or an app update Android has forgotten the alarm: set it again. */
     suspend fun replan(context: Context) {
-        val answer = Settings(context).loadReminders().answer ?: return
-        plan(context, nextAlarm(answer, System.currentTimeMillis()))
+        val settings = Settings(context)
+        if (settings.loadReminders().answer == null) return
+        planAll(context, settings, System.currentTimeMillis())
         soon(context)
     }
 

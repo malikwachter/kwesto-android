@@ -18,7 +18,11 @@ import de.kwesto.AppShortcuts
 import de.kwesto.R
 import de.kwesto.data.AutoBattle
 import de.kwesto.data.Reminder
+import de.kwesto.data.ReminderButton
+import de.kwesto.data.laterChoices
+import de.kwesto.data.reminderButton
 import de.kwesto.data.reminderJump
+import de.kwesto.data.reminderToJson
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -84,30 +88,88 @@ object Notifications {
         if (!allowed(context)) return
         createChannels(context)
         val texts = Texts(context, reminder, battle)
-        val tap = PendingIntent.getActivity(
-            context, reminder.kind.hashCode(), AppShortcuts.jumpIntent(context, reminderJump(reminder.kind)),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        fun build(text: String) = NotificationCompat.Builder(context, channel(reminder.kind))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(texts.title)
-            .setContentText(text)
-            .setContentIntent(tap)
-            .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        val tap = tapIntent(context, reminder)
+        fun build(text: String) = builder(context, reminder, texts.title, text, tap)
         val notification = build(texts.private)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texts.private))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(build(texts.public).build())   // locked: no quest titles, only numbers
+            .apply { buttons(context, reminder, tap).forEach(::addAction) }
             .build()
-        // One per reminder (kind and time): a second daily at another time doesn't replace the first.
-        // Checked once more right here: Android wants the permission check next to notify().
+        post(context, reminder, notification)
+    }
+
+    /**
+     * "Done" didn't work: the same notification, now saying so (the day is over, or check it in the
+     * page). Tapping opens the page, no buttons: what went wrong is better seen there.
+     */
+    fun showFailed(context: Context, reminder: Reminder, dayOver: Boolean) {
+        if (!allowed(context)) return
+        val text = context.getString(if (dayOver) R.string.remind_done_day_over else R.string.remind_done_failed)
+        val title = Texts(context, reminder, null).title
+        post(context, reminder, builder(context, reminder, title, text, tapIntent(context, reminder)).build())
+    }
+
+    fun cancel(context: Context, reminder: Reminder) = NotificationManagerCompat.from(context).cancel(reminder.key, 1)
+
+    private fun tapIntent(context: Context, reminder: Reminder) = PendingIntent.getActivity(
+        context, reminder.kind.hashCode(), AppShortcuts.jumpIntent(context, reminderJump(reminder.kind)),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun builder(context: Context, reminder: Reminder, title: String, text: String, tap: PendingIntent) =
+        NotificationCompat.Builder(context, channel(reminder.kind))
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+
+    /**
+     * The buttons: "Done" (one quest the server allows, data/Reminders.kt reminderButton), else
+     * "Fight" or "Open" (both like tapping), and "Later" while it still makes sense (laterChoices).
+     * "Done" asks to unlock the phone first: nobody else checks quests off on a locked phone.
+     */
+    private fun buttons(context: Context, reminder: Reminder, tap: PendingIntent): List<NotificationCompat.Action> {
+        val code = reminder.key.hashCode()
+        val main = when (reminderButton(reminder)) {
+            ReminderButton.DONE -> NotificationCompat.Action.Builder(
+                0, context.getString(R.string.remind_button_done),
+                PendingIntent.getBroadcast(
+                    context, code,
+                    Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_DONE)
+                        .putExtra(EXTRA_REMINDER, reminderToJson(reminder)),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            ).setAuthenticationRequired(true).build()
+            ReminderButton.FIGHT -> NotificationCompat.Action(0, context.getString(R.string.remind_button_fight), tap)
+            ReminderButton.OPEN -> NotificationCompat.Action(0, context.getString(R.string.remind_button_open), tap)
+        }
+        if (laterChoices(reminder, System.currentTimeMillis()).isEmpty()) return listOf(main)
+        val later = PendingIntent.getActivity(
+            context, code,
+            Intent(context, LaterActivity::class.java).putExtra(EXTRA_REMINDER, reminderToJson(reminder))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return listOf(main, NotificationCompat.Action(0, context.getString(R.string.remind_button_later), later))
+    }
+
+    /**
+     * One per reminder (kind and time): a second daily at another time doesn't replace the first.
+     * Checked once more right here: Android wants the permission check next to notify().
+     */
+    private fun post(context: Context, reminder: Reminder, notification: android.app.Notification) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED ||
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
         ) {
             NotificationManagerCompat.from(context).notify(reminder.key, 1, notification)
         }
     }
+
+    /** The reminder a button is about, as text (data/Reminders.kt reminderToJson). */
+    const val EXTRA_REMINDER = "de.kwesto.extra.REMINDER"
 
     /** The words of one reminder: [title], [private] (with quest titles) and [public] (numbers only). */
     private class Texts(context: Context, private val r: Reminder, battle: AutoBattle?) {

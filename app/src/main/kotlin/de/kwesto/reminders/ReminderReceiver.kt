@@ -3,27 +3,33 @@ package de.kwesto.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import de.kwesto.data.reminderFromJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Hears the reminder alarm, the phone's start and an app update (both make Android forget
- * alarms), and the player allowing exact alarms. A receiver may only work for a few seconds: goAsync() keeps it alive until the short
+ * Hears the reminder alarm, a notification's "done" button, the phone's start and an app update
+ * (both make Android forget alarms), and the player allowing exact alarms. A receiver may only work for a few seconds: goAsync() keeps it alive until the short
  * question to the server is answered, at most [LIMIT].
  */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
-        if (action != ACTION_ALARM && action !in REPLAN) return
+        if (action != ACTION_ALARM && action != ACTION_DONE && action !in REPLAN) return
         val app = context.applicationContext
+        val done = intent.getStringExtra(Notifications.EXTRA_REMINDER)?.let(::reminderFromJson)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 // The question to the server waits 6 s at most (Reminding.alarm); this is only the last safety net.
                 withTimeoutOrNull(LIMIT) {
-                    if (action == ACTION_ALARM) Reminding.alarm(app) else Reminding.replan(app)
+                    when (action) {
+                        ACTION_ALARM -> Reminding.alarm(app)
+                        ACTION_DONE -> done?.let { Reminding.checkOff(app, it) }
+                        else -> Reminding.replan(app)
+                    }
                 }
             } finally {
                 pending.finish()
@@ -33,6 +39,8 @@ class ReminderReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_ALARM = "de.kwesto.action.REMIND"
+        /** A notification's "done" button (Notifications.buttons). */
+        const val ACTION_DONE = "de.kwesto.action.REMIND_DONE"
         /** The alarm is set again: after a restart, an update, and when exact alarms were just allowed. */
         private val REPLAN = setOf(
             Intent.ACTION_BOOT_COMPLETED,

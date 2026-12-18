@@ -113,6 +113,57 @@ class RemindersTest {
         assertTrue(reminderJump("hp") in JUMPS)
     }
 
+    /** A reminder with the buttons' fields, read like the server's answer. */
+    private fun withButtons(kind: String, until: String, check: String) = read(
+        """{"reminders": [{"kind": "$kind", "day": "2026-12-07", "at": "a", "in": 0, "count": 1,
+            "titles": ["Walk"], "until": $until, "check": $check, "info": {}}], "last_auto_battle": null}""",
+        receivedAt = 1_000,
+    ).reminders.single()
+
+    @Test
+    fun readsCheckAndUntilAndOldServersWithoutThem() {
+        val r = withButtons("daily", until = "3600", check = "7")
+        assertEquals(7L, r.check)
+        assertEquals(1_000 + 3_600_000L, r.until)   // counts from receiving, like "in"
+        val old = read(answer(listOf("daily", "d", 0, 1))).reminders.single()   // a server without them
+        assertEquals(null to null, old.check to old.until)
+        assertEquals(emptyList<Int>(), laterChoices(old, now = 0))   // no end known: no "later"
+    }
+
+    @Test
+    fun laterOnlyBeforeTheEnd() {
+        val battle = withButtons("battle", until = "7200", check = "null")   // the deadline in 2 hours
+        assertEquals(listOf(15, 60), laterChoices(battle, now = 1_000))   // 3 hours would be after it
+        assertEquals(emptyList<Int>(), laterChoices(battle, now = 1_000 + 7_200_000L))
+        assertEquals(emptyList<Int>(), laterChoices(withButtons("result", "7200", "null"), now = 1_000))   // news
+    }
+
+    @Test
+    fun thePutOffReminderComesOnceMoreAndGoesAtItsEnd() {
+        val daily = withButtons("daily", until = "7200", check = "7")
+        val later = putOff(daily, now = 0, minutes = 15)
+        assertTrue(later.later && later.key != daily.key)   // its own key: the first one counts as shown
+        assertEquals(15 * minute, nextAlarm(read(answer()), now = 0, later = listOf(later)))
+        assertEquals(emptyList<Reminder>() to listOf(later), laterDue(listOf(later), now = 0))   // still waits
+        assertEquals(listOf(later) to emptyList<Reminder>(), laterDue(listOf(later), now = 15 * minute))
+        val ended = putOff(daily, now = 0, minutes = 180)   // after its end (the app wouldn't offer it)
+        assertEquals(emptyList<Reminder>() to emptyList<Reminder>(), laterDue(listOf(ended), now = 180 * minute))
+    }
+
+    @Test
+    fun keptAsTextAndBack() {
+        val r = putOff(withButtons("daily", until = "7200", check = "7"), now = 5, minutes = 60)
+        assertEquals(r, reminderFromJson(reminderToJson(r)))
+        assertNull(reminderFromJson("{}"))
+    }
+
+    @Test
+    fun theButtonDependsOnWhatTheServerAllows() {
+        assertEquals(ReminderButton.DONE, reminderButton(withButtons("daily", "0", "7")))
+        assertEquals(ReminderButton.OPEN, reminderButton(withButtons("due", "0", "null")))   // a project
+        assertEquals(ReminderButton.FIGHT, reminderButton(withButtons("battle", "0", "null")))
+    }
+
     @Test
     fun thePageHearsThatTheAppCanRemind() {
         assertTrue(JSONObject(pageInfo("0.2.0", emptyList(), emptyList())).getBoolean("reminders"))

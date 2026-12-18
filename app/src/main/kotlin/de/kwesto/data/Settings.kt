@@ -18,8 +18,17 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
  */
 data class Saved(val origin: String?, val name: String?, val newsSeen: Int?)
 
-/** What the reminders keep between alarms (see [Settings.loadReminders]). [text] null: nothing planned. */
-data class KeptReminders(val text: String?, val receivedAt: Long, val shown: Set<String>, val seenBattle: Long?) {
+/**
+ * What the reminders keep between alarms (see [Settings.loadReminders]). [text] null: nothing planned.
+ * [later]: the reminders the player put off ("later" button).
+ */
+data class KeptReminders(
+    val text: String?,
+    val receivedAt: Long,
+    val shown: Set<String>,
+    val seenBattle: Long?,
+    val later: List<Reminder> = emptyList(),
+) {
     val answer: ReminderAnswer? get() = text?.let { parseReminders(it, receivedAt) }
 }
 
@@ -32,6 +41,7 @@ class Settings(private val context: Context) {
     private val remindersAtKey = longPreferencesKey("reminders_at")
     private val shownKey = stringSetPreferencesKey("reminders_shown")
     private val battleKey = longPreferencesKey("battle_seen")
+    private val laterKey = stringSetPreferencesKey("reminders_later")
     private val askedKey = booleanPreferencesKey("notify_asked")
     private val exactKey = booleanPreferencesKey("exact_asked")
 
@@ -50,7 +60,10 @@ class Settings(private val context: Context) {
      * Only on this phone: allowBackup is off, so quest titles in it don't go to a cloud backup either.
      */
     suspend fun loadReminders(): KeptReminders = context.dataStore.data.first().let {
-        KeptReminders(it[remindersKey], it[remindersAtKey] ?: 0L, it[shownKey].orEmpty(), it[battleKey])
+        KeptReminders(
+            it[remindersKey], it[remindersAtKey] ?: 0L, it[shownKey].orEmpty(), it[battleKey],
+            it[laterKey].orEmpty().mapNotNull(::reminderFromJson),
+        )
     }
 
     suspend fun saveReminders(kept: KeptReminders) {
@@ -59,6 +72,16 @@ class Settings(private val context: Context) {
             it[remindersAtKey] = kept.receivedAt
             it[shownKey] = kept.shown
             if (kept.seenBattle == null) it.remove(battleKey) else it[battleKey] = kept.seenBattle
+        }
+    }
+
+    /**
+     * Changes the reminders put off, in one step (read and write together): the "later" button and an
+     * alarm at the same moment must not lose each other's change. saveReminders() leaves them alone.
+     */
+    suspend fun editLater(change: (List<Reminder>) -> List<Reminder>) {
+        context.dataStore.edit {
+            it[laterKey] = change(it[laterKey].orEmpty().mapNotNull(::reminderFromJson)).map(::reminderToJson).toSet()
         }
     }
 

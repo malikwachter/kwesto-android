@@ -71,6 +71,9 @@ sealed interface ReminderFetch {
     data object Failed : ReminderFetch
 }
 
+/** What became of the notification's "done" button. */
+enum class CheckOff { DONE, DAY_OVER, FAILED }
+
 /** Why a server couldn't be reached, as far as the app can tell. */
 sealed interface Unreachability {
     /** The name isn't known to this phone's DNS (a home server's name only resolves at home). */
@@ -180,6 +183,24 @@ class KwestoServer(private val userAgent: String) {
             }
         } catch (_: IOException) {   // offline, timeout, certificate (SSLException is one too)
             ReminderFetch.Failed
+        }
+    }
+
+    /**
+     * The notification's "done" button: checks [quest] off, only ever on (never takes a check back)
+     * and only on the notification's game [day] (the server refuses it after that).
+     */
+    suspend fun checkOff(origin: String, cookie: String, quest: Long, day: String): CheckOff = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().put("done", true).put("day", day).toString()
+            val response = request("$origin/api/quests/$quest/check", body = body, cookie = cookie, quick = true)
+            when {
+                response.status == 200 -> CheckOff.DONE
+                response.error == "error.day_over" -> CheckOff.DAY_OVER
+                else -> CheckOff.FAILED   // logged out, day closed, quest gone: the page shows why
+            }
+        } catch (_: IOException) {
+            CheckOff.FAILED
         }
     }
 

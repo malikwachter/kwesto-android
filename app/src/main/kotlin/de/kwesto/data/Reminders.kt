@@ -30,8 +30,15 @@ data class Reminder(
     /** "hp": the hero's HP, and the most there can be. */
     val hp: Int = 0,
     val hpMax: Int = 0,
+    /** Until when it makes sense (phone's clock): "later" only before it. null: not known, no "later". */
+    val until: Long? = null,
+    /** The one quest the "done" button may check off (the server decides), or null. */
+    val check: Long? = null,
+    /** Put off by the player ("later"): it comes once more at [time], whatever the server says then. */
+    val later: Boolean = false,
 ) {
-    val key: String get() = "$kind@$at"
+    /** A reminder put off gets its own key: the first one is "shown" already. */
+    val key: String get() = if (later) "$kind@$at+$time" else "$kind@$at"
 }
 
 /** The newest auto battle, for "battle result". [event] grows with every new one. */
@@ -68,6 +75,8 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
             streak = info.optInt("streak", 0),
             hp = info.optInt("hp", 0),
             hpMax = info.optInt("hp_max", 0),
+            until = if (e.has("until")) receivedAt + e.getLong("until") * 1000 else null,
+            check = if (e.isNull("check")) null else e.getLong("check"),
         )
     }.filter { it.kind in REMINDER_KINDS }
     val battle = json.optJSONObject("last_auto_battle")?.let {
@@ -76,8 +85,54 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     ReminderAnswer(reminders, battle)
 }.getOrNull()
 
-/** When the one alarm should go off: the next reminder after [now], or null if there is none. */
-fun nextAlarm(answer: ReminderAnswer, now: Long): Long? = answer.reminders.map { it.time }.filter { it > now }.minOrNull()
+/**
+ * When the one alarm should go off: the next reminder after [now], or null if there is none.
+ * [later]: the reminders the player put off, they need the same alarm.
+ */
+fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList()): Long? =
+    (answer.reminders + later).map { it.time }.filter { it > now }.minOrNull()
+
+/** The choices of "later", in minutes. */
+val LATER_MINUTES = listOf(15, 60, 180)
+
+/**
+ * Which "later" choices make sense now: only those before the reminder's end ([Reminder.until]),
+ * e.g. never past the battle's deadline. A battle result is news, not a to-do: no "later".
+ */
+fun laterChoices(r: Reminder, now: Long): List<Int> =
+    if (r.kind == "result") emptyList() else LATER_MINUTES.filter { r.until != null && now + it * 60_000L < r.until }
+
+/** The reminder again, [minutes] from [now]. */
+fun putOff(r: Reminder, now: Long, minutes: Int): Reminder = r.copy(time = now + minutes * 60_000L, later = true)
+
+/**
+ * The reminders put off: which come now (their time has come, up to [REMINDER_LATE_MS] ago) and which
+ * still wait. Past their end or too late: gone. They are not asked about again: the player chose them.
+ */
+fun laterDue(later: List<Reminder>, now: Long): Pair<List<Reminder>, List<Reminder>> {
+    val alive = later.filter { it.time >= now - REMINDER_LATE_MS && (it.until == null || now < it.until) }
+    return alive.partition { it.time <= now + REMINDER_TOGETHER_MS }
+}
+
+/** One reminder as text, to keep it (put off) or to hand it to a button. Only what the texts need. */
+fun reminderToJson(r: Reminder): String = JSONObject()
+    .put("kind", r.kind).put("day", r.day).put("at", r.at).put("time", r.time).put("count", r.count)
+    .put("titles", org.json.JSONArray(r.titles)).put("streak", r.streak).put("hp", r.hp).put("hp_max", r.hpMax)
+    .put("until", r.until ?: JSONObject.NULL).put("check", r.check ?: JSONObject.NULL).put("later", r.later)
+    .toString()
+
+fun reminderFromJson(text: String): Reminder? = runCatching {
+    val e = JSONObject(text)
+    val titles = e.getJSONArray("titles")
+    Reminder(
+        kind = e.getString("kind"), day = e.getString("day"), at = e.getString("at"), time = e.getLong("time"),
+        count = e.getInt("count"), titles = List(titles.length()) { titles.getString(it) },
+        streak = e.optInt("streak"), hp = e.optInt("hp"), hpMax = e.optInt("hp_max"),
+        until = if (e.isNull("until")) null else e.getLong("until"),
+        check = if (e.isNull("check")) null else e.getLong("check"),
+        later = e.optBoolean("later"),
+    )
+}.getOrNull()
 
 /**
  * What to show now, when the alarm went off. [kept]: the answer the alarm was planned from.
@@ -110,6 +165,15 @@ fun knownBattle(seenBattle: Long?, answer: ReminderAnswer): Long? = seenBattle ?
 fun keepShown(shown: Set<String>, answer: ReminderAnswer, now: Long): Set<String> {
     val recent = answer.reminders.filter { it.time >= now - REMINDER_LATE_MS }.map { it.key }.toSet()
     return shown intersect recent
+}
+
+/** The notification's main button: check the quest off, fight, or open the page. */
+enum class ReminderButton { DONE, FIGHT, OPEN }
+
+fun reminderButton(r: Reminder): ReminderButton = when {
+    r.check != null -> ReminderButton.DONE
+    r.kind == "battle" -> ReminderButton.FIGHT
+    else -> ReminderButton.OPEN
 }
 
 /** Where tapping a reminder leads in the page: a `#go=…` jump (data/Jump.kt). */

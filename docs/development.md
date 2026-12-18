@@ -71,7 +71,8 @@ so the server lists them as one device in ⚙.
 | `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off | when a reminder shows |
 | `…/reminders/Reminding.kt` | reminders: asking every few hours (WorkManager), the one alarm, start and stop | timing |
 | `…/reminders/Notifications.kt` | reminders: channels in groups, the texts of each kind, lock screen version, Android's settings | new kinds, wording order |
-| `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm and the phone's restart | – |
+| `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm, the "done" button and the phone's restart | – |
+| `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
@@ -153,6 +154,16 @@ the switches per kind in its ⚙); the app knows no game rule.
 - **Channels** per kind, in groups like the page's switches (Day plan, Battle, Deadlines and goals).
   Sound and importance are the player's, in Android. The lock screen shows numbers only
   (`setPublicVersion`), quest titles only unlocked. Tapping opens `#go=battle` or `#go=today`.
+- **Buttons** (`Notifications.buttons`, rules in `data/Reminders.kt`): "Done" when the server names
+  one quest in `check` (a daily or to-do alone), else "Fight" (battle) or "Open", both like tapping.
+  "Done" asks to unlock first (`setAuthenticationRequired`), then `ReminderReceiver` posts
+  `{"done": true, "day": …}` to `/api/quests/<id>/check` (`KwestoServer.checkOff`): only ever checks
+  off, refused after the notification's game day. Done: the notification goes, the plan is asked
+  again; else it says so (`showFailed`). "Later" opens `LaterActivity` (a see-through activity with a
+  Compose dialog): 15 min, 1 h, 3 h, only those before the entry's `until` (`laterChoices`; none for
+  a battle result or a server without `until`). Put-off reminders are kept on the phone
+  (`Settings.editLater`), share the one alarm (`nextAlarm`) and come once more as they are
+  (`laterDue`), unless their end has passed.
 - **Permission** (Android 13+): asked once, when the game shows and the server has reminders. After
   a "no" only through ⚙ → "Advanced" (Android's settings). With notifications allowed, the app asks
   once more for exact alarms (`ExactAlarmDialog`: Android has no dialog for it, only a settings page).
