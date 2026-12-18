@@ -37,7 +37,25 @@ data class KwestoColors(
     val isDark: Boolean,
     // Only these tones for pixel art, darkest first (style.css --px-tones); empty = the pictures' own colors.
     val pixelTones: List<Color> = emptyList(),
+    // How cards and buttons are drawn (the html[data-theme] rules near the end of style.css), and the
+    // line color some shapes need (style.css --frame, Kohle's --line).
+    val shape: SchemeShape = SchemeShape.STANDARD,
+    val frame: Color = border,
 )
+
+/**
+ * The schemes don't only differ in color: the page draws cards and buttons in a few shapes. The
+ * standard one is a thick frame with a hard shadow; the others come from the Designkonzept.
+ */
+enum class SchemeShape {
+    STANDARD,   // thick frame, hard shadow (Glut, Night, Light, Contrast, Forest, Ocean)
+    RUBIN,      // no shadow, beveled buttons like console keys
+    VERLIES,    // a role-playing menu: framed window, buttons are lines with ▶
+    ARCADE,     // thin neon frames that glow
+    HANDHELD,   // flat, thinner frame
+    SIEGEL,     // double lines, no shadow
+    KOHLE,      // thin lines on black, no shadow
+}
 
 val NightColors = KwestoColors(
     night = Color(0xFF1B1F3A), panel = Color(0xFF262B52), panelLight = Color(0xFF31376A),
@@ -82,19 +100,19 @@ val RubinColors = KwestoColors(
     night = Color(0xFF170B11), panel = Color(0xFF25111C), panelLight = Color(0xFF3A1A2B),
     border = Color(0xFF07030A), text = Color(0xFFF8EAF0), muted = Color(0xFFBF95A8),
     green = Color(0xFFD61F5B), gold = Color(0xFFFFCD3C), red = Color(0xFFFF5A2E),
-    ink = Color(0xFFFFFFFF), isDark = true,
+    ink = Color(0xFFFFFFFF), isDark = true, shape = SchemeShape.RUBIN,
 )
 val VerliesColors = KwestoColors(
     night = Color(0xFF13060A), panel = Color(0xFF2C0A13), panelLight = Color(0xFF5A1424),
     border = Color(0xFF050103), text = Color(0xFFFFF5EA), muted = Color(0xFFD9AAA2),
     green = Color(0xFFFFD34D), gold = Color(0xFFFFD34D), red = Color(0xFFFF5747),
-    ink = Color(0xFF13060A), isDark = true,
+    ink = Color(0xFF13060A), isDark = true, shape = SchemeShape.VERLIES, frame = Color(0xFFF3E3D3),
 )
 val ArcadeColors = KwestoColors(
     night = Color(0xFF050507), panel = Color(0xFF0D0A10), panelLight = Color(0xFF1A1220),
     border = Color(0xFF000000), text = Color(0xFFFBE9EF), muted = Color(0xFF9A8A96),
     green = Color(0xFFFF2D55), gold = Color(0xFFFFE600), red = Color(0xFFFF3B3B),
-    ink = Color(0xFF050507), isDark = true,
+    ink = Color(0xFF050507), isDark = true, shape = SchemeShape.ARCADE, frame = Color(0xFFFF2D55),
 )
 // Handheld: only four tones (the page draws its pictures in them too), so text on gold is the light tone.
 val HandheldColors = KwestoColors(
@@ -103,18 +121,19 @@ val HandheldColors = KwestoColors(
     green = Color(0xFF6E1F25), gold = Color(0xFF6E1F25), red = Color(0xFFC4503F),
     ink = Color(0xFFF3D6C1), isDark = false,
     pixelTones = listOf(Color(0xFF2A0E10), Color(0xFF6E1F25), Color(0xFFC4503F), Color(0xFFF3D6C1)),
+    shape = SchemeShape.HANDHELD,
 )
 val SiegelColors = KwestoColors(
     night = Color(0xFFEFE1C6), panel = Color(0xFFFAF1DE), panelLight = Color(0xFFE6D3AD),
     border = Color(0xFF3B1E15), text = Color(0xFF2A1610), muted = Color(0xFF7A5A44),
     green = Color(0xFF9E1B2A), gold = Color(0xFFA46B08), red = Color(0xFFE0321E),
-    ink = Color(0xFFFFFFFF), isDark = false,
+    ink = Color(0xFFFFFFFF), isDark = false, shape = SchemeShape.SIEGEL,
 )
 val KohleColors = KwestoColors(
     night = Color(0xFF000000), panel = Color(0xFF000000), panelLight = Color(0xFF1A0B0E),
     border = Color(0xFF000000), text = Color(0xFFE6D8D4), muted = Color(0xFF9A7F7B),
     green = Color(0xFF35C4A2), gold = Color(0xFFF2B632), red = Color(0xFFFF4130),
-    ink = Color(0xFF00120D), isDark = true,
+    ink = Color(0xFF00120D), isDark = true, shape = SchemeShape.KOHLE, frame = Color(0xFF3A1A20),
 )
 
 /** Every scheme by the server's id (data-theme). The keys are the list in data/Scheme.kt. */
