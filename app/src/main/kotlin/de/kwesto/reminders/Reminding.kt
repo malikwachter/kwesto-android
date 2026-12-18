@@ -92,7 +92,13 @@ object Reminding {
         Notifications.sticky(context, 0)
     }
 
-    /** "Later" (LaterActivity): the reminder once more in [minutes], with the alarm moved if it is sooner. */
+    /** The lasting notification was swiped away: shown again from the kept answer (no server, at once). */
+    suspend fun stickyAgain(context: Context) {
+        debug("lasting notification swiped away: shown again")
+        Notifications.sticky(context, stickyCount(Settings(context).loadReminders().answer, System.currentTimeMillis()))
+    }
+
+    /** "Later" (LaterActivity):the reminder once more in [minutes], with the alarm moved if it is sooner. */
     suspend fun putOff(context: Context, reminder: Reminder, minutes: Int) {
         val settings = Settings(context)
         val now = System.currentTimeMillis()
