@@ -177,7 +177,10 @@ the switches per kind in its ⚙); the app knows no game rule.
   open today", without buttons, tapping opens today. Updated after every answer and every alarm
   (`Notifications.sticky`), gone at 0, when switched off or logged out. Its `until` (the day change)
   is one more time for the one alarm (`nextAlarm`), so the count becomes the new day's; offline past
-  it the count is unknown and the notification goes (`stickyCount`).
+  it the count is unknown and the notification goes (`stickyCount`). Android 14+ lets the player swipe
+  even an ongoing notification away: its delete intent (`ReminderReceiver.ACTION_STICKY_GONE`) shows it
+  again at once from the kept answer (`Reminding.stickyAgain`). It goes only with its switch in ⚙.
+- `LaterActivity` reads the kept scheme (`Settings.loadScheme`) before it draws, so it looks like the game.
 
 ## Sign-up (needs a server that offers it)
 
