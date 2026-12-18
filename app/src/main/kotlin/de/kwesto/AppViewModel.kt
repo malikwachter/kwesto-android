@@ -21,6 +21,7 @@ import de.kwesto.data.SignupResult
 import de.kwesto.data.checkSignup
 import de.kwesto.data.Unreachability
 import de.kwesto.data.parseServerAddress
+import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.shortAddress
 import de.kwesto.data.unseen
 import de.kwesto.ui.web.SessionCookie
@@ -93,6 +94,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _login = MutableStateFlow(LoginState())
     val login: StateFlow<LoginState> = _login.asStateFlow()
 
+    /** The page's color scheme (null until known): the native screens use it, also before the sign-in. */
+    private val _scheme = MutableStateFlow<String?>(null)
+    val scheme: StateFlow<String?> = _scheme.asStateFlow()
+
+    /** The page said which scheme it shows: use it now and keep it for the next start. */
+    fun onScheme(id: String) {
+        val known = schemeOrDefault(id)
+        if (_scheme.value == known) return
+        _scheme.value = known
+        viewModelScope.launch { settings.saveScheme(known) }
+    }
+
     private val _news = MutableStateFlow(AppNews())
     val news: StateFlow<AppNews> = _news.asStateFlow()
 
@@ -122,6 +135,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _crash.value = withContext(Dispatchers.IO) { CrashCatcher.store(application).load() }
             val saved = settings.load()
+            // A scheme the page sent before this start finished wins over the saved one.
+            if (_scheme.value == null) _scheme.value = settings.loadScheme()?.let(::schemeOrDefault)
             loadNews(saved.newsSeen)
             val origin = saved.origin
             when {

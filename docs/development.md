@@ -52,7 +52,8 @@ so the server lists them as one device in ⚙.
 | `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
 | `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up | new native calls |
 | `…/data/Settings.kt` | what the app remembers (server, name), in DataStore | new settings |
-| `…/ui/theme/Theme.kt` | the server's colors (night, parchment) and fonts | look |
+| `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`) and fonts | look |
+| `…/data/Scheme.kt` | the scheme ids and the fallback (Glut) | look |
 | `…/ui/theme/Pixel.kt` | pixel parts: card, button, link, hero, eye | new pixel parts |
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
@@ -82,6 +83,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 |---|---|---|
 | `logged-out` | the page's own login form shows | clears the cookie, shows the native login |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
+| `scheme` | the page's color scheme changes (`scheme`: the server's id, e.g. `glut`) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
 | `download` | the page saves a file (the game export) | asks where to save it |
 | `app-news-seen` | the page's "New in …" popup with the app's news was closed | remembers them as seen |
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |

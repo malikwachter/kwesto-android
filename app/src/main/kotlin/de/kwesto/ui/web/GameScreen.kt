@@ -91,6 +91,7 @@ fun GameScreen(
     news: AppNews,
     onLoggedOut: () -> Unit,
     onNewsSeen: () -> Unit,
+    onScheme: (String) -> Unit,
     jump: Jump?,
     onJumpDone: () -> Unit,
 ) {
@@ -98,6 +99,7 @@ fun GameScreen(
     val activity = LocalActivity.current
     val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
     val currentOnNewsSeen by rememberUpdatedState(onNewsSeen)
+    val currentOnScheme by rememberUpdatedState(onScheme)
     val currentOnJumpDone by rememberUpdatedState(onJumpDone)
 
     // The page's background (its theme-color), behind the status and navigation bar.
@@ -146,6 +148,8 @@ fun GameScreen(
                     "logged-out" -> currentOnLoggedOut()
                     "app-news-seen" -> currentOnNewsSeen()
                     "app-about" -> about = true
+                    // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
+                    "scheme" -> currentOnScheme(message.optString("scheme"))
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }

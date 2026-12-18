@@ -19,8 +19,16 @@ class Settings(private val context: Context) {
     private val originKey = stringPreferencesKey("server")
     private val nameKey = stringPreferencesKey("name")
     private val newsKey = intPreferencesKey("news_seen")
+    private val schemeKey = stringPreferencesKey("scheme")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
+
+    /** The page's color scheme, kept for the screens before the sign-in (null = never seen one). */
+    suspend fun loadScheme(): String? = context.dataStore.data.first()[schemeKey]
+
+    suspend fun saveScheme(id: String) {
+        context.dataStore.edit { it[schemeKey] = id }
+    }
 
     suspend fun saveNewsSeen(code: Int) {
         context.dataStore.edit { it[newsKey] = code }

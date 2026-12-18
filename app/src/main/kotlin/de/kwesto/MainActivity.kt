@@ -31,7 +31,9 @@ class MainActivity : ComponentActivity() {
         // the same intent would jump a second time.
         if (savedInstanceState == null) model.onJump(AppShortcuts.jumpOf(this, intent))
         setContent {
-            KwestoTheme {
+            // The page's scheme (saved for the screens before the sign-in); null = not known yet.
+            val scheme by model.scheme.collectAsStateWithLifecycle()
+            KwestoTheme(scheme = scheme) {
                 App(model)
             }
         }
@@ -78,6 +80,7 @@ private fun App(model: AppViewModel) {
             news = news,
             onLoggedOut = { model.onLoggedOut(current.origin) },
             onNewsSeen = model::onNewsSeen,
+            onScheme = model::onScheme,
             jump = jump,
             onJumpDone = model::onJumpDone,
         )
