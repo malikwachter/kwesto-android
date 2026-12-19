@@ -273,4 +273,8 @@
     <string name="now_earned">earned today</string>
     <string name="now_close_day">Close the day</string>
     <string name="now_close">Close</string>
+
+    <!-- The home screen widget "right now" (widget/RightNowWidget.kt), the rest from the window above -->
+    <string name="widget_now_name">Right now</string>
+    <string name="widget_now_description">Today\'s quests, to check off on the home screen</string>
 </resources>

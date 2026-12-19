@@ -75,6 +75,9 @@ so the server lists them as one device in ⚙.
 | `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm, the "done" button and the phone's restart | – |
 | `…/data/RightNow.kt` | the window "right now": when it opens, groups, row times and stripes, the XP badge | what a row shows |
 | `…/reminders/RightNowActivity.kt` | the window "right now": list to check off, celebration | look of the window |
+| `…/data/HomeWidget.kt` | the home screen widget "right now": what it shows (`homeState`), its lines, the header's count | when it shows what |
+| `…/widget/RightNowWidget.kt` | the home screen widget (Glance): list to check off, celebration, its receiver and tap actions | look of the widget |
+| `res/xml/right_now_widget.xml` | the widget's size and description for the launcher | first size |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
@@ -218,6 +221,31 @@ the switches per kind in its ⚙); the app knows no game rule.
   proof only the app's own process knows, so another app can't start it), after closing only "Close".
 - `LaterActivity` and `RightNowActivity` read the kept scheme (`Settings.loadScheme`) before they draw, so they look like the game.
 
+## Home screen widget "right now" (needs a server from v0.9)
+
+The window "right now" on the home screen, also for players without the lasting notification.
+Written with Jetpack Glance (`widget/RightNowWidget.kt`, rules in `data/HomeWidget.kt`).
+
+- **Its list:** while a widget is placed (`RightNowWidget.placed`), `Reminding` asks
+  `GET /api/widget?home=1`; the server adds `home`, shaped like `sticky` but longer (up to its
+  `STICKY_HOME_MAX`) and whatever the notification's switch says. A bigger widget shows more, the
+  list scrolls. Older servers send no `home`: the widget only offers "Open the game"
+  (`WidgetMood.OPEN_GAME`, also logged out and after the day change until the new list came).
+  Placing the first widget asks the server soon (`RightNowWidgetReceiver.onEnabled`).
+- **Redrawing:** inside `provideContent` the widget collects `Settings.remindersFlow()` and
+  `schemeFlow()`, so a new answer or another scheme redraws it. Times passing (a quest turning
+  overdue, the day change) don't change the data: `nextAlarm` includes `stickyWakeUps(home)`, and
+  the alarm calls `RightNowWidget.redraw`. No `updatePeriodMillis`. Rows show clock times, never a
+  countdown (`rowTime(…, countdown = false)`), so they stay true without redrawing every minute.
+- **Checking off:** a tap runs `CheckQuestAction` (Glance's own, not exported receiver):
+  `Reminding.checkFromWindow(…, refresh = false)` with `home.day`, the badge "+12 XP" for 1.5 s,
+  then the row is hidden (`WidgetMarks.gone`) and WorkManager asks for the next list
+  (`Reminding.soon`). It runs inside a short broadcast: the quick timeouts (4 s + 4 s) and the badge fit.
+  Failed or day over: a red line under the list. `WidgetMarks` live in memory only.
+- **Look:** the scheme's colors (`SchemeColors`) and shape from boxes inside boxes (a widget draws
+  no real shadows or dotted lines): thick frame with a hard shadow, Siegel's double line, thin
+  lines for Kohle, Arcade, Verlies. Header "RIGHT NOW · 9" opens the game, ↻ asks the server now.
+
 ## Sign-up (needs a server that offers it)
 
 If the server's admin lets anybody create an account, step 2 of the login shows two tabs,
@@ -277,10 +305,12 @@ version line on the login screen and from "About the app" in the page's ⚙.
 
 - The source link is `kwesto.sourceUrl` in `gradle.properties` (becomes `BuildConfig.SOURCE_URL`).
 - The license texts are in the APK: `LICENSE` is copied to `assets/licenses/gpl-3.0.txt` at build
-  time, the Apache-2.0 text lives in `app/src/main/assets/licenses/`.
+  time, the other texts live in `app/src/main/assets/licenses/` (Apache-2.0, and BSD-3-Clause for
+  the copy of Protocol Buffers inside DataStore and Glance).
 - `LIBRARIES` in `About.kt` lists what the release APK contains. After adding a dependency, check
   `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` and add it there, with
-  its license text if it is not Apache-2.0.
+  its license text if it is not Apache-2.0. Look for copies inside libraries too
+  (`…-external-protobuf`): their POM names the license.
 
 ## Release notes
 

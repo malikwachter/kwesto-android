@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget "right now" (widget/RightNowWidget.kt). About 4×3 cells at first, any size
+     from 2×1: the list scrolls, a bigger widget shows more. No updatePeriodMillis: the app redraws it
+     itself when the server's list changes or a quest's time passes (reminders/Reminding.kt). -->
+<!-- targetCell*: Android 12+, older launchers take minWidth/minHeight instead. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
+    android:description="@string/widget_now_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="60dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

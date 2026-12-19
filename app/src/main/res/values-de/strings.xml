@@ -262,4 +262,8 @@
     <string name="now_earned">heute verdient</string>
     <string name="now_close_day">Tag abschließen</string>
     <string name="now_close">Schließen</string>
+
+    <!-- Das Homescreen-Widget „Gerade dran“ (widget/RightNowWidget.kt), der Rest vom Fenster oben -->
+    <string name="widget_now_name">Gerade dran</string>
+    <string name="widget_now_description">Die Quests von heute, abhaken auf dem Homescreen</string>
 </resources>
