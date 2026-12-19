@@ -126,7 +126,7 @@ class RightNowActivity : ComponentActivity() {
     }
 
     private fun openGame(go: String) {
-        startActivity(AppShortcuts.jumpIntent(this, go).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(AppShortcuts.innerJumpIntent(this, go).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
 }

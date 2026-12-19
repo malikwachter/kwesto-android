@@ -214,7 +214,8 @@ the switches per kind in its ⚙); the app knows no game rule.
   row shows "+12 XP" (`earnedXp`: quest and streak bonus) and the next one moves up. Nothing to check
   (`check: null`, projects, milestones): ▶ opens the game. Only ever checks off, taking it back is the
   game's. All done: the celebration with the notification's numbers and "Close the day" (`#go=close`,
-  `INNER_JUMPS` in `data/Jump.kt`, never a shortcut), after closing only "Close".
+  `INNER_JUMPS` in `data/Jump.kt`, never a shortcut; `AppShortcuts.innerJumpIntent` carries a random
+  proof only the app's own process knows, so another app can't start it), after closing only "Close".
 - `LaterActivity` and `RightNowActivity` read the kept scheme (`Settings.loadScheme`) before they draw, so they look like the game.
 
 ## Sign-up (needs a server that offers it)

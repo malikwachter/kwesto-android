@@ -22,10 +22,22 @@ object AppShortcuts {
     private const val EXTRA_GO = "go"
     /** Set by a shortcut, not by a tapped reminder: only shortcuts are reported to the launcher. */
     private const val EXTRA_SHORTCUT = "shortcut"
+    /**
+     * Proof that an intent comes from the app itself: a random value only this process knows.
+     * Another app can send any action and extras to MainActivity (it is the launcher's door), but
+     * it can't guess this, so it can't start an inner jump like "close". Used right away in the same
+     * process (window → game), so a new value after a restart does no harm.
+     */
+    private const val EXTRA_INNER = "inner"
+    private val INNER_PROOF = java.util.UUID.randomUUID().toString()
 
     /** Opens Kwesto at one part of the page (`#go=…`): for the shortcuts and for tapped reminders. */
     fun jumpIntent(context: Context, go: String): Intent =
         Intent(ACTION_JUMP).setClass(context, MainActivity::class.java).putExtra(EXTRA_GO, go)
+
+    /** Like [jumpIntent], for a jump only the app's own windows may start (data/Jump.kt, INNER_JUMPS). */
+    fun innerJumpIntent(context: Context, go: String): Intent =
+        jumpIntent(context, go).putExtra(EXTRA_INNER, INNER_PROOF)
 
     private val LABELS = mapOf(
         "new" to R.string.shortcut_new,
@@ -66,7 +78,7 @@ object AppShortcuts {
      */
     fun jumpOf(context: Context, intent: Intent?): Jump? = when (intent?.action) {
         // Told to the launcher (on the phone, nothing leaves it): it may sort the shortcuts by use.
-        ACTION_JUMP -> shortcutJump(intent.getStringExtra(EXTRA_GO))
+        ACTION_JUMP -> shortcutJump(intent.getStringExtra(EXTRA_GO), inner = intent.getStringExtra(EXTRA_INNER) == INNER_PROOF)
             ?.also { if (intent.getBooleanExtra(EXTRA_SHORTCUT, false)) ShortcutManagerCompat.reportShortcutUsed(context, it.go) }
         Intent.ACTION_SEND -> runCatching {
             sharedJump(
