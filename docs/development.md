@@ -40,8 +40,8 @@ The login is the server's own cookie (`kw_session`, HttpOnly, Secure). The nativ
 with `POST /api/login` and puts it into the WebView's cookie store; from then on the page uses it
 like in a browser. The app stores the server's address and the name, never the password.
 
-Native login and WebView send the same User-Agent (the WebView's, plus `KwestoAndroid/<version>`),
-so the server lists them as one device in ⚙.
+Native login and WebView send the same User-Agent (the WebView's, plus `KwestoAndroid/<version> (<model>)`, built by `appAgentMark()` in `data/KwestoServer.kt`),
+so the server lists them as one device in ⚙, named after the model ("Kwesto App · Pixel 8"; older servers: "Kwesto App · Android").
 
 ## Files
 

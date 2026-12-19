@@ -98,11 +98,23 @@ fun unreachability(error: IOException): Unreachability {
 }
 
 /**
+ * The app's mark at the end of the User-Agent: "KwestoAndroid/0.3.0 (Pixel 8)". The server names the
+ * login after the model in ⚙ ("Kwesto App · Pixel 8"; older servers: "Kwesto App · Android").
+ * The model is left out when it holds anything but plain letters, digits and " ._+-" or is too
+ * long: the server would not take it anyway (sessions.APP_MODEL), and nothing odd ends up in a header.
+ */
+fun appAgentMark(version: String, model: String): String {
+    val clean = model.trim()
+    val plain = clean.length in 1..30 && clean.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in " ._+-" }
+    return if (plain) "KwestoAndroid/$version ($clean)" else "KwestoAndroid/$version"
+}
+
+/**
  * The few server calls the app makes itself, before the WebView takes over.
  * Everything else (the game) runs in the server's own page.
  *
  * [userAgent] is the WebView's plus "KwestoAndroid/…": the server names the login after it in ⚙
- * ("Kwesto App · Android"), and the WebView sends the same one later, so it is one device there.
+ * ("Kwesto App · Pixel 8", see [appAgentMark]), and the WebView sends the same one later, so it is one device there.
  */
 class KwestoServer(private val userAgent: String) {
 
