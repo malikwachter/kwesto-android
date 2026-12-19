@@ -37,8 +37,9 @@ class JumpTest {
     fun onlyKnownShortcuts() {
         assertEquals("go=battle", shortcutJump("battle")!!.fragment())
         assertNull(shortcutJump("shop"))
-        assertEquals("go=close", shortcutJump("close")!!.fragment())   // the celebration's "Close the day"
-        assertTrue("close" !in JUMPS)   // … but never a shortcut on the app icon
+        assertEquals("go=close", shortcutJump("close", inner = true)!!.fragment())   // the celebration's "Close the day"
+        assertNull(shortcutJump("close"))   // … but not from another app's intent
+        assertTrue("close" !in JUMPS)   // … and never a shortcut on the app icon
         assertNull(shortcutJump(null))
     }
 

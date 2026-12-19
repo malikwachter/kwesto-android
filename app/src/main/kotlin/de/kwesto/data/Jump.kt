@@ -29,8 +29,13 @@ const val NOTE_MAX = 2000
 /** Jumps only the app itself starts, never a shortcut: "close" = "Close the day?" from the celebration window. */
 val INNER_JUMPS = listOf("close")
 
-/** A jump from a shortcut or the app's own windows, or null for anything the app doesn't know. */
-fun shortcutJump(go: String?): Jump? = go?.takeIf { it in JUMPS || it in INNER_JUMPS }?.let { Jump(it) }
+/**
+ * A jump from a shortcut or the app's own windows, or null for anything the app doesn't know.
+ * [inner]: the intent really came from the app itself (AppShortcuts checks that); only then an
+ * [INNER_JUMPS] one counts. MainActivity is open to other apps, and they must not start those.
+ */
+fun shortcutJump(go: String?, inner: Boolean = false): Jump? =
+    go?.takeIf { it in JUMPS || (inner && it in INNER_JUMPS) }?.let { Jump(it) }
 
 /**
  * Text shared from another app becomes a new quest. A subject (a browser shares the page's title)
