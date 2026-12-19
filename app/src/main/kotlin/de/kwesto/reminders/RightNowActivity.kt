@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -145,7 +146,6 @@ private fun RightNowDialog(
     Dialog(onDismissRequest = onClose) {
         Column(
             Modifier.widthIn(max = 480.dp).fillMaxWidth()
-                .verticalScroll(rememberScrollState())   // 9 rows and the battle: small phones scroll
                 .background(c.night).border(Pixel.frame, c.border).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -158,7 +158,7 @@ private fun RightNowDialog(
 }
 
 @Composable
-private fun QuestList(
+private fun ColumnScope.QuestList(
     view: StickyView,
     onCheck: suspend (StickyItem) -> CheckOffAnswer,
     onOpen: (String) -> Unit,
@@ -207,7 +207,9 @@ private fun QuestList(
     view.battleUntil?.let { BattleRow(it) { onOpen("battle") } }
     val items = view.sticky.items.filter { it.id !in gone }
     if (items.isNotEmpty()) {
-        Column(Modifier.fillMaxWidth().pixelFrame(c)) {
+        // Only the list scrolls (small phones, landscape), the button below stays in place.
+        // weight(1f, fill = false): take the room that is left, but no more than the list needs.
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().pixelFrame(c).verticalScroll(rememberScrollState())) {
             groupRuns(items).forEachIndexed { index, run ->
                 Separator(run.group, line = index > 0)
                 run.items.forEach { item ->
@@ -375,10 +377,12 @@ private val DARK = Color(0xFF0E1024)
 
 /** "All done": the same numbers as the notification, a pixel hero, a little confetti. No saying. */
 @Composable
-private fun Celebration(done: DayDone, onOpen: (String) -> Unit, onClose: () -> Unit) {
+private fun ColumnScope.Celebration(done: DayDone, onOpen: (String) -> Unit, onClose: () -> Unit) {
     val c = Kwesto.colors
+    // Like the list: the numbers scroll in landscape, the buttons stay in place.
     Column(
-        Modifier.fillMaxWidth().confetti(listOf(c.gold, c.green, c.red)),
+        Modifier.weight(1f, fill = false).fillMaxWidth().confetti(listOf(c.gold, c.green, c.red))
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -411,6 +415,12 @@ private fun Celebration(done: DayDone, onOpen: (String) -> Unit, onClose: () -> 
             )
             Text(stringResource(R.string.now_earned), style = MaterialTheme.typography.labelMedium, color = c.text)
         }
+    }
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         // Closed already (in the game): nothing left to do but close the window.
         if (!done.closed) PixelButton(stringResource(R.string.now_close_day), { onOpen("close") }, Modifier.fillMaxWidth())
         PixelLink(stringResource(R.string.now_close), onClose)
