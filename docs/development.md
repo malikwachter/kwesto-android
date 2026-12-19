@@ -204,7 +204,9 @@ the switches per kind in its ⚙); the app knows no game rule.
   mood at the moment (`stickyView`, also offline from the kept answer): **open** (the first line as
   title, the second and "and 3 more" below, "Next: 21:15 …" when nothing presses), **celebrate** (only
   when `done.quests == done.of > 0`: quests, XP and gold, good deeds, streak, boss tomorrow),
-  **closed** (closed with quests left, plain) and **empty** ("nothing open today", also 0 of 0). A
+  **closed** (closed with quests left, plain), **empty** ("nothing open today", also 0 of 0) and
+  **paused** ("paused today", `sticky.pause` from server 0.9 on; only with a battle waiting, else no
+  notification, and on the home screen widget always). A
   waiting battle is the first line, with a "Fight" button. Quest titles only unlocked (public version
   with numbers). Within the hour of the next time (quest or battle) it counts down (chronometer,
   `StickyView.countdown`). Texts and look in `reminders/StickyNotification.kt`.

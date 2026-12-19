@@ -188,6 +188,7 @@
     <string name="remind_sticky_all_done">Alles erledigt</string>
     <string name="remind_sticky_closed">Tag abgeschlossen</string>
     <string name="remind_sticky_nothing">Heute nichts offen</string>
+    <string name="remind_sticky_paused">Heute Pause</string>
     <string name="remind_sticky_quests">Quests %1$d/%2$d</string>
     <string name="remind_sticky_earned">+%1$d XP · +%2$d Gold</string>
     <plurals name="remind_sticky_taps">

@@ -198,6 +198,7 @@
     <string name="remind_sticky_all_done">All done</string>
     <string name="remind_sticky_closed">Day closed</string>
     <string name="remind_sticky_nothing">Nothing open today</string>
+    <string name="remind_sticky_paused">Paused today</string>
     <string name="remind_sticky_quests">Quests %1$d/%2$d</string>
     <!-- "gold" has no plural, like "XP" -->
     <string name="remind_sticky_earned" tools:ignore="PluralsCandidate">+%1$d XP · +%2$d gold</string>

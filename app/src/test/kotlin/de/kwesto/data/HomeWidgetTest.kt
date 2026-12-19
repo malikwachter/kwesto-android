@@ -21,7 +21,10 @@ class HomeWidgetTest {
         assertEquals(WidgetMood.LIST, homeState(answer(home(1, listOf(item(1, "due")))), now).mood)
         assertEquals(WidgetMood.CELEBRATE, homeState(answer(home(0, done = day(5, 5))), now).mood)
         assertEquals(WidgetMood.NOTHING, homeState(answer(home(0, done = day(3, 5, closed = true))), now).mood)
-        assertEquals(WidgetMood.NOTHING, homeState(answer(home(0)), now).mood)   // a pause day
+        assertEquals(WidgetMood.NOTHING, homeState(answer(home(0)), now).mood)   // nothing planned, or an older server's pause day
+        val paused = home(0).copy(pause = true)   // server 0.9+: a pause day, planned or paused in the game today
+        assertEquals(WidgetMood.PAUSED, homeState(answer(paused), now).mood)
+        assertEquals(WidgetMood.PAUSED, homeState(answer(paused.copy(battleUntil = now + 3_600_000)), now).mood)
         // No list known: logged out, an older server, or the app has not asked with ?home=1 yet
         assertEquals(WidgetMood.OPEN_GAME, homeState(null, now).mood)
         assertEquals(WidgetMood.OPEN_GAME, homeState(answer(null), now).mood)
@@ -76,5 +79,18 @@ class HomeWidgetTest {
         assertEquals(listOf(4L), parsed.home!!.items.map { it.id })
         assertNull(parsed.sticky)
         assertEquals(now + 1_800_000, nextAlarm(parsed, now))   // "Read" turns overdue: the widget redraws
+    }
+
+    @Test
+    fun aPauseDayIsReadAndOlderServersHaveNone() {
+        val text = """{"reminders": [], "last_auto_battle": null, "sticky": {"count": 0, "until": 7200, "pause": true},
+            "home": {"count": 0, "until": 7200}}"""
+        val parsed = parseReminders(text, now)!!
+        assertEquals(true, parsed.sticky!!.pause)
+        assertEquals(false, parsed.home!!.pause)
+        // The lasting notification: no battle waiting, nothing to say (as before); with one, "paused today".
+        assertNull(stickyView(parsed, now))
+        val battle = parsed.copy(sticky = parsed.sticky.copy(battleUntil = now + 3_600_000))
+        assertEquals(StickyMood.PAUSED, stickyView(battle, now)!!.mood)
     }
 }
