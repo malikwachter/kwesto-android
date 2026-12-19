@@ -109,5 +109,32 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/right_now_widget" />
         </receiver>
+
+        <!-- The home screen widget "hero" (widget/HeroWidget.kt), only to read. Exported like "right now". -->
+        <receiver
+            android:name=".widget.HeroWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_hero_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hero_widget" />
+        </receiver>
+
+        <!-- Its settings (widget/HeroWidgetSettings.kt), opened by the launcher when placing or holding
+             the widget. Exported: the launcher is another app. It only changes the look of one of our
+             own widgets "hero"; any other widget number closes it at once. -->
+        <activity
+            android:name=".widget.HeroWidgetSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kwesto.Later">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

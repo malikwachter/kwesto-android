@@ -266,4 +266,17 @@
     <!-- Das Homescreen-Widget „Gerade dran“ (widget/RightNowWidget.kt), der Rest vom Fenster oben -->
     <string name="widget_now_name">Gerade dran</string>
     <string name="widget_now_description">Die Quests von heute, abhaken auf dem Homescreen</string>
+    <string name="widget_hero_name">Held</string>
+    <string name="widget_hero_description">Level, HP, XP, Gold und dein Haustier</string>
+    <string name="hero_widget_title">HELD · LV %1$d</string>
+    <string name="hero_level">LV %1$d</string>
+    <string name="hero_hp">HP</string>
+    <string name="hero_xp">XP</string>
+    <string name="hero_gold">GOLD</string>
+    <string name="hero_gold_value">%1$d G</string>
+    <string name="hero_settings_title">Widget „Held“</string>
+    <string name="hero_settings_compact">Klein zeigt es</string>
+    <string name="hero_settings_pet">Haustier</string>
+    <string name="hero_settings_hero">Held</string>
+    <string name="hero_settings_done">Fertig</string>
 </resources>

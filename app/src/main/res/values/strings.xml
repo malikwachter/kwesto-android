@@ -277,4 +277,17 @@
     <!-- The home screen widget "right now" (widget/RightNowWidget.kt), the rest from the window above -->
     <string name="widget_now_name">Right now</string>
     <string name="widget_now_description">Today\'s quests, to check off on the home screen</string>
+    <string name="widget_hero_name">Hero</string>
+    <string name="widget_hero_description">Level, HP, XP, gold and your pet</string>
+    <string name="hero_widget_title">HERO · LV %1$d</string>
+    <string name="hero_level">LV %1$d</string>
+    <string name="hero_hp">HP</string>
+    <string name="hero_xp">XP</string>
+    <string name="hero_gold">GOLD</string>
+    <string name="hero_gold_value">%1$d G</string>
+    <string name="hero_settings_title">Widget \"Hero\"</string>
+    <string name="hero_settings_compact">When small, it shows</string>
+    <string name="hero_settings_pet">Pet</string>
+    <string name="hero_settings_hero">Hero</string>
+    <string name="hero_settings_done">Done</string>
 </resources>

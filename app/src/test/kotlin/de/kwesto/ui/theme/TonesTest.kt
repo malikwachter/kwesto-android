@@ -35,6 +35,24 @@ class TonesTest {
     }
 
     @Test
+    fun aSadPetIsOneToneDarker() {
+        // Like sprites.js's class "dim" in four tones: one step darker, never below the darkest.
+        val out = toTones(SPRITE_COLORS, tones, darker = true)
+        assertEquals(tones[0], out['k'])
+        assertEquals(tones[2], out['w'])
+        assertEquals(tones[1], out['r'])
+        assertEquals(out, spriteColors(tones, dim = true))
+    }
+
+    @Test
+    fun aSadPetIsGreyElsewhere() {
+        assertEquals(SPRITE_COLORS, spriteColors(emptyList()))
+        val fox = greyed(SPRITE_COLORS.getValue('o'))   // orange: almost grey, and darker
+        assertTrue(fox.red - fox.blue < 0.15f && fox.red < SPRITE_COLORS.getValue('o').red)
+        assertEquals(greyed(SPRITE_COLORS.getValue('o')), spriteColors(emptyList(), dim = true)['o'])
+    }
+
+    @Test
     fun luminanceMatchesTheFormula() {
         assertEquals(0.0, luminance(Color.Black), 1e-6)
         assertEquals(1.0, luminance(Color.White), 1e-6)
