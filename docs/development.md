@@ -78,6 +78,12 @@ so the server lists them as one device in ⚙.
 | `…/data/HomeWidget.kt` | the home screen widget "right now": what it shows (`homeState`), its lines, the header's count | when it shows what |
 | `…/widget/RightNowWidget.kt` | the home screen widget (Glance): list to check off, celebration, its receiver and tap actions | look of the widget |
 | `res/xml/right_now_widget.xml` | the widget's size and description for the launcher | first size |
+| `…/widget/WidgetLook.kt` | what both widgets share: the window in the scheme's shape, text style, "open the game" | – |
+| `…/data/HeroWidget.kt` | the home screen widget "hero": reading `hero`, which look for which size, its setting, bars | sizes (`HERO_*`) |
+| `…/widget/HeroWidget.kt` | the widget "hero" (Glance): its three looks, pixel pictures as bitmaps, its receiver | look of the widget |
+| `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
+| `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
+| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg), colors of a sad pet | a new pet |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
@@ -245,6 +251,26 @@ Written with Jetpack Glance (`widget/RightNowWidget.kt`, rules in `data/HomeWidg
 - **Look:** the scheme's colors (`SchemeColors`) and shape from boxes inside boxes (a widget draws
   no real shadows or dotted lines): thick frame with a hard shadow, Siegel's double line, thin
   lines for Kohle, Arcade, Verlies. Header "RIGHT NOW · 9" opens the game, ↻ asks the server now.
+
+## Home screen widget "hero" (needs a server from v0.9)
+
+Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in `data/HeroWidget.kt`).
+
+- **Its values:** while a widget "hero" is placed (`HeroWidget.placed`), `Reminding` asks
+  `GET /api/widget?hero=1` (with the widget "right now" too: `?home=1&hero=1`, `widgetQuery`); the
+  server adds `hero`. So the values are as fresh as the last answer: after every change in the game
+  (the bridge's "changed"), every few hours, at the alarms. Older servers, logged out: "Open the game".
+- **Its looks** follow the size Glance reports (`SizeMode.Exact`, `heroLayout`): tall enough = hero and
+  pet on a stage with HP, XP and gold; low = one line; low and narrow = a tile with thin bars.
+- **Its setting** (`HeroWidgetSettingsActivity`): which picture the small looks show, pet or hero.
+  The launcher opens it when placing the widget and, from Android 12, when it is held
+  (`widgetFeatures="reconfigurable"`). Kept per widget in Glance's state, not at the account: two
+  widgets may differ. Backing out keeps the pet. The activity is exported (the launcher starts it) but
+  only works for our own widgets "hero".
+- **Pixel pictures:** a widget can't draw on a Canvas, so `pixelBitmap` paints the grid from
+  `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
+  screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
+  Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`).
 
 ## Sign-up (needs a server that offers it)
 

@@ -9,11 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
-import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -22,14 +20,12 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -42,12 +38,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontFamily
-import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
-import androidx.glance.text.TextStyle
-import de.kwesto.AppShortcuts
 import de.kwesto.R
 import de.kwesto.data.CheckOff
 import de.kwesto.data.DayDone
@@ -204,54 +196,6 @@ private val ROW = 28.dp
 private val RED = Color(0xFFE2492F)
 private val GOLD = Color(0xFFF5C542)
 private val DARK = Color(0xFF0E1024)
-
-/** Glance takes colors as providers (day and night): the scheme is the account's, so both the same. */
-private fun Color.provider() = ColorProvider(day = this, night = this)
-
-private fun text(color: Color, size: Int = 13, bold: Boolean = false, align: TextAlign = TextAlign.Start) = TextStyle(
-    color = color.provider(), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-    fontFamily = FontFamily.Monospace, textAlign = align,
-)
-
-private fun openGame(context: Context, go: String): Action = actionStartActivity(AppShortcuts.innerJumpIntent(context, go))
-
-/**
- * The widget's window in the scheme's shape, without real shadows or dotted lines (a widget can't draw
- * them): boxes inside boxes. Standard: thick frame and a hard shadow; Siegel: a double line; Kohle,
- * Arcade, Verlies: a thin line in the scheme's frame color; Rubin, Handheld: a thinner frame.
- */
-@Composable
-private fun Frame(c: KwestoColors, content: @Composable ColumnScope.() -> Unit) {
-    val (edge, width) = when (c.shape) {
-        SchemeShape.STANDARD -> c.border to 3.dp
-        SchemeShape.KOHLE -> c.frame to 1.dp
-        SchemeShape.ARCADE, SchemeShape.VERLIES -> c.frame to 2.dp
-        else -> c.border to 2.dp
-    }
-    val shadow = if (c.shape == SchemeShape.STANDARD) 4.dp else 0.dp
-    Box(GlanceModifier.fillMaxSize()) {
-        if (shadow > 0.dp) {
-            Box(GlanceModifier.fillMaxSize().padding(start = shadow, top = shadow)) {
-                Box(GlanceModifier.fillMaxSize().background(c.border)) {}
-            }
-        }
-        Box(GlanceModifier.fillMaxSize().padding(end = shadow, bottom = shadow)) {
-            Box(GlanceModifier.fillMaxSize().background(edge).padding(width)) {
-                val inner = GlanceModifier.fillMaxSize().background(c.panel)
-                if (c.shape == SchemeShape.SIEGEL) {
-                    // Siegel: a second line inside, like style.css's outline with a gap
-                    Box(inner.padding(2.dp)) {
-                        Box(GlanceModifier.fillMaxSize().background(c.border).padding(1.dp)) {
-                            Column(GlanceModifier.fillMaxSize().background(c.panel).padding(7.dp)) { content() }
-                        }
-                    }
-                } else {
-                    Column(inner.padding(8.dp)) { content() }
-                }
-            }
-        }
-    }
-}
 
 /** "RIGHT NOW · 9" (opens the game) and ↻ (asks the server again). */
 @Composable
@@ -472,17 +416,6 @@ private fun ColumnScope.OpenGame(c: KwestoColors) {
     Header(context.getString(R.string.widget_now_name).uppercase(), c)
     Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
     GameButton(context.getString(R.string.now_open_game), "today", c)
-}
-
-@Composable
-private fun GameButton(label: String, go: String, c: KwestoColors) {
-    val context = LocalContext.current
-    Box(GlanceModifier.fillMaxWidth().background(c.border).padding(2.dp).clickable(openGame(context, go))) {
-        Text(
-            label, GlanceModifier.fillMaxWidth().background(c.gold).padding(5.dp),
-            style = text(c.ink, 13, bold = true, align = TextAlign.Center),
-        )
-    }
 }
 
 private fun clock(context: Context, time: Long): String = DateFormat.getTimeFormat(context).format(Date(time))
