@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="tagline">Quests erledigen, Bosse besiegen.</string>
 
     <string name="server_title">Dein Server</string>
@@ -110,6 +110,7 @@
     <string name="channel_evening">Tag abschließen?</string>
     <string name="channel_battle">Kampf wartet</string>
     <string name="channel_result">Kampf-Ergebnis</string>
+    <string name="channel_badge">Neues Abzeichen</string>
     <string name="channel_hp">HP niedrig</string>
     <string name="channel_due">Fristen</string>
     <string name="channel_milestone">Zwischenziele</string>
@@ -187,6 +188,7 @@
     <string name="remind_sticky_all_done">Alles erledigt</string>
     <string name="remind_sticky_closed">Tag abgeschlossen</string>
     <string name="remind_sticky_nothing">Heute nichts offen</string>
+    <string name="remind_sticky_paused">Heute Pause</string>
     <string name="remind_sticky_quests">Quests %1$d/%2$d</string>
     <string name="remind_sticky_earned">+%1$d XP · +%2$d Gold</string>
     <plurals name="remind_sticky_taps">
@@ -262,4 +264,73 @@
     <string name="now_earned">heute verdient</string>
     <string name="now_close_day">Tag abschließen</string>
     <string name="now_close">Schließen</string>
+
+    <!-- Das Homescreen-Widget „Gerade dran“ (widget/RightNowWidget.kt), der Rest vom Fenster oben -->
+    <string name="widget_now_name">Gerade dran</string>
+    <string name="widget_now_description">Die Quests von heute, abhaken auf dem Homescreen</string>
+    <string name="widget_hero_name">Held</string>
+    <string name="widget_hero_description">Level, HP, XP, Gold und dein Haustier</string>
+    <string name="hero_widget_title">HELD · LV %1$d</string>
+    <string name="hero_level">LV %1$d</string>
+    <string name="hero_hp">HP</string>
+    <string name="hero_xp">XP</string>
+    <string name="hero_gold">GOLD</string>
+    <string name="hero_gold_value">%1$d G</string>
+    <string name="hero_settings_title">Widget „Held“</string>
+    <string name="hero_settings_compact">Klein zeigt es</string>
+    <string name="hero_settings_pet">Haustier</string>
+    <string name="hero_settings_hero">Held</string>
+    <string name="hero_settings_done">Fertig</string>
+
+    <!-- Benachrichtigung „Neues Abzeichen“ und Abzeichen teilen -->
+    <string name="badge_new_one">Neues Abzeichen!</string>
+    <plurals name="badge_new_many">
+        <item quantity="one">%d neues Abzeichen!</item>
+        <item quantity="other">%d neue Abzeichen!</item>
+    </plurals>
+    <plurals name="badge_new_more">
+        <item quantity="one">… und %d weiteres</item>
+        <item quantity="other">… und %d weitere</item>
+    </plurals>
+    <string name="badge_share">Teilen</string>
+    <string name="badge_share_title">Abzeichen teilen</string>
+    <string name="badge_share_text">Abzeichen erhalten: %1$s – Kwesto</string>
+
+    <!-- Die Namen der Abzeichen, aus i18n.js des Servers („badge.…“); %d = die Stufe. -->
+    <string name="badge_unknown">Ein neues Abzeichen</string>
+    <string name="badge_bosses">%d Bosse besiegt</string>
+    <string name="badge_streak">Serie von %d Tagen</string>
+    <string name="badge_level">Level %d</string>
+    <string name="badge_on_time">Punktlandung ×%d</string>
+    <string name="badge_first_pet">Erstes Haustier</string>
+    <string name="badge_first_project">Erstes Projekt geschafft</string>
+    <string name="badge_on_time_row" tools:ignore="Typos">%d× pünktlich in Folge</string>
+    <string name="badge_keep_going">Am Ball (%d Tage)</string>
+    <string name="badge_week_goals">Wochenziel-Held (%d Wochen)</string>
+    <string name="badge_unbreakable">Unverwüstlich (%d Tage)</string>
+    <string name="badge_companion">Treuer Begleiter (Level %d)</string>
+    <string name="badge_collector">Sammler (%d Funde)</string>
+    <string name="badge_monsters">Monsterkunde ×%d</string>
+    <string name="badge_big_project">Großprojekt (%d Aufgaben)</string>
+    <string name="badge_perfect_week">Perfekte Woche ×%d</string>
+    <string name="badge_anniversary">Jahrestag ×%d</string>
+    <string name="badge_first_win">Erster Sieg</string>
+    <string name="badge_rewarded">Belohnt</string>
+    <string name="badge_namer">Namensgeber</string>
+    <string name="badge_fully_equipped">Voll gerüstet</string>
+    <string name="badge_xray">Röntgenblick</string>
+    <string name="badge_close_call">Knapp überlebt</string>
+    <string name="badge_saver">Sparfuchs (%d Gold)</string>
+    <string name="badge_stylish">Stilbewusst</string>
+    <string name="badge_comeback">Comeback</string>
+    <string name="badge_bullseye">Ins Schwarze ×%d</string>
+    <string name="badge_undecided">Unentschlossen</string>
+    <string name="badge_identity_crisis">Identitätskrise</string>
+    <string name="badge_regular">Stammkunde</string>
+    <string name="badge_back_from_holiday">Zurück aus dem Urlaub</string>
+    <string name="badge_final_whistle">Schlusspfiff</string>
+    <string name="badge_got_up">Aufgestanden</string>
+    <string name="badge_weekend_warrior">Wochenend-Krieger</string>
+    <string name="badge_pet_birthday">Haustier-Geburtstag</string>
+    <string name="badge_archivist">Archivar (%d Quests)</string>
 </resources>

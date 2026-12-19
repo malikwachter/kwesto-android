@@ -35,11 +35,12 @@ sealed class RowTime(val late: Boolean) {
     data class At(val time: Long) : RowTime(false)         // "22:00"
 }
 
-fun rowTime(item: StickyItem, now: Long): RowTime? {
+/** [countdown] = false (the home screen widget): always the clock time, it can't redraw every minute. */
+fun rowTime(item: StickyItem, now: Long, countdown: Boolean = true): RowTime? {
     val time = item.time
     return when {
         item.reason == "time" && time != null && time <= now -> RowTime.Since(time)
-        item.reason == "time" && time != null && time - now <= STICKY_COUNTDOWN_MS ->
+        countdown && item.reason == "time" && time != null && time - now <= STICKY_COUNTDOWN_MS ->
             // rounded up: 30 seconds left still says "in 1 min", never "in 0 min"
             RowTime.InMinutes(((time - now + 59_999) / 60_000).toInt())
         item.reason == "time" && time != null -> RowTime.At(time)

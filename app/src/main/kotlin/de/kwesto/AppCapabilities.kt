@@ -1,0 +1,63 @@
+package de.kwesto
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import de.kwesto.data.Capabilities
+import de.kwesto.data.WidgetState
+import de.kwesto.reminders.Notifications
+import de.kwesto.reminders.Reminding
+import de.kwesto.widget.HeroWidget
+import de.kwesto.widget.HeroWidgetReceiver
+import de.kwesto.widget.RightNowWidget
+import de.kwesto.widget.RightNowWidgetReceiver
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * What the page's ⚙ group "App" shows (server 0.9+): Android's permissions and the home screen
+ * widgets, as they are right now. The page asks ("capabilities"), the app answers with
+ * [Capabilities.script]; also unasked when the app comes to the front or a widget was placed or removed.
+ */
+object AppCapabilities {
+    /** The widgets by the page's keys; the order is the page's order. */
+    private val WIDGETS = listOf(
+        "right_now" to RightNowWidgetReceiver::class.java,
+        "hero" to HeroWidgetReceiver::class.java,
+    )
+
+    private val _widgetsChanged = MutableStateFlow(0L)
+
+    /** A new value whenever a widget was placed or removed (the widgets' receivers set it). */
+    val widgetsChanged: StateFlow<Long> = _widgetsChanged
+
+    fun widgetsChanged() {
+        _widgetsChanged.value = System.nanoTime()
+    }
+
+    suspend fun current(context: Context): Capabilities {
+        // Below Android 8 the launcher can't pin a widget for an app; minSdk is 26, so the launcher alone decides.
+        val add = AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
+        return Capabilities(
+            notify = Notifications.allowed(context),
+            exact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Reminding.exactAllowed(context) else null,
+            widgets = listOf(
+                WidgetState("right_now", RightNowWidget.placed(context), add),
+                WidgetState("hero", HeroWidget.placed(context), add),
+            ),
+        )
+    }
+
+    /**
+     * "Add" under a widget: the launcher asks the player where to put it. Placing it calls the
+     * widget's receiver, which sends the new state to the page ([widgetsChanged]). An unknown key
+     * (a newer server) does nothing.
+     */
+    fun pinWidget(context: Context, key: String) {
+        val receiver = WIDGETS.firstOrNull { it.first == key }?.second ?: return
+        val manager = AppWidgetManager.getInstance(context)
+        if (!manager.isRequestPinAppWidgetSupported) return
+        runCatching { manager.requestPinAppWidget(ComponentName(context, receiver), null, null) }
+    }
+}

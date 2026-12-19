@@ -1,10 +1,12 @@
 package de.kwesto.ui.web
 
 import android.content.Context
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import de.kwesto.BuildConfig
 import de.kwesto.data.SESSION_COOKIE
+import de.kwesto.data.appAgentMark
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -35,8 +37,8 @@ object SessionCookie {
 }
 
 /**
- * The WebView's own User-Agent plus the app's name and version. The server names a login after
- * it in ⚙ ("Kwesto App · Android"); the native login and the WebView send the same one.
+ * The WebView's own User-Agent plus the app's name, version and the phone's model. The server names
+ * a login after it in ⚙ ("Kwesto App · Pixel 8"); the native login and the WebView send the same one.
  */
 fun appUserAgent(context: Context): String =
-    "${WebSettings.getDefaultUserAgent(context)} KwestoAndroid/${BuildConfig.VERSION_NAME}"
+    "${WebSettings.getDefaultUserAgent(context)} ${appAgentMark(BuildConfig.VERSION_NAME, Build.MODEL.orEmpty())}"

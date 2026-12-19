@@ -26,8 +26,11 @@ val JUMPS = listOf("new", "today", "battle")
 const val TITLE_MAX = 100
 const val NOTE_MAX = 2000
 
-/** Jumps only the app itself starts, never a shortcut: "close" = "Close the day?" from the celebration window. */
-val INNER_JUMPS = listOf("close")
+/**
+ * Jumps only the app itself starts, never a shortcut: "close" = "Close the day?" from the celebration
+ * window, "hero" = the hero's page with the badges, from the notification "new badge".
+ */
+val INNER_JUMPS = listOf("close", "hero")
 
 /**
  * A jump from a shortcut or the app's own windows, or null for anything the app doesn't know.

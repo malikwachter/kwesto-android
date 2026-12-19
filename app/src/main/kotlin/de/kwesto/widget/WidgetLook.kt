@@ -1,0 +1,94 @@
+package de.kwesto.widget
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
+import androidx.glance.action.Action
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.background
+import androidx.glance.color.ColorProvider
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.padding
+import androidx.glance.text.FontFamily
+import androidx.glance.text.Text
+import androidx.glance.text.FontWeight
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
+import de.kwesto.AppShortcuts
+import de.kwesto.ui.theme.KwestoColors
+import de.kwesto.ui.theme.SchemeShape
+
+/*
+ * The look both home screen widgets share ("right now" and "hero"): the window in the scheme's
+ * shape, the text style, and a tap that opens the game.
+ */
+
+/** Glance takes colors as providers (day and night): the scheme is the account's, so both the same. */
+internal fun Color.provider() = ColorProvider(day = this, night = this)
+
+internal fun text(color: Color, size: Int = 13, bold: Boolean = false, align: TextAlign = TextAlign.Start) = TextStyle(
+    color = color.provider(), fontSize = size.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+    fontFamily = FontFamily.Monospace, textAlign = align,
+)
+
+internal fun openGame(context: Context, go: String): Action = actionStartActivity(AppShortcuts.innerJumpIntent(context, go))
+
+/** A gold button that opens the game at the jump [go]. */
+@Composable
+internal fun GameButton(label: String, go: String, c: KwestoColors) {
+    val context = LocalContext.current
+    Box(GlanceModifier.fillMaxWidth().background(c.border).padding(2.dp).clickable(openGame(context, go))) {
+        Text(
+            label, GlanceModifier.fillMaxWidth().background(c.gold).padding(5.dp),
+            style = text(c.ink, 13, bold = true, align = TextAlign.Center),
+        )
+    }
+}
+
+/**
+ * The widget's window in the scheme's shape, without real shadows or dotted lines (a widget can't draw
+ * them): boxes inside boxes. Standard: thick frame and a hard shadow; Siegel: a double line; Kohle,
+ * Arcade, Verlies: a thin line in the scheme's frame color; Rubin, Handheld: a thinner frame.
+ * [modifier]: for the whole window, e.g. a tap.
+ */
+@Composable
+internal fun Frame(c: KwestoColors, modifier: GlanceModifier = GlanceModifier, content: @Composable ColumnScope.() -> Unit) {
+    val (edge, width) = when (c.shape) {
+        SchemeShape.STANDARD -> c.border to 3.dp
+        SchemeShape.KOHLE -> c.frame to 1.dp
+        SchemeShape.ARCADE, SchemeShape.VERLIES -> c.frame to 2.dp
+        else -> c.border to 2.dp
+    }
+    val shadow = if (c.shape == SchemeShape.STANDARD) 4.dp else 0.dp
+    Box(GlanceModifier.fillMaxSize().then(modifier)) {
+        if (shadow > 0.dp) {
+            Box(GlanceModifier.fillMaxSize().padding(start = shadow, top = shadow)) {
+                Box(GlanceModifier.fillMaxSize().background(c.border)) {}
+            }
+        }
+        Box(GlanceModifier.fillMaxSize().padding(end = shadow, bottom = shadow)) {
+            Box(GlanceModifier.fillMaxSize().background(edge).padding(width)) {
+                val inner = GlanceModifier.fillMaxSize().background(c.panel)
+                if (c.shape == SchemeShape.SIEGEL) {
+                    // Siegel: a second line inside, like style.css's outline with a gap
+                    Box(inner.padding(2.dp)) {
+                        Box(GlanceModifier.fillMaxSize().background(c.border).padding(1.dp)) {
+                            Column(GlanceModifier.fillMaxSize().background(c.panel).padding(7.dp)) { content() }
+                        }
+                    }
+                } else {
+                    Column(inner.padding(8.dp)) { content() }
+                }
+            }
+        }
+    }
+}

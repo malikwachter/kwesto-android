@@ -94,5 +94,59 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- The home screen widget "right now" (widget/RightNowWidget.kt). Exported: the launcher must
+             reach it. Another app can only ask it to redraw; checking off goes through Glance's own
+             receiver, which is not exported. -->
+        <receiver
+            android:name=".widget.RightNowWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_now_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/right_now_widget" />
+        </receiver>
+
+        <!-- The home screen widget "hero" (widget/HeroWidget.kt), only to read. Exported like "right now". -->
+        <receiver
+            android:name=".widget.HeroWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_hero_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hero_widget" />
+        </receiver>
+
+        <!-- Its settings (widget/HeroWidgetSettings.kt), opened by the launcher when placing or holding
+             the widget. Exported: the launcher is another app. It only changes the look of one of our
+             own widgets "hero"; any other widget number closes it at once. -->
+        <activity
+            android:name=".widget.HeroWidgetSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kwesto.Later">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- Hands the shared badge picture to the app the player picks (share/BadgeShare.kt): not
+             exported, the other app only gets a one-time read permission for that one picture. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
     </application>
 </manifest>

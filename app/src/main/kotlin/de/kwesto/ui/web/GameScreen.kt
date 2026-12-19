@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
 import android.view.ViewGroup
@@ -36,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -53,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
@@ -61,27 +64,39 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import de.kwesto.AppCapabilities
 import de.kwesto.AppNews
-import de.kwesto.BuildConfig
 import de.kwesto.AppShortcuts
+import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
-import de.kwesto.data.Jump
 import de.kwesto.R
+import de.kwesto.data.Jump
+import de.kwesto.data.NewBadge
+import de.kwesto.data.NotifyChange
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.keepAwakeUntil
+import de.kwesto.data.notifyChange
 import de.kwesto.data.pageInfo
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
+import de.kwesto.share.BadgeShare
 import de.kwesto.ui.about.AboutDialog
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** A call into the page, set once the WebView exists (see `capabilities` in [GameScreen]). */
+private class PageCall {
+    var call: () -> Unit = {}
+}
 
 /** A file from the page's export, waiting for the player to pick where it goes. */
 private class PendingDownload(val name: String, val bytes: ByteArray)
@@ -157,7 +172,13 @@ fun GameScreen(
             askExact = true
         }
     }
+    // The page's ⚙ group "App": what the app can do right now, as a call into the page (data/Capabilities.kt).
+    // Set below, once the WebView exists; the permission dialog's answer uses it too. A plain holder,
+    // not Compose state: it is set while drawing, and state written there would draw again and again.
+    val capabilities = remember { PageCall() }
+    fun tellCapabilities() = capabilities.call()
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        tellCapabilities()
         if (granted) scope.launch { maybeAskExact() }
     }
     LaunchedEffect(origin) {
@@ -184,6 +205,29 @@ fun GameScreen(
                     "app-about" -> about = true
                     // "Advanced" in ⚙'s notifications: Android's own settings (permission, sound per channel).
                     "app-notifications" -> Notifications.openSettings(context)
+                    // ⚙ "App" (server 0.9+): the page asks what the app can do, "Change" and "Add" there.
+                    "capabilities" -> tellCapabilities()
+                    "app-permission" -> when (message.optString("which")) {
+                        "notify" -> scope.launch {
+                            // The SDK check right around the permission: lint only accepts it there.
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && notifyChange(
+                                    needsPermission = true,
+                                    allowed = Notifications.allowed(context),
+                                    asked = Settings(context).notifyAsked(),
+                                    rationale = activity != null &&
+                                        ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS),
+                                ) == NotifyChange.DIALOG
+                            ) {
+                                Settings(context).saveNotifyAsked()
+                                askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                Notifications.openSettings(context)   // below Android 13 too: no permission there
+                            }
+                        }
+                        // Android 12+ only (the page shows no line below): its page "Alarms & reminders".
+                        "exact" -> openExactAlarmSettings(context)
+                    }
+                    "app-widget" -> AppCapabilities.pinWidget(context, message.optString("key"))
                     // Something was saved in the page: a reminder may have a new time.
                     "changed" -> Reminding.soon(context)
                     // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
@@ -191,6 +235,14 @@ fun GameScreen(
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
+                    // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.
+                    "share-badge" -> scope.launch {
+                        val badge = NewBadge(
+                            message.optString("key"), message.optInt("step"), message.optString("day"), message.optInt("tier"),
+                        )
+                        val share = withContext(Dispatchers.Default) { runCatching { BadgeShare.intent(context, badge) }.getOrNull() }
+                        share?.let { runCatching { context.startActivity(it) } }
+                    }
                     "download" -> runCatching {
                         PendingDownload(
                             name = message.optString("name").ifBlank { "kwesto.json" },
@@ -245,12 +297,26 @@ fun GameScreen(
         onDispose { webView.destroy() }
     }
 
+    // The answer goes into the shown page; an older server has no kwestoAppCapabilities, nothing happens.
+    capabilities.call = {
+        scope.launch {
+            val script = AppCapabilities.current(context).script()
+            if (!rendererStopped) webView.evaluateJavascript(script, null)
+        }
+    }
+    // A widget placed ("Add", or from the launcher's list) or removed: the page shows it at once.
+    val widgetsChanged by AppCapabilities.widgetsChanged.collectAsState()
+    LaunchedEffect(widgetsChanged) {
+        if (widgetsChanged != 0L) tellCapabilities()
+    }
+
     // In the background the page's timers and animations rest (battery). Back in front, the page
     // sees itself visible again and fetches the game anew (app.js, "visibilitychange").
     // A WebView whose page process died must not be used any more, so the stopped one is left alone.
     // Reminders: leaving the app, the player may just have changed something (a daily's time), and
     // coming back, something may have changed on another device: ask the server again soon.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        Reminding.gameInFront = false   // new badges now come as a notification again
         Reminding.soon(context)
         if (!rendererStopped) {
             webView.onPause()
@@ -258,11 +324,14 @@ fun GameScreen(
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        Reminding.gameInFront = true   // the page toasts new badges itself
         Reminding.soon(context)
         if (!rendererStopped) {
             webView.resumeTimers()
             webView.onResume()
         }
+        // Back from Android's settings, the permission may have changed: ⚙ "App" shows it, unasked.
+        tellCapabilities()
     }
 
     // Keeps the screen on while a battle runs. keepScreenOn belongs to the WebView: Android only

@@ -96,9 +96,22 @@ data class Sticky(
     val battleUntil: Long? = null,
     val done: DayDone? = null,
     val promote: Boolean = false,
+    val pause: Boolean = false,   // today is a pause day (servers from v0.9 on; older ones: false)
 )
 
-data class ReminderAnswer(val reminders: List<Reminder>, val lastAutoBattle: AutoBattle?, val sticky: Sticky? = null)
+/**
+ * [home]: the home screen widget's longer list (data/HomeWidget.kt), [hero]: the widget "hero"'s values
+ * (data/HeroWidget.kt), each only when the app asked for it. [badges]: new badges not shown yet
+ * (data/BadgeNews.kt), only with the account's switch "new badge" on.
+ */
+data class ReminderAnswer(
+    val reminders: List<Reminder>,
+    val lastAutoBattle: AutoBattle?,
+    val sticky: Sticky? = null,
+    val home: Sticky? = null,
+    val hero: HeroCard? = null,
+    val badges: BadgeNews? = null,
+)
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
 val REMINDER_KINDS = listOf(
@@ -142,7 +155,10 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
         AutoBattle(it.getLong("event"), it.optString("day"), it.optString("result"), it.optInt("hp"), it.optInt("hp_max"))
     }
     val sticky = json.optJSONObject("sticky")?.let { parseSticky(it, receivedAt) }
-    ReminderAnswer(reminders, battle, sticky)
+    val home = json.optJSONObject("home")?.let { parseSticky(it, receivedAt) }   // servers from v0.9 on
+    val hero = json.optJSONObject("hero")?.let(::parseHero)   // servers from v0.9 on
+    val badges = json.optJSONObject("badges")?.let(::parseBadgeNews)   // servers from v0.9 on
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */
@@ -181,6 +197,7 @@ private fun parseSticky(s: JSONObject, receivedAt: Long): Sticky {
         battleUntil = s.optJSONObject("battle")?.timeOf("until", receivedAt),
         done = done,
         promote = s.optBoolean("promote", false),
+        pause = s.optBoolean("pause", false),
     )
 }
 
@@ -188,9 +205,11 @@ private fun parseSticky(s: JSONObject, receivedAt: Long): Sticky {
  * When the one alarm should go off: the next reminder after [now], or null if there is none.
  * [later]: the reminders the player put off, they need the same alarm. The day change too, if the
  * lasting notification is on: its count must be the new day's (the alarm asks the server again).
+ * The same for the home screen widget's list, if there is one.
  */
 fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList()): Long? =
-    ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky)).filter { it > now }.minOrNull()
+    ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky) + stickyWakeUps(answer.home))
+        .filter { it > now }.minOrNull()
 
 /** Below this the lasting notification counts down to the next time ("in 20 min"). */
 const val STICKY_COUNTDOWN_MS = 60 * 60_000L
@@ -216,6 +235,7 @@ enum class StickyMood {
     CELEBRATE,   // all done (quests == of): green bar with a star
     CLOSED,      // the day was closed with quests left: plain, no celebration
     EMPTY,       // nothing planned today: "nothing open"
+    PAUSED,      // today is a pause day (planned, or paused in the game today, which closes the day)
 }
 
 /**
@@ -233,13 +253,18 @@ data class StickyView(
  * null = no notification: switched off, a pause day, or the day has changed since the answer
  * (yesterday's list would be wrong). Old servers send no "done": with nothing open it goes, as before.
  */
-fun stickyView(answer: ReminderAnswer?, now: Long): StickyView? {
-    val sticky = answer?.sticky ?: return null
+fun stickyView(answer: ReminderAnswer?, now: Long): StickyView? = viewOf(answer?.sticky, now)
+
+/** The same for any list of this shape: the notification's ([ReminderAnswer.sticky]) or the widget's. */
+fun viewOf(sticky: Sticky?, now: Long): StickyView? {
+    sticky ?: return null
     if (sticky.until != null && now >= sticky.until) return null
     val battle = sticky.battleUntil?.takeIf { it > now }
     val done = sticky.done
     val mood = when {
         sticky.count > 0 -> StickyMood.OPEN
+        // Like any day with nothing to say: without a battle waiting, no notification at all.
+        sticky.pause -> if (battle != null) StickyMood.PAUSED else return null
         done == null -> if (battle != null) StickyMood.EMPTY else return null
         done.of > 0 && done.quests >= done.of -> StickyMood.CELEBRATE
         done.closed -> StickyMood.CLOSED

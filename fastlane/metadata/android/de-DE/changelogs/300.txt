@@ -1,0 +1,8 @@
+Widgets und Abzeichen.
+- Homescreen-Widget „Gerade dran“: was heute als Nächstes kommt, direkt abhaken
+- Homescreen-Widget „Held“: Level, HP, XP, Gold und dein Haustier, in drei Größen
+- Benachrichtigung bei neuen Abzeichen, Abzeichen als Bild teilen
+- Gruppe „App“ in den Einstellungen des Spiels: Berechtigungen und Widgets
+- „Heute Pause“ im Widget und in der dauerhaften Anzeige
+- Anmeldungen tragen den Namen deines Handymodells
+Widgets, Abzeichen und die Gruppe „App“ brauchen Server 0.9.
