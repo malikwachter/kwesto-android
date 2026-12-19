@@ -5,4 +5,5 @@ Reminders without Google, and the new look.
 - Native screens follow your color scheme
 - Vibration in battle, screen stays on
 - Crash reports stay on the phone
+- Fixed: popups shown as a thin strip
 Reminders, shortcuts and sharing need server 0.8.
