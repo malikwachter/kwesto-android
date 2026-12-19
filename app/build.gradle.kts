@@ -65,8 +65,8 @@ android {
         // The version: change both for a new release, in the release branch (docs/development.md).
         // Written out, not computed, so F-Droid can read them. The release workflow checks that
         // the tag says the same: tag v1.2.3 = versionName "1.2.3" = versionCode 10203.
-        versionCode = 100
-        versionName = "0.1.0"
+        versionCode = 200
+        versionName = "0.2.0"
         // Where the app's source code is (GPL): shown on the "About" screen. Set in gradle.properties.
         val sourceUrl = providers.gradleProperty("kwesto.sourceUrl").get()
         buildConfigField("String", "SOURCE_URL", "\"$sourceUrl\"")

@@ -1,0 +1,8 @@
+Erinnerungen ohne Google und der neue Look.
+- Erinnerungen, auf dem Handy geplant, mit Erledigt, Öffnen und Später
+- Dauerhafte Anzeige „Gerade dran“: was heute als Nächstes kommt, antippen zum Abhaken
+- Schnellzugriffe am Symbol und „Teilen an Kwesto“
+- Eigene Bildschirme folgen deinem Farbschema
+- Vibration im Kampf, Bildschirm bleibt an
+- Absturzberichte bleiben auf dem Handy
+Erinnerungen, Schnellzugriffe und Teilen brauchen Server 0.8.
