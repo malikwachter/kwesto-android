@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
 import android.view.ViewGroup
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.toColorInt
+import androidx.core.app.ActivityCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -61,11 +64,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import de.kwesto.AppCapabilities
 import de.kwesto.AppNews
 import de.kwesto.BuildConfig
 import de.kwesto.AppShortcuts
 import de.kwesto.CrashCatcher
 import de.kwesto.data.Jump
+import de.kwesto.data.NotifyChange
+import de.kwesto.data.notifyChange
 import de.kwesto.data.NewBadge
 import de.kwesto.share.BadgeShare
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +92,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** A call into the page, set once the WebView exists (see `capabilities` in [GameScreen]). */
+private class PageCall {
+    var call: () -> Unit = {}
+}
 
 /** A file from the page's export, waiting for the player to pick where it goes. */
 private class PendingDownload(val name: String, val bytes: ByteArray)
@@ -161,7 +172,13 @@ fun GameScreen(
             askExact = true
         }
     }
+    // The page's ⚙ group "App": what the app can do right now, as a call into the page (data/Capabilities.kt).
+    // Set below, once the WebView exists; the permission dialog's answer uses it too. A plain holder,
+    // not Compose state: it is set while drawing, and state written there would draw again and again.
+    val capabilities = remember { PageCall() }
+    fun tellCapabilities() = capabilities.call()
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        tellCapabilities()
         if (granted) scope.launch { maybeAskExact() }
     }
     LaunchedEffect(origin) {
@@ -188,6 +205,29 @@ fun GameScreen(
                     "app-about" -> about = true
                     // "Advanced" in ⚙'s notifications: Android's own settings (permission, sound per channel).
                     "app-notifications" -> Notifications.openSettings(context)
+                    // ⚙ "App" (server 0.9+): the page asks what the app can do, "Change" and "Add" there.
+                    "capabilities" -> tellCapabilities()
+                    "app-permission" -> when (message.optString("which")) {
+                        "notify" -> scope.launch {
+                            // The SDK check right around the permission: lint only accepts it there.
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && notifyChange(
+                                    needsPermission = true,
+                                    allowed = Notifications.allowed(context),
+                                    asked = Settings(context).notifyAsked(),
+                                    rationale = activity != null &&
+                                        ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS),
+                                ) == NotifyChange.DIALOG
+                            ) {
+                                Settings(context).saveNotifyAsked()
+                                askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                Notifications.openSettings(context)   // below Android 13 too: no permission there
+                            }
+                        }
+                        // Android 12+ only (the page shows no line below): its page "Alarms & reminders".
+                        "exact" -> openExactAlarmSettings(context)
+                    }
+                    "app-widget" -> AppCapabilities.pinWidget(context, message.optString("key"))
                     // Something was saved in the page: a reminder may have a new time.
                     "changed" -> Reminding.soon(context)
                     // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
@@ -257,6 +297,19 @@ fun GameScreen(
         onDispose { webView.destroy() }
     }
 
+    // The answer goes into the shown page; an older server has no kwestoAppCapabilities, nothing happens.
+    capabilities.call = {
+        scope.launch {
+            val script = AppCapabilities.current(context).script()
+            if (!rendererStopped) webView.evaluateJavascript(script, null)
+        }
+    }
+    // A widget placed ("Add", or from the launcher's list) or removed: the page shows it at once.
+    val widgetsChanged by AppCapabilities.widgetsChanged.collectAsState()
+    LaunchedEffect(widgetsChanged) {
+        if (widgetsChanged != 0L) tellCapabilities()
+    }
+
     // In the background the page's timers and animations rest (battery). Back in front, the page
     // sees itself visible again and fetches the game anew (app.js, "visibilitychange").
     // A WebView whose page process died must not be used any more, so the stopped one is left alone.
@@ -277,6 +330,8 @@ fun GameScreen(
             webView.resumeTimers()
             webView.onResume()
         }
+        // Back from Android's settings, the permission may have changed: ⚙ "App" shows it, unasked.
+        tellCapabilities()
     }
 
     // Keeps the screen on while a battle runs. keepScreenOn belongs to the WebView: Android only

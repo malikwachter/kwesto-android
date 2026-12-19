@@ -1,6 +1,8 @@
 package de.kwesto.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import de.kwesto.AppCapabilities
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -113,6 +115,18 @@ class HeroWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         Reminding.soon(context)
+    }
+
+    /** Placed (also each further one) or updated: the page's ⚙ "App" may show it as placed now. */
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        AppCapabilities.widgetsChanged()
+    }
+
+    /** Removed: the page's ⚙ "App" offers "Add" again once the last one is gone. */
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        AppCapabilities.widgetsChanged()
     }
 }
 

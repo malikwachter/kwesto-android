@@ -65,6 +65,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/crash/CrashDialog.kt` | "Kwesto crashed": show or share the report | – |
 | `…/data/KeepAwake.kt` | how long the screen stays on during a battle | the time |
 | `…/data/Jump.kt` | shortcuts and shared text as a jump into the page (`/#go=…`) | how shared text is split |
+| `…/data/Capabilities.kt` | the answer to the page's `capabilities` (permissions, widgets), when "Change" shows Android's dialog | what ⚙ "App" gets |
+| `…/AppCapabilities.kt` | reads the permissions and placed widgets, asks the launcher to pin a widget | a new widget |
 | `…/AppShortcuts.kt` | the icon's shortcuts, the share target on/off, which intent asks for which jump | new shortcuts |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
@@ -114,6 +116,9 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
 | `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
+| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
+| `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
+| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now` or `hero` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the

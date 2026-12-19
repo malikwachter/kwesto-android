@@ -44,8 +44,8 @@ fun ExactAlarmDialog(onDone: () -> Unit) {
 
 private const val EXACT_ALARM_SETTINGS = "android.settings.REQUEST_SCHEDULE_EXACT_ALARM"
 
-/** Android's page for "Alarms & reminders", for Kwesto only (Android 12+; the dialog shows only there). */
-private fun openExactAlarmSettings(context: Context) {
+/** Android's page for "Alarms & reminders", for Kwesto only (Android 12+; the dialog and ⚙ "App" offer it only there). */
+internal fun openExactAlarmSettings(context: Context) {
     try {
         // Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, written out: the constant itself needs Android 12 to compile against minSdk 26.
         context.startActivity(Intent(EXACT_ALARM_SETTINGS, "package:${context.packageName}".toUri()))
