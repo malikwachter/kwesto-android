@@ -60,6 +60,23 @@ sealed interface LoginResult {
     data class ServerError(val detail: String) : LoginResult
 }
 
+/** Asking for the reminders: the answer's text, or why there is none. */
+sealed interface ReminderFetch {
+    data class Ok(val text: String) : ReminderFetch
+    /** The login ran out or was ended: no reminders until the next login. */
+    data object LoggedOut : ReminderFetch
+    /** The server has no reminders yet (older than v0.8). */
+    data object Unsupported : ReminderFetch
+    /** Offline, timeout or another error: try again later, keep what there is. */
+    data object Failed : ReminderFetch
+}
+
+/** What became of the notification's "done" button. */
+enum class CheckOff { DONE, DAY_OVER, FAILED }
+
+/** A check-off and the XP it brought (data/RightNow.kt earnedXp), for the window's badge. */
+data class CheckOffAnswer(val result: CheckOff, val xp: Int = 0)
+
 /** Why a server couldn't be reached, as far as the app can tell. */
 sealed interface Unreachability {
     /** The name isn't known to this phone's DNS (a home server's name only resolves at home). */
@@ -155,6 +172,43 @@ class KwestoServer(private val userAgent: String) {
         }
 
     /**
+     * The reminders of the next hours (`GET /api/widget`, data/Reminders.kt), with the login [cookie]
+     * from the WebView's store ("name=value"). Short timeouts: an alarm only has a few seconds.
+     */
+    suspend fun reminders(origin: String, cookie: String): ReminderFetch = withContext(Dispatchers.IO) {
+        try {
+            val response = request("$origin/api/widget", body = null, cookie = cookie, quick = true)
+            when {
+                response.status == 200 && response.json != null -> ReminderFetch.Ok(response.text)
+                response.status == 401 -> ReminderFetch.LoggedOut
+                response.status == 404 -> ReminderFetch.Unsupported   // a server older than v0.8
+                else -> ReminderFetch.Failed
+            }
+        } catch (_: IOException) {   // offline, timeout, certificate (SSLException is one too)
+            ReminderFetch.Failed
+        }
+    }
+
+    /**
+     * The notification's "done" button: checks [quest] off, only ever on (never takes a check back)
+     * and only on the notification's game [day] (the server refuses it after that). Also the window
+     * "right now"; a server before `sticky.day` gives no day: then it is today's.
+     */
+    suspend fun checkOff(origin: String, cookie: String, quest: Long, day: String?): CheckOffAnswer = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().put("done", true).apply { if (day != null) put("day", day) }.toString()
+            val response = request("$origin/api/quests/$quest/check", body = body, cookie = cookie, quick = true)
+            when {
+                response.status == 200 -> CheckOffAnswer(CheckOff.DONE, earnedXp(response.json))
+                response.error == "error.day_over" -> CheckOffAnswer(CheckOff.DAY_OVER)
+                else -> CheckOffAnswer(CheckOff.FAILED)   // logged out, day closed, quest gone: the page shows why
+            }
+        } catch (_: IOException) {
+            CheckOffAnswer(CheckOff.FAILED)
+        }
+    }
+
+    /**
      * Does the server's name lead into the local network (home network, VPN to it)? Then Android 17+
      * asks for the "local network" permission first. Unknown names count as not local.
      */
@@ -180,23 +234,27 @@ class KwestoServer(private val userAgent: String) {
         }
 
     /** The answer, read once: [json] is null if it isn't JSON, [error] "" if there is no error key. */
-    private class Response(val status: Int, text: String, private val setCookies: List<String>) {
+    private class Response(val status: Int, val text: String, private val setCookies: List<String>) {
         val json: JSONObject? = runCatching { JSONObject(text) }.getOrNull()
         val error: String = json?.optString("error").orEmpty()
         val sessionCookie: String? get() = findSessionCookie(setCookies)
         fun param(name: String, default: Int) = json?.optJSONObject("params")?.optInt(name, default) ?: default
     }
 
-    /** One request: GET without [body], POST with it (as JSON, the only type the server takes). */
-    private fun request(url: String, body: String?): Response {
+    /**
+     * One request: GET without [body], POST with it (as JSON, the only type the server takes).
+     * [cookie]: the login, for the few calls made as the player. [quick]: shorter timeouts.
+     */
+    private fun request(url: String, body: String?, cookie: String? = null, quick: Boolean = false): Response {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 20_000          // a wrong password waits 1.5 s on the server
+            connection.connectTimeout = if (quick) 4_000 else 10_000
+            connection.readTimeout = if (quick) 4_000 else 20_000   // a wrong password waits 1.5 s on the server
             connection.instanceFollowRedirects = false
             connection.useCaches = false
             connection.setRequestProperty("User-Agent", userAgent)
             connection.setRequestProperty("Accept", "application/json")
+            if (cookie != null) connection.setRequestProperty("Cookie", cookie)
             if (body != null) {
                 connection.requestMethod = "POST"
                 connection.doOutput = true

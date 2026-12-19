@@ -77,8 +77,8 @@
     <string name="error_code_empty">Gib den Code ein.</string>
     <string name="error_wrong_code">Der Code ist falsch oder wurde schon benutzt.</string>
     <plurals name="recovery_used">
-        <item quantity="one">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es in ⚙ auf der Seite.</item>
-        <item quantity="other">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es in ⚙ auf der Seite.</item>
+        <item quantity="one">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es unter Optionen auf der Seite.</item>
+        <item quantity="other">Wiederherstellungscode benutzt. Noch %1$d übrig: Neue gibt es unter Optionen auf der Seite.</item>
     </plurals>
     <string name="about">Über</string>
     <string name="about_title">Über Kwesto Android</string>
@@ -90,4 +90,176 @@
     <string name="about_website">Webseite</string>
     <string name="about_close">Schließen</string>
     <string name="about_back">Zurück</string>
+    <string name="crash_title">Kwesto ist abgestürzt</string>
+    <string name="crash_question">Bericht ansehen oder teilen?</string>
+    <string name="crash_show">Bericht ansehen</string>
+    <string name="crash_share">Bericht teilen</string>
+    <string name="crash_close">Schließen</string>
+    <string name="crash_subject">Absturzbericht Kwesto Android</string>
+
+    <!-- Long press on the app icon (shortcuts) -->
+    <string name="shortcut_new">Neue Quest</string>
+    <string name="shortcut_today">Heute</string>
+    <string name="shortcut_battle">Kampf</string>
+
+    <!-- Erinnerungen: Androids Benachrichtigungskanäle, gruppiert wie die Schalter in ⚙ der Seite -->
+    <string name="channel_group_day">Tagesplan</string>
+    <string name="channel_group_battle">Kampf</string>
+    <string name="channel_group_deadlines">Fristen und Ziele</string>
+    <string name="channel_daily">Dailies zur eigenen Uhrzeit</string>
+    <string name="channel_evening">Tag abschließen?</string>
+    <string name="channel_battle">Kampf wartet</string>
+    <string name="channel_result">Kampf-Ergebnis</string>
+    <string name="channel_hp">HP niedrig</string>
+    <string name="channel_due">Fristen</string>
+    <string name="channel_milestone">Zwischenziele</string>
+    <string name="channel_overdue">Projekt überfällig</string>
+    <string name="channel_week_goal">Wochenziel knapp</string>
+    <string name="channel_group_review">Rückblick und Anzeige</string>
+    <string name="channel_morning">Morgen-Übersicht</string>
+    <string name="channel_review">Wochenrückblick</string>
+    <string name="channel_sticky">Dauerhafte Anzeige</string>
+
+    <!-- Erinnerungen: einmal nach genauen Alarmen fragen; Androids eigener Name der Erlaubnis in Anführungszeichen -->
+    <string name="exact_title">Pünktliche Erinnerungen</string>
+    <string name="exact_text">Damit Erinnerungen zur eingestellten Zeit kommen, braucht Kwesto die Android-Erlaubnis „Wecker und Erinnerungen“. Ohne sie kommen sie bis zu 10 Minuten später.</string>
+    <string name="exact_allow">Erlauben</string>
+    <string name="exact_later">Nicht jetzt</string>
+
+    <!-- Erinnerungen: die Benachrichtigungen. „public“ = Sperrbildschirm, nur Zahlen, keine Quest-Titel -->
+    <string name="remind_daily_title">Zeit für dein Daily</string>
+    <plurals name="remind_daily_public">
+        <item quantity="one">%d Daily ist dran</item>
+        <item quantity="other">%d Dailies sind dran</item>
+    </plurals>
+    <plurals name="remind_evening_text">
+        <item quantity="one">Heute ist noch %d Quest offen</item>
+        <item quantity="other">Heute sind noch %d Quests offen</item>
+    </plurals>
+    <plurals name="remind_streak_at_risk">
+        <item quantity="one">Deine Serie von %d Tag ist in Gefahr</item>
+        <item quantity="other">Deine Serie von %d Tagen ist in Gefahr</item>
+    </plurals>
+    <string name="remind_battle_text">Kämpfe, bevor die Frist abläuft.</string>
+    <string name="remind_result_victory">Sieg! Noch %1$d von %2$d HP.</string>
+    <string name="remind_result_normal">Der Tag ist gekämpft. Noch %1$d von %2$d HP.</string>
+    <string name="remind_result_death">Dein Held ist gefallen.</string>
+    <string name="remind_hp_text">Nur noch %1$d von %2$d HP.</string>
+    <string name="remind_morning_text">Heute: %s</string>
+    <plurals name="remind_morning_quests">
+        <item quantity="one">%d Quest</item>
+        <item quantity="other">%d Quests</item>
+    </plurals>
+    <plurals name="remind_morning_deadlines">
+        <item quantity="one">%d Frist</item>
+        <item quantity="other">%d Fristen</item>
+    </plurals>
+    <string name="remind_review_rate">Diese Woche erledigt: %1$d %%</string>
+    <plurals name="remind_review_streak">
+        <item quantity="one">Serie: %d Tag</item>
+        <item quantity="other">Serie: %d Tage</item>
+    </plurals>
+    <string name="remind_review_boss">Boss: %1$d von %2$d HP</string>
+    <string name="remind_review_empty">Heute endet die Woche.</string>
+    <plurals name="remind_sticky_text">
+        <item quantity="one">%d Quest heute offen</item>
+        <item quantity="other">%d Quests heute offen</item>
+    </plurals>
+    <string name="remind_sticky_at">%1$s · %2$s</string>
+    <string name="remind_sticky_since">%1$s · seit %2$s</string>
+    <plurals name="remind_sticky_days_over">
+        <item quantity="one">%1$s · %2$d Tag drüber</item>
+        <item quantity="other">%1$s · %2$d Tage drüber</item>
+    </plurals>
+    <string name="remind_sticky_due">%s · Frist heute</string>
+    <string name="remind_sticky_milestone">%s · Zwischenziel heute</string>
+    <string name="remind_sticky_next">Als Nächstes: %1$s %2$s</string>
+    <string name="remind_sticky_battle">Kampf wartet · bis %s</string>
+    <plurals name="remind_sticky_more">
+        <item quantity="one">und %d weitere</item>
+        <item quantity="other">und %d weitere</item>
+    </plurals>
+    <plurals name="remind_sticky_open">
+        <item quantity="one">%d offen</item>
+        <item quantity="other">%d offen</item>
+    </plurals>
+    <string name="remind_sticky_chip_battle">Kampf</string>
+    <string name="remind_sticky_all_done">Alles erledigt</string>
+    <string name="remind_sticky_closed">Tag abgeschlossen</string>
+    <string name="remind_sticky_nothing">Heute nichts offen</string>
+    <string name="remind_sticky_quests">Quests %1$d/%2$d</string>
+    <string name="remind_sticky_earned">+%1$d XP · +%2$d Gold</string>
+    <plurals name="remind_sticky_taps">
+        <item quantity="one">%d-mal Gutes getan</item>
+        <item quantity="other">%d-mal Gutes getan</item>
+    </plurals>
+    <string name="remind_sticky_streak">Serie %d</string>
+    <string name="remind_sticky_boss_safe">Boss morgen: kein Angriff (%1$d/%2$d HP)</string>
+    <string name="remind_sticky_boss">Boss: %1$d/%2$d HP</string>
+    <string name="remind_button_done">Erledigt</string>
+    <string name="remind_button_fight">Kämpfen</string>
+    <string name="remind_button_open">Öffnen</string>
+    <string name="remind_button_later">Später</string>
+    <string name="remind_done_failed">Abhaken hat nicht geklappt. Tippen öffnet Kwesto.</string>
+    <string name="remind_done_day_over">Dieser Tag ist schon vorbei.</string>
+    <string name="later_title">Nochmal erinnern</string>
+    <plurals name="later_minutes">
+        <item quantity="one">In %d Minute</item>
+        <item quantity="other">In %d Minuten</item>
+    </plurals>
+    <plurals name="later_hours">
+        <item quantity="one">In %d Stunde</item>
+        <item quantity="other">In %d Stunden</item>
+    </plurals>
+    <string name="later_cancel">Abbrechen</string>
+    <string name="remind_due_title">Frist %s</string>
+    <plurals name="remind_due_public">
+        <item quantity="one">%d Frist</item>
+        <item quantity="other">%d Fristen</item>
+    </plurals>
+    <string name="remind_milestone_title">Zwischenziel %s</string>
+    <plurals name="remind_tasks_missing">
+        <item quantity="one">%d Aufgabe fehlt</item>
+        <item quantity="other">%d Aufgaben fehlen</item>
+    </plurals>
+    <plurals name="remind_overdue_public">
+        <item quantity="one">%d Projekt</item>
+        <item quantity="other">%d Projekte</item>
+    </plurals>
+    <plurals name="remind_week_goal_public">
+        <item quantity="one">%d Wochenziel</item>
+        <item quantity="other">%d Wochenziele</item>
+    </plurals>
+
+    <!-- Das Fenster „Gerade dran“ (reminders/RightNowActivity.kt) -->
+    <string name="now_group_overdue">überfällig</string>
+    <string name="now_group_time">gleich</string>
+    <string name="now_group_due">frist heute</string>
+    <string name="now_group_anytime">heute</string>
+    <string name="now_since">seit %s</string>
+    <plurals name="now_in_minutes">
+        <item quantity="one">in %d Min.</item>
+        <item quantity="other">in %d Min.</item>
+    </plurals>
+    <plurals name="now_days_over">
+        <item quantity="one">%d T.</item>
+        <item quantity="other">%d T.</item>
+    </plurals>
+    <plurals name="now_more">
+        <item quantity="one">+ %d weitere im Spiel</item>
+        <item quantity="other">+ %d weitere im Spiel</item>
+    </plurals>
+    <string name="now_check">Abhaken</string>
+    <string name="now_xp">+%d XP</string>
+    <string name="now_failed">Abhaken ging nicht. Versuch es im Spiel.</string>
+    <string name="now_open_game">Spiel öffnen</string>
+    <string name="now_all_done">Alles erledigt!</string>
+    <string name="now_tile_quests">Quests</string>
+    <string name="now_tile_taps">Gutes getan</string>
+    <string name="now_tile_streak">Tage Serie</string>
+    <string name="now_tile_boss">Boss-HP</string>
+    <string name="now_tile_boss_safe">Boss: kein Angriff</string>
+    <string name="now_earned">heute verdient</string>
+    <string name="now_close_day">Tag abschließen</string>
+    <string name="now_close">Schließen</string>
 </resources>

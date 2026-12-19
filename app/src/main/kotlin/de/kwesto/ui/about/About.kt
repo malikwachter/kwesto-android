@@ -49,6 +49,8 @@ private const val APACHE = "apache-2.0"
  */
 private val LIBRARIES = listOf(
     Library("AndroidX & Jetpack Compose", "https://developer.android.com/jetpack/androidx"),
+    // Reminders in the background (with Room and SQLite from AndroidX inside).
+    Library("AndroidX WorkManager", "https://developer.android.com/jetpack/androidx/releases/work"),
     Library("Kotlin standard library", "https://kotlinlang.org"),
     Library("kotlinx.coroutines", "https://github.com/Kotlin/kotlinx.coroutines"),
     Library("Okio", "https://square.github.io/okio/"),

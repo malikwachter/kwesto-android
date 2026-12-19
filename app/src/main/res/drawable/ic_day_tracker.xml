@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The day bar's pointer "now" (Android 16): an emerald diamond, 9×9 pixels, one path per color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="20dp"
+    android:viewportWidth="9" android:viewportHeight="9">
+    <path android:fillColor="#0E1024"
+        android:pathData="M4,0h1v1h-1z M3,1h1v1h-1z M5,1h1v1h-1z M2,2h1v1h-1z M6,2h1v1h-1z M1,3h1v1h-1z M7,3h1v1h-1z M0,4h1v1h-1z M8,4h1v1h-1z M1,5h1v1h-1z M7,5h1v1h-1z M2,6h1v1h-1z M6,6h1v1h-1z M3,7h1v1h-1z M5,7h1v1h-1z M4,8h1v1h-1z" />
+    <path android:fillColor="#2FBF71"
+        android:pathData="M4,1h1v1h-1z M3,2h1v1h-1z M5,2h1v1h-1z M2,3h1v1h-1z M4,3h3v1h-3z M1,4h6v1h-6z M2,5h4v1h-4z M3,6h1v1h-1z" />
+    <path android:fillColor="#E8E8F0"
+        android:pathData="M4,2h1v1h-1z M3,3h1v1h-1z" />
+    <path android:fillColor="#1E8A50"
+        android:pathData="M7,4h1v1h-1z M6,5h1v1h-1z M4,6h2v1h-2z M4,7h1v1h-1z" />
+</vector>

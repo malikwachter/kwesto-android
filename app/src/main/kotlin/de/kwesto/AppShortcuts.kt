@@ -1,0 +1,91 @@
+package de.kwesto
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import de.kwesto.data.Jump
+import de.kwesto.data.offeredJumps
+import de.kwesto.data.sharedJump
+import de.kwesto.data.shortcutJump
+
+/**
+ * The shortcuts on the app icon (long press) and "share to Kwesto". Both only exist when the
+ * server's page can do the jump (see data/Jump.kt): an older server has neither, without a word.
+ */
+object AppShortcuts {
+    /** The action of the shortcuts' intents; the jump is in [EXTRA_GO]. */
+    private const val ACTION_JUMP = "de.kwesto.action.JUMP"
+    private const val EXTRA_GO = "go"
+    /** Set by a shortcut, not by a tapped reminder: only shortcuts are reported to the launcher. */
+    private const val EXTRA_SHORTCUT = "shortcut"
+    /**
+     * Proof that an intent comes from the app itself: a random value only this process knows.
+     * Another app can send any action and extras to MainActivity (it is the launcher's door), but
+     * it can't guess this, so it can't start an inner jump like "close". Used right away in the same
+     * process (window → game), so a new value after a restart does no harm.
+     */
+    private const val EXTRA_INNER = "inner"
+    private val INNER_PROOF = java.util.UUID.randomUUID().toString()
+
+    /** Opens Kwesto at one part of the page (`#go=…`): for the shortcuts and for tapped reminders. */
+    fun jumpIntent(context: Context, go: String): Intent =
+        Intent(ACTION_JUMP).setClass(context, MainActivity::class.java).putExtra(EXTRA_GO, go)
+
+    /** Like [jumpIntent], for a jump only the app's own windows may start (data/Jump.kt, INNER_JUMPS). */
+    fun innerJumpIntent(context: Context, go: String): Intent =
+        jumpIntent(context, go).putExtra(EXTRA_INNER, INNER_PROOF)
+
+    private val LABELS = mapOf(
+        "new" to R.string.shortcut_new,
+        "today" to R.string.shortcut_today,
+        "battle" to R.string.shortcut_battle,
+    )
+
+    /**
+     * The page said which jumps it knows (`globalThis.kwestoJumps`, an empty list for an older
+     * server): shortcuts for those, and the share target only if it knows "new".
+     * Dynamic shortcuts (made here, not in a file of the APK), so they can also go away again.
+     */
+    fun update(context: Context, listed: List<String>) {
+        val jumps = offeredJumps(listed)
+        val shortcuts = jumps.mapIndexed { rank, go ->
+            ShortcutInfoCompat.Builder(context, go)
+                .setShortLabel(context.getString(LABELS.getValue(go)))
+                .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                .setRank(rank)
+                .setIntent(jumpIntent(context, go).putExtra(EXTRA_SHORTCUT, true))
+                .build()
+        }
+        ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
+        // The share target is its own name for MainActivity in the manifest (an activity-alias),
+        // switched off there; on here only when the page can fill in a new quest.
+        val state = if ("new" in jumps) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        val share = ComponentName(context, "de.kwesto.ShareTarget")
+        if (context.packageManager.getComponentEnabledSetting(share) != state) {
+            context.packageManager.setComponentEnabledSetting(share, state, PackageManager.DONT_KILL_APP)
+        }
+    }
+
+    /**
+     * What an intent that started the app asks for: a shortcut, or text shared from another app.
+     * Anything else (the normal start from the icon): null. The shared text comes from another app:
+     * it is only put into the form, as text, and the player decides.
+     */
+    fun jumpOf(context: Context, intent: Intent?): Jump? = when (intent?.action) {
+        // Told to the launcher (on the phone, nothing leaves it): it may sort the shortcuts by use.
+        ACTION_JUMP -> shortcutJump(intent.getStringExtra(EXTRA_GO), inner = intent.getStringExtra(EXTRA_INNER) == INNER_PROOF)
+            ?.also { if (intent.getBooleanExtra(EXTRA_SHORTCUT, false)) ShortcutManagerCompat.reportShortcutUsed(context, it.go) }
+        Intent.ACTION_SEND -> runCatching {
+            sharedJump(
+                intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),
+                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+            )
+        }.getOrNull()
+        else -> null
+    }
+}

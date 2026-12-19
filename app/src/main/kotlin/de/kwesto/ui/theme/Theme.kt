@@ -15,10 +15,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.kwesto.data.DEFAULT_SCHEME
+import de.kwesto.data.schemeOrDefault
 
 /**
- * The server's colors (style.css, :root and html[data-theme="light"]), so the native screens
- * look like the page that follows them. Night for a dark phone, parchment for a light one.
+ * The server's colors (style.css, html[data-theme=…]), so the native screens look like the page
+ * that follows them. One set per scheme (SchemeColors below); which one shows is the account's scheme.
  */
 @Immutable
 data class KwestoColors(
@@ -33,7 +35,27 @@ data class KwestoColors(
     val red: Color,
     val ink: Color,        // text on gold and green
     val isDark: Boolean,
+    // Only these tones for pixel art, darkest first (style.css --px-tones); empty = the pictures' own colors.
+    val pixelTones: List<Color> = emptyList(),
+    // How cards and buttons are drawn (the html[data-theme] rules near the end of style.css), and the
+    // line color some shapes need (style.css --frame, Kohle's --line).
+    val shape: SchemeShape = SchemeShape.STANDARD,
+    val frame: Color = border,
 )
+
+/**
+ * The schemes don't only differ in color: the page draws cards and buttons in a few shapes. The
+ * standard one is a thick frame with a hard shadow; the others come from the Designkonzept.
+ */
+enum class SchemeShape {
+    STANDARD,   // thick frame, hard shadow (Glut, Night, Light, Contrast, Forest, Ocean)
+    RUBIN,      // no shadow, beveled buttons like console keys
+    VERLIES,    // a role-playing menu: framed window, buttons are lines with ▶
+    ARCADE,     // thin neon frames that glow
+    HANDHELD,   // flat, thinner frame
+    SIEGEL,     // double lines, no shadow
+    KOHLE,      // thin lines on black, no shadow
+}
 
 val NightColors = KwestoColors(
     night = Color(0xFF1B1F3A), panel = Color(0xFF262B52), panelLight = Color(0xFF31376A),
@@ -47,6 +69,79 @@ val ParchmentColors = KwestoColors(
     border = Color(0xFF1B1F3A), text = Color(0xFF1B1F3A), muted = Color(0xFF6A5636),
     green = Color(0xFF1A7A46), gold = Color(0xFF8F6100), red = Color(0xFFC0331B),
     ink = Color(0xFFFBF3DC), isDark = false,
+)
+
+// The other schemes: the same values as style.css (html[data-theme=…]). Glut is the server's default.
+val GlutColors = KwestoColors(
+    night = Color(0xFF1C0A0E), panel = Color(0xFF2E1117), panelLight = Color(0xFF451A22),
+    border = Color(0xFF0A0305), text = Color(0xFFF6E7E2), muted = Color(0xFFC99A98),
+    green = Color(0xFF3FCFAE), gold = Color(0xFFFFC53D), red = Color(0xFFFF4130),
+    ink = Color(0xFF0A1F1A), isDark = true,
+)
+val ContrastColors = KwestoColors(
+    night = Color(0xFF000000), panel = Color(0xFF000000), panelLight = Color(0xFF2A2A2A),
+    border = Color(0xFFFFFFFF), text = Color(0xFFFFFFFF), muted = Color(0xFFD8D8D8),
+    green = Color(0xFF3DFF8F), gold = Color(0xFFFFE000), red = Color(0xFFFF5A3C),
+    ink = Color(0xFF000000), isDark = true,
+)
+val ForestColors = KwestoColors(
+    night = Color(0xFF16261C), panel = Color(0xFF1F3527), panelLight = Color(0xFF2A4633),
+    border = Color(0xFF0A140E), text = Color(0xFFE6EEDC), muted = Color(0xFF9DB59F),
+    green = Color(0xFF6FD36A), gold = Color(0xFFE8B64A), red = Color(0xFFE05A3A),
+    ink = Color(0xFF0A140E), isDark = true,
+)
+val OceanColors = KwestoColors(
+    night = Color(0xFF0F2433), panel = Color(0xFF163447), panelLight = Color(0xFF1F455C),
+    border = Color(0xFF06121B), text = Color(0xFFE3F1F5), muted = Color(0xFF8FB3C2),
+    green = Color(0xFF2FD1B0), gold = Color(0xFFF5C542), red = Color(0xFFEF5B4C),
+    ink = Color(0xFF06121B), isDark = true,
+)
+val RubinColors = KwestoColors(
+    night = Color(0xFF170B11), panel = Color(0xFF25111C), panelLight = Color(0xFF3A1A2B),
+    border = Color(0xFF07030A), text = Color(0xFFF8EAF0), muted = Color(0xFFBF95A8),
+    green = Color(0xFFD61F5B), gold = Color(0xFFFFCD3C), red = Color(0xFFFF5A2E),
+    ink = Color(0xFFFFFFFF), isDark = true, shape = SchemeShape.RUBIN,
+)
+val VerliesColors = KwestoColors(
+    night = Color(0xFF13060A), panel = Color(0xFF2C0A13), panelLight = Color(0xFF5A1424),
+    border = Color(0xFF050103), text = Color(0xFFFFF5EA), muted = Color(0xFFD9AAA2),
+    green = Color(0xFFFFD34D), gold = Color(0xFFFFD34D), red = Color(0xFFFF5747),
+    ink = Color(0xFF13060A), isDark = true, shape = SchemeShape.VERLIES, frame = Color(0xFFF3E3D3),
+)
+val ArcadeColors = KwestoColors(
+    night = Color(0xFF050507), panel = Color(0xFF0D0A10), panelLight = Color(0xFF1A1220),
+    border = Color(0xFF000000), text = Color(0xFFFBE9EF), muted = Color(0xFF9A8A96),
+    green = Color(0xFFFF2D55), gold = Color(0xFFFFE600), red = Color(0xFFFF3B3B),
+    ink = Color(0xFF050507), isDark = true, shape = SchemeShape.ARCADE, frame = Color(0xFFFF2D55),
+)
+// Handheld: only four tones (the page draws its pictures in them too), so text on gold is the light tone.
+val HandheldColors = KwestoColors(
+    night = Color(0xFFF3D6C1), panel = Color(0xFFF3D6C1), panelLight = Color(0xFFC4503F),
+    border = Color(0xFF2A0E10), text = Color(0xFF2A0E10), muted = Color(0xFF6E1F25),
+    green = Color(0xFF6E1F25), gold = Color(0xFF6E1F25), red = Color(0xFFC4503F),
+    ink = Color(0xFFF3D6C1), isDark = false,
+    pixelTones = listOf(Color(0xFF2A0E10), Color(0xFF6E1F25), Color(0xFFC4503F), Color(0xFFF3D6C1)),
+    shape = SchemeShape.HANDHELD,
+)
+val SiegelColors = KwestoColors(
+    night = Color(0xFFEFE1C6), panel = Color(0xFFFAF1DE), panelLight = Color(0xFFE6D3AD),
+    border = Color(0xFF3B1E15), text = Color(0xFF2A1610), muted = Color(0xFF7A5A44),
+    green = Color(0xFF9E1B2A), gold = Color(0xFFA46B08), red = Color(0xFFE0321E),
+    ink = Color(0xFFFFFFFF), isDark = false, shape = SchemeShape.SIEGEL,
+)
+val KohleColors = KwestoColors(
+    night = Color(0xFF000000), panel = Color(0xFF000000), panelLight = Color(0xFF1A0B0E),
+    border = Color(0xFF000000), text = Color(0xFFE6D8D4), muted = Color(0xFF9A7F7B),
+    green = Color(0xFF35C4A2), gold = Color(0xFFF2B632), red = Color(0xFFFF4130),
+    ink = Color(0xFF00120D), isDark = true, shape = SchemeShape.KOHLE, frame = Color(0xFF3A1A20),
+)
+
+/** Every scheme by the server's id (data-theme). The keys are the list in data/Scheme.kt. */
+val SchemeColors: Map<String, KwestoColors> = mapOf(
+    "glut" to GlutColors, "dark" to NightColors, "light" to ParchmentColors,
+    "contrast" to ContrastColors, "forest" to ForestColors, "ocean" to OceanColors,
+    "rubin" to RubinColors, "verlies" to VerliesColors, "arcade" to ArcadeColors,
+    "handheld" to HandheldColors, "siegel" to SiegelColors, "kohle" to KohleColors,
 )
 
 /** Sizes of the pixel look: frame width and the hard shadow's offset (style.css --pixel, --shadow). */
@@ -74,11 +169,16 @@ private fun typography() = Typography().let { base ->
     )
 }
 
+/**
+ * [scheme] is the page's scheme (the account's, data/Scheme.kt). Null = not known yet, e.g. before the
+ * first sign-in on a new phone: a dark phone gets Glut, a light one Parchment.
+ */
 @Composable
-fun KwestoTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colors = if (dark) NightColors else ParchmentColors
+fun KwestoTheme(scheme: String? = null, content: @Composable () -> Unit) {
+    val id = scheme ?: if (isSystemInDarkTheme()) DEFAULT_SCHEME else "light"
+    val colors = SchemeColors.getValue(schemeOrDefault(id))
     // Material components (text fields, ripples, snackbars) get the same colors.
-    val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+    val material = (if (colors.isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = colors.gold, onPrimary = colors.ink,
         secondary = colors.green, onSecondary = colors.ink,
         background = colors.night, onBackground = colors.text,
@@ -88,9 +188,13 @@ fun KwestoTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -
         inverseSurface = colors.text, inverseOnSurface = colors.night,
     )
     CompositionLocalProvider(LocalKwestoColors provides colors) {
-        MaterialTheme(colorScheme = scheme, typography = typography(), content = content)
+        MaterialTheme(colorScheme = material, typography = typography(), content = content)
     }
 }
+
+/** Previews: a dark or a light scheme without a server. */
+@Composable
+fun KwestoTheme(dark: Boolean, content: @Composable () -> Unit) = KwestoTheme(scheme = if (dark) "dark" else "light", content = content)
 
 /** Shortcut inside composables: `Kwesto.colors.gold`. */
 object Kwesto {

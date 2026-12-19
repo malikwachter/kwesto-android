@@ -5,8 +5,10 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.kwesto.data.AddressProblem
+import de.kwesto.reminders.Reminding
 import de.kwesto.data.AddressResult
 import de.kwesto.data.AppChangelog
+import de.kwesto.data.Jump
 import de.kwesto.data.AppRelease
 import de.kwesto.data.CheckResult
 import de.kwesto.data.KwestoServer
@@ -20,15 +22,18 @@ import de.kwesto.data.SignupResult
 import de.kwesto.data.checkSignup
 import de.kwesto.data.Unreachability
 import de.kwesto.data.parseServerAddress
+import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.shortAddress
 import de.kwesto.data.unseen
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * A text for the screen: a string resource and its values (so it follows the phone's language).
@@ -90,15 +95,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _login = MutableStateFlow(LoginState())
     val login: StateFlow<LoginState> = _login.asStateFlow()
 
+    /** The page's color scheme (null until known): the native screens use it, also before the sign-in. */
+    private val _scheme = MutableStateFlow<String?>(null)
+    val scheme: StateFlow<String?> = _scheme.asStateFlow()
+
+    /** The page said which scheme it shows: use it now and keep it for the next start. */
+    fun onScheme(id: String) {
+        val known = schemeOrDefault(id)
+        if (_scheme.value == known) return
+        _scheme.value = known
+        viewModelScope.launch { settings.saveScheme(known) }
+    }
+
     private val _news = MutableStateFlow(AppNews())
     val news: StateFlow<AppNews> = _news.asStateFlow()
+
+    /** The report of the last crash, waiting to be looked at once (see [CrashCatcher]). */
+    private val _crash = MutableStateFlow<String?>(null)
+    val crash: StateFlow<String?> = _crash.asStateFlow()
+
+    /**
+     * A shortcut or a share that the page hasn't done yet (data/Jump.kt). Waits here through the
+     * login: the game screen hands it to the page as soon as it shows.
+     */
+    private val _jump = MutableStateFlow<Jump?>(null)
+    val jump: StateFlow<Jump?> = _jump.asStateFlow()
+
+    fun onJump(jump: Jump?) {
+        if (jump != null) _jump.value = jump
+    }
+
+    fun onJumpDone() {
+        _jump.value = null
+    }
 
     /** What to do again once the local network permission was answered. */
     private var afterPermission: (() -> Unit)? = null
 
     init {
         viewModelScope.launch {
+            _crash.value = withContext(Dispatchers.IO) { CrashCatcher.store(application).load() }
             val saved = settings.load()
+            // A scheme the page sent before this start finished wins over the saved one.
+            if (_scheme.value == null) _scheme.value = settings.loadScheme()?.let(::schemeOrDefault)
             loadNews(saved.newsSeen)
             val origin = saved.origin
             when {
@@ -269,6 +308,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settings.saveNewsSeen(BuildConfig.VERSION_CODE) }
     }
 
+    /** The crash dialog was closed (after looking or sharing, or not): the report is gone, it asks once. */
+    fun onCrashSeen() {
+        _crash.value = null
+        viewModelScope.launch(Dispatchers.IO) { CrashCatcher.store(getApplication()).clear() }
+    }
+
     /** A fresh install has nothing new to tell: everything up to now counts as seen. */
     private suspend fun loadNews(seen: Int?) {
         val current = BuildConfig.VERSION_CODE
@@ -282,6 +327,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (_screen.value != Screen.Game(origin)) return
         viewModelScope.launch {
             SessionCookie.clear(origin)
+            Reminding.stop(getApplication())   // logged out: no reminders, nothing of the account kept
             _login.update {
                 credentials(origin, it.name).copy(info = it.info, notice = Message(R.string.logged_out))
             }

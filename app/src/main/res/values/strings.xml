@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Kwesto</string>
     <string name="tagline">Complete quests, defeat bosses.</string>
 
@@ -83,8 +83,8 @@
     <string name="error_code_empty">Type the code.</string>
     <string name="error_wrong_code">The code is wrong or was used already.</string>
     <plurals name="recovery_used">
-        <item quantity="one">Recovery code used. %1$d is left: make new ones in ⚙ on the page.</item>
-        <item quantity="other">Recovery code used. %1$d are left: make new ones in ⚙ on the page.</item>
+        <item quantity="one">Recovery code used. %1$d is left: make new ones under Settings on the page.</item>
+        <item quantity="other">Recovery code used. %1$d are left: make new ones under Settings on the page.</item>
     </plurals>
     <string name="about">About</string>
     <string name="about_title">About Kwesto Android</string>
@@ -96,4 +96,181 @@
     <string name="about_website">Website</string>
     <string name="about_close">Close</string>
     <string name="about_back">Back</string>
+    <string name="crash_title">Kwesto crashed</string>
+    <string name="crash_question">Look at the report or share it?</string>
+    <string name="crash_show">Show report</string>
+    <string name="crash_share">Share report</string>
+    <string name="crash_close">Close</string>
+    <string name="crash_subject">Kwesto Android crash report</string>
+
+    <!-- Long press on the app icon (shortcuts) -->
+    <string name="shortcut_new">New quest</string>
+    <string name="shortcut_today">Today</string>
+    <string name="shortcut_battle">Battle</string>
+
+    <!-- Reminders: Android's notification channels, grouped like the switches in the page's settings -->
+    <string name="channel_group_day">Day plan</string>
+    <string name="channel_group_battle">Battle</string>
+    <string name="channel_group_deadlines">Deadlines and goals</string>
+    <string name="channel_daily">Dailies at their own time</string>
+    <string name="channel_evening">Close the day?</string>
+    <string name="channel_battle">Battle waiting</string>
+    <string name="channel_result">Battle result</string>
+    <string name="channel_hp">HP low</string>
+    <string name="channel_due">Deadlines</string>
+    <string name="channel_milestone">Milestones</string>
+    <string name="channel_overdue">Project overdue</string>
+    <string name="channel_week_goal">Weekly goal tight</string>
+    <string name="channel_group_review">Review and display</string>
+    <string name="channel_morning">Morning overview</string>
+    <string name="channel_review">Week review</string>
+    <string name="channel_sticky">Lasting display</string>
+
+    <!-- Reminders: asked once for exact alarms; Android's own name of the permission in quotes -->
+    <string name="exact_title">Reminders on time</string>
+    <string name="exact_text">For reminders to come at their time, Kwesto needs Android\'s permission \"Alarms &amp; reminders\". Without it they come up to 10 minutes late.</string>
+    <string name="exact_allow">Allow</string>
+    <string name="exact_later">Not now</string>
+
+    <!-- Reminders: the notifications. "public" = on the lock screen, numbers only, no quest titles -->
+    <string name="remind_daily_title">Time for your daily</string>
+    <plurals name="remind_daily_public">
+        <item quantity="one">%d daily is due</item>
+        <item quantity="other">%d dailies are due</item>
+    </plurals>
+    <plurals name="remind_evening_text">
+        <item quantity="one">%d quest still open today</item>
+        <item quantity="other">%d quests still open today</item>
+    </plurals>
+    <plurals name="remind_streak_at_risk">
+        <item quantity="one">Your %d-day streak is at risk</item>
+        <item quantity="other">Your %d-day streak is at risk</item>
+    </plurals>
+    <string name="remind_battle_text">Fight before the deadline runs out.</string>
+    <string name="remind_result_victory">Victory! %1$d of %2$d HP left.</string>
+    <string name="remind_result_normal">The day is fought. %1$d of %2$d HP left.</string>
+    <string name="remind_result_death">Your hero has fallen.</string>
+    <string name="remind_hp_text">Only %1$d of %2$d HP left.</string>
+    <!-- Morning overview: "Today: 5 quests, 1 deadline, Battle waiting" (%s = the parts there are) -->
+    <string name="remind_morning_text">Today: %s</string>
+    <plurals name="remind_morning_quests">
+        <item quantity="one">%d quest</item>
+        <item quantity="other">%d quests</item>
+    </plurals>
+    <plurals name="remind_morning_deadlines">
+        <item quantity="one">%d deadline</item>
+        <item quantity="other">%d deadlines</item>
+    </plurals>
+    <!-- Week review: one line each, only those there are -->
+    <string name="remind_review_rate">Done this week: %1$d%%</string>
+    <plurals name="remind_review_streak">
+        <item quantity="one">Streak: %d day</item>
+        <item quantity="other">Streak: %d days</item>
+    </plurals>
+    <string name="remind_review_boss">Boss: %1$d of %2$d HP</string>
+    <string name="remind_review_empty">The week ends today.</string>
+    <!-- Lasting display: quiet, only while quests are open today -->
+    <plurals name="remind_sticky_text">
+        <item quantity="one">%d quest open today</item>
+        <item quantity="other">%d quests open today</item>
+    </plurals>
+    <!-- Lasting display "right now": one quest per line (title · when) -->
+    <string name="remind_sticky_at">%1$s · %2$s</string>
+    <string name="remind_sticky_since">%1$s · since %2$s</string>
+    <plurals name="remind_sticky_days_over">
+        <item quantity="one">%1$s · %2$d day over</item>
+        <item quantity="other">%1$s · %2$d days over</item>
+    </plurals>
+    <string name="remind_sticky_due">%s · due today</string>
+    <string name="remind_sticky_milestone">%s · milestone today</string>
+    <string name="remind_sticky_next">Next: %1$s %2$s</string>
+    <string name="remind_sticky_battle">Battle waiting · until %s</string>
+    <plurals name="remind_sticky_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
+    <plurals name="remind_sticky_open">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d open</item>
+    </plurals>
+    <string name="remind_sticky_chip_battle">Battle</string>
+    <string name="remind_sticky_all_done">All done</string>
+    <string name="remind_sticky_closed">Day closed</string>
+    <string name="remind_sticky_nothing">Nothing open today</string>
+    <string name="remind_sticky_quests">Quests %1$d/%2$d</string>
+    <!-- "gold" has no plural, like "XP" -->
+    <string name="remind_sticky_earned" tools:ignore="PluralsCandidate">+%1$d XP · +%2$d gold</string>
+    <plurals name="remind_sticky_taps">
+        <item quantity="one">%d good deed</item>
+        <item quantity="other">%d good deeds</item>
+    </plurals>
+    <string name="remind_sticky_streak">Streak %d</string>
+    <string name="remind_sticky_boss_safe">Boss tomorrow: no attack (%1$d/%2$d HP)</string>
+    <string name="remind_sticky_boss">Boss: %1$d/%2$d HP</string>
+    <string name="remind_button_done">Done</string>
+    <string name="remind_button_fight">Fight</string>
+    <string name="remind_button_open">Open</string>
+    <string name="remind_button_later">Later</string>
+    <string name="remind_done_failed">Could not check it off. Tap to open Kwesto.</string>
+    <string name="remind_done_day_over">That day is already over.</string>
+    <string name="later_title">Remind me again</string>
+    <plurals name="later_minutes">
+        <item quantity="one">In %d minute</item>
+        <item quantity="other">In %d minutes</item>
+    </plurals>
+    <plurals name="later_hours">
+        <item quantity="one">In %d hour</item>
+        <item quantity="other">In %d hours</item>
+    </plurals>
+    <string name="later_cancel">Cancel</string>
+    <string name="remind_due_title">Deadline %s</string>
+    <plurals name="remind_due_public">
+        <item quantity="one">%d deadline</item>
+        <item quantity="other">%d deadlines</item>
+    </plurals>
+    <string name="remind_milestone_title">Milestone %s</string>
+    <plurals name="remind_tasks_missing">
+        <item quantity="one">%d task missing</item>
+        <item quantity="other">%d tasks missing</item>
+    </plurals>
+    <plurals name="remind_overdue_public">
+        <item quantity="one">%d project</item>
+        <item quantity="other">%d projects</item>
+    </plurals>
+    <plurals name="remind_week_goal_public">
+        <item quantity="one">%d weekly goal</item>
+        <item quantity="other">%d weekly goals</item>
+    </plurals>
+
+    <!-- The window "right now" (reminders/RightNowActivity.kt) -->
+    <string name="now_group_overdue">overdue</string>
+    <string name="now_group_time">soon</string>
+    <string name="now_group_due">due today</string>
+    <string name="now_group_anytime">today</string>
+    <string name="now_since">since %s</string>
+    <plurals name="now_in_minutes">
+        <item quantity="one">in %d min</item>
+        <item quantity="other">in %d min</item>
+    </plurals>
+    <plurals name="now_days_over">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="now_more">
+        <item quantity="one">+ %d more in the game</item>
+        <item quantity="other">+ %d more in the game</item>
+    </plurals>
+    <string name="now_check">Check off</string>
+    <string name="now_xp">+%d XP</string>
+    <string name="now_failed">Could not check it off. Try it in the game.</string>
+    <string name="now_open_game">Open the game</string>
+    <string name="now_all_done">All done!</string>
+    <string name="now_tile_quests">quests</string>
+    <string name="now_tile_taps">good deeds</string>
+    <string name="now_tile_streak">days streak</string>
+    <string name="now_tile_boss">boss HP</string>
+    <string name="now_tile_boss_safe">boss: no attack</string>
+    <string name="now_earned">earned today</string>
+    <string name="now_close_day">Close the day</string>
+    <string name="now_close">Close</string>
 </resources>
