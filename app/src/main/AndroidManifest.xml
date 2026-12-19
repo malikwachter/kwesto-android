@@ -74,6 +74,15 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Kwesto.Later" />
 
+        <!-- Tapping the lasting notification (reminders/RightNowActivity.kt): the window "right now",
+             see-through around it like "later", its own empty task. -->
+        <activity
+            android:name=".reminders.RightNowActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kwesto.Later" />
+
         <!-- Reminders (reminders/ReminderReceiver.kt): the app's own alarm, the phone's start, an app
              update. Not exported: no other app can set off a reminder; Android itself still reaches it. -->
         <receiver

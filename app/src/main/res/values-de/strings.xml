@@ -230,4 +230,36 @@
         <item quantity="one">%d Wochenziel</item>
         <item quantity="other">%d Wochenziele</item>
     </plurals>
+
+    <!-- Das Fenster „Gerade dran“ (reminders/RightNowActivity.kt) -->
+    <string name="now_group_overdue">überfällig</string>
+    <string name="now_group_time">gleich</string>
+    <string name="now_group_due">frist heute</string>
+    <string name="now_group_anytime">heute</string>
+    <string name="now_since">seit %s</string>
+    <plurals name="now_in_minutes">
+        <item quantity="one">in %d Min.</item>
+        <item quantity="other">in %d Min.</item>
+    </plurals>
+    <plurals name="now_days_over">
+        <item quantity="one">%d T.</item>
+        <item quantity="other">%d T.</item>
+    </plurals>
+    <plurals name="now_more">
+        <item quantity="one">+ %d weitere im Spiel</item>
+        <item quantity="other">+ %d weitere im Spiel</item>
+    </plurals>
+    <string name="now_check">Abhaken</string>
+    <string name="now_xp">+%d XP</string>
+    <string name="now_failed">Abhaken ging nicht. Versuch es im Spiel.</string>
+    <string name="now_open_game">Spiel öffnen</string>
+    <string name="now_all_done">Alles erledigt!</string>
+    <string name="now_tile_quests">Quests</string>
+    <string name="now_tile_taps">Gutes getan</string>
+    <string name="now_tile_streak">Tage Serie</string>
+    <string name="now_tile_boss">Boss-HP</string>
+    <string name="now_tile_boss_safe">Boss: kein Angriff</string>
+    <string name="now_earned">heute verdient</string>
+    <string name="now_close_day">Tag abschließen</string>
+    <string name="now_close">Schließen</string>
 </resources>

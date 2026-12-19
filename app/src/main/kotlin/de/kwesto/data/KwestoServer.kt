@@ -74,6 +74,9 @@ sealed interface ReminderFetch {
 /** What became of the notification's "done" button. */
 enum class CheckOff { DONE, DAY_OVER, FAILED }
 
+/** A check-off and the XP it brought (data/RightNow.kt earnedXp), for the window's badge. */
+data class CheckOffAnswer(val result: CheckOff, val xp: Int = 0)
+
 /** Why a server couldn't be reached, as far as the app can tell. */
 sealed interface Unreachability {
     /** The name isn't known to this phone's DNS (a home server's name only resolves at home). */
@@ -188,19 +191,20 @@ class KwestoServer(private val userAgent: String) {
 
     /**
      * The notification's "done" button: checks [quest] off, only ever on (never takes a check back)
-     * and only on the notification's game [day] (the server refuses it after that).
+     * and only on the notification's game [day] (the server refuses it after that). Also the window
+     * "right now"; a server before `sticky.day` gives no day: then it is today's.
      */
-    suspend fun checkOff(origin: String, cookie: String, quest: Long, day: String): CheckOff = withContext(Dispatchers.IO) {
+    suspend fun checkOff(origin: String, cookie: String, quest: Long, day: String?): CheckOffAnswer = withContext(Dispatchers.IO) {
         try {
-            val body = JSONObject().put("done", true).put("day", day).toString()
+            val body = JSONObject().put("done", true).apply { if (day != null) put("day", day) }.toString()
             val response = request("$origin/api/quests/$quest/check", body = body, cookie = cookie, quick = true)
             when {
-                response.status == 200 -> CheckOff.DONE
-                response.error == "error.day_over" -> CheckOff.DAY_OVER
-                else -> CheckOff.FAILED   // logged out, day closed, quest gone: the page shows why
+                response.status == 200 -> CheckOffAnswer(CheckOff.DONE, earnedXp(response.json))
+                response.error == "error.day_over" -> CheckOffAnswer(CheckOff.DAY_OVER)
+                else -> CheckOffAnswer(CheckOff.FAILED)   // logged out, day closed, quest gone: the page shows why
             }
         } catch (_: IOException) {
-            CheckOff.FAILED
+            CheckOffAnswer(CheckOff.FAILED)
         }
     }
 

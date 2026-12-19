@@ -84,10 +84,12 @@ data class DayDone(
  * The lasting notification "right now": [count] quests open today. [until]: the day change (phone's
  * clock), then it all belongs to a new day; null from servers before it was sent. [items], [more],
  * [next], [battleUntil], [done], [promote]: since server 0.8, older ones only send the count.
+ * [day]: the game day of the list, the window checks off only on it (null: a server before it).
  */
 data class Sticky(
     val count: Int,
     val until: Long?,
+    val day: String? = null,
     val items: List<StickyItem> = emptyList(),
     val more: Int = 0,
     val next: StickyItem? = null,
@@ -172,6 +174,7 @@ private fun parseSticky(s: JSONObject, receivedAt: Long): Sticky {
     return Sticky(
         count = s.optInt("count", 0),
         until = s.timeOf("until", receivedAt),
+        day = if (s.has("day") && !s.isNull("day")) s.getString("day") else null,
         items = List(items?.length() ?: 0) { parseStickyItem(items!!.getJSONObject(it), receivedAt) },
         more = s.optInt("more", 0),
         next = s.optJSONObject("next")?.let { parseStickyItem(it, receivedAt) },

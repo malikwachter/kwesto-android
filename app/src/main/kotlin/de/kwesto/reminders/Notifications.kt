@@ -24,6 +24,7 @@ import de.kwesto.data.laterChoices
 import de.kwesto.data.reminderButton
 import de.kwesto.data.reminderJump
 import de.kwesto.data.reminderToJson
+import de.kwesto.data.windowOpens
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -127,7 +128,7 @@ object Notifications {
      * The lasting notification "right now" ([view] from data/Reminders.kt stickyView, null = gone).
      * Ongoing: Android 14+ lets the player swipe even an ongoing one away, so swiping tells the app
      * (delete intent) and it comes right back: off only in the settings (by design). Quest titles only
-     * unlocked, the lock screen gets the public version with numbers. Tapping opens today's quests,
+     * unlocked, the lock screen gets the public version with numbers. Tapping opens the window "right now" (RightNowActivity) or today's quests,
      * "Fight" while the battle waits. Within the hour of the next time it counts down (chronometer).
      */
     fun sticky(context: Context, view: StickyView?, now: Long) {
@@ -135,9 +136,14 @@ object Notifications {
         if (view == null || !allowed(context)) return manager.cancel(STICKY, 1)
         createChannels(context)
         val texts = StickyNotification(context, view, now)
+        // The window "right now" when it has a list or the celebration (data/RightNow.kt), else the game.
+        val tapIntent = if (windowOpens(view)) {
+            Intent(context, RightNowActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } else {
+            AppShortcuts.jumpIntent(context, "today")
+        }
         val tap = PendingIntent.getActivity(
-            context, STICKY.hashCode(), AppShortcuts.jumpIntent(context, "today"),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            context, STICKY.hashCode(), tapIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         fun base(title: String) = NotificationCompat.Builder(context, channel(STICKY))
             .setSmallIcon(R.drawable.ic_launcher_monochrome)

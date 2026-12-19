@@ -15,6 +15,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import de.kwesto.BuildConfig
 import de.kwesto.data.CheckOff
+import de.kwesto.data.CheckOffAnswer
 import de.kwesto.data.KeptReminders
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.Reminder
@@ -114,22 +115,38 @@ object Reminding {
      */
     suspend fun checkOff(context: Context, reminder: Reminder) {
         val quest = reminder.check ?: return
-        val origin = Settings(context).load().origin
-        val result = try {
-            val cookie = origin?.let { SessionCookie.header(it) }
-            if (origin == null || cookie == null) CheckOff.FAILED
-            else KwestoServer(appUserAgent(context)).checkOff(origin, cookie, quest, reminder.day)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            CheckOff.FAILED
-        }
+        val result = ask(context, quest, reminder.day).result
         debug("done button: $result")
         if (result == CheckOff.DONE) {
             Notifications.cancel(context, reminder)
             soon(context)
         } else {
             Notifications.showFailed(context, reminder, dayOver = result == CheckOff.DAY_OVER)
+        }
+    }
+
+    /**
+     * The window "right now" (RightNowActivity) checks a quest off on the list's game [day]. Done: the
+     * server is asked again at once, so the notification and the window show what comes next.
+     */
+    suspend fun checkFromWindow(context: Context, quest: Long, day: String?): CheckOffAnswer {
+        val answer = ask(context, quest, day)
+        debug("window check: ${answer.result}")
+        if (answer.result != CheckOff.FAILED) refresh(context)   // day over: the new day's list
+        return answer
+    }
+
+    /** Checks [quest] off at the server. Any error on the way counts as "failed". */
+    private suspend fun ask(context: Context, quest: Long, day: String?): CheckOffAnswer {
+        val origin = Settings(context).load().origin
+        return try {
+            val cookie = origin?.let { SessionCookie.header(it) }
+            if (origin == null || cookie == null) CheckOffAnswer(CheckOff.FAILED)
+            else KwestoServer(appUserAgent(context)).checkOff(origin, cookie, quest, day)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            CheckOffAnswer(CheckOff.FAILED)
         }
     }
 
