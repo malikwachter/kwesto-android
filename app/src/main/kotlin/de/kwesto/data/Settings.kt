@@ -1,9 +1,12 @@
 package de.kwesto.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 
@@ -15,12 +18,86 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
  */
 data class Saved(val origin: String?, val name: String?, val newsSeen: Int?)
 
+/**
+ * What the reminders keep between alarms (see [Settings.loadReminders]). [text] null: nothing planned.
+ * [later]: the reminders the player put off ("later" button).
+ */
+data class KeptReminders(
+    val text: String?,
+    val receivedAt: Long,
+    val shown: Set<String>,
+    val seenBattle: Long?,
+    val later: List<Reminder> = emptyList(),
+) {
+    val answer: ReminderAnswer? get() = text?.let { parseReminders(it, receivedAt) }
+}
+
 class Settings(private val context: Context) {
     private val originKey = stringPreferencesKey("server")
     private val nameKey = stringPreferencesKey("name")
     private val newsKey = intPreferencesKey("news_seen")
+    private val schemeKey = stringPreferencesKey("scheme")
+    private val remindersKey = stringPreferencesKey("reminders")
+    private val remindersAtKey = longPreferencesKey("reminders_at")
+    private val shownKey = stringSetPreferencesKey("reminders_shown")
+    private val battleKey = longPreferencesKey("battle_seen")
+    private val laterKey = stringSetPreferencesKey("reminders_later")
+    private val askedKey = booleanPreferencesKey("notify_asked")
+    private val exactKey = booleanPreferencesKey("exact_asked")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
+
+    /** The page's color scheme, kept for the screens before the sign-in (null = never seen one). */
+    suspend fun loadScheme(): String? = context.dataStore.data.first()[schemeKey]
+
+    suspend fun saveScheme(id: String) {
+        context.dataStore.edit { it[schemeKey] = id }
+    }
+
+    /**
+     * Reminders (data/Reminders.kt): the server's last answer as it came and when it came (the times
+     * in it count from then), the keys already shown and the newest auto battle known.
+     * Only on this phone: allowBackup is off, so quest titles in it don't go to a cloud backup either.
+     */
+    suspend fun loadReminders(): KeptReminders = context.dataStore.data.first().let {
+        KeptReminders(
+            it[remindersKey], it[remindersAtKey] ?: 0L, it[shownKey].orEmpty(), it[battleKey],
+            it[laterKey].orEmpty().mapNotNull(::reminderFromJson),
+        )
+    }
+
+    suspend fun saveReminders(kept: KeptReminders) {
+        context.dataStore.edit {
+            if (kept.text == null) it.remove(remindersKey) else it[remindersKey] = kept.text
+            it[remindersAtKey] = kept.receivedAt
+            it[shownKey] = kept.shown
+            if (kept.seenBattle == null) it.remove(battleKey) else it[battleKey] = kept.seenBattle
+        }
+    }
+
+    /**
+     * Changes the reminders put off, in one step (read and write together): the "later" button and an
+     * alarm at the same moment must not lose each other's change. saveReminders() leaves them alone.
+     */
+    suspend fun editLater(change: (List<Reminder>) -> List<Reminder>) {
+        context.dataStore.edit {
+            it[laterKey] = change(it[laterKey].orEmpty().mapNotNull(::reminderFromJson)).map(::reminderToJson).toSet()
+        }
+    }
+
+    /** Asked for the notification permission once already (Android 13+): never again by itself. */
+    suspend fun notifyAsked(): Boolean = context.dataStore.data.first()[askedKey] == true
+
+    suspend fun saveNotifyAsked() {
+        context.dataStore.edit { it[askedKey] = true }
+    }
+
+    /** Asked for exact alarms ("Alarms & reminders", Android 12+) once already: never again by itself. */
+    suspend fun exactAsked(): Boolean = context.dataStore.data.first()[exactKey] == true
+
+    suspend fun saveExactAsked() {
+        context.dataStore.edit { it[exactKey] = true }
+    }
 
     suspend fun saveNewsSeen(code: Int) {
         context.dataStore.edit { it[newsKey] = code }

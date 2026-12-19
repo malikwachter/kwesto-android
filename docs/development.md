@@ -50,17 +50,33 @@ so the server lists them as one device in ⚙.
 | `app/src/main/kotlin/de/kwesto/MainActivity.kt` | the one activity, picks the screen | – |
 | `…/AppViewModel.kt` | state of the app: starting, login (two steps), game; logging in and out | login flow |
 | `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
-| `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up | new native calls |
+| `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up, reminders | new native calls |
 | `…/data/Settings.kt` | what the app remembers (server, name), in DataStore | new settings |
-| `…/ui/theme/Theme.kt` | the server's colors (night, parchment) and fonts | look |
-| `…/ui/theme/Pixel.kt` | pixel parts: card, button, link, hero, eye | new pixel parts |
+| `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`), each with its shape (`SchemeShape`: standard, Rubin, Verlies, Arcade, Handheld, Siegel, Kohle) and fonts | look |
+| `…/data/Scheme.kt` | the scheme ids and the fallback (Glut) | look |
+| `…/ui/theme/Pixel.kt` | pixel parts: card (`pixelFrame`) and button drawn in the scheme's shape like the page's `html[data-theme]` rules, link, hero, eye; pixel art in four tones for Handheld (`toTones`, like `sprites.js`) | new pixel parts |
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
 | `…/LocalNetwork.kt` | Android 17's local network permission | – |
+| `…/CrashCatcher.kt` | catches crashes (app and WebView), writes the report | – |
+| `…/data/CrashReport.kt` | what a crash report says, the file it is kept in, the WebView's restart limit | report content |
+| `…/ui/crash/CrashDialog.kt` | "Kwesto crashed": show or share the report | – |
+| `…/data/KeepAwake.kt` | how long the screen stays on during a battle | the time |
+| `…/data/Jump.kt` | shortcuts and shared text as a jump into the page (`/#go=…`) | how shared text is split |
+| `…/AppShortcuts.kt` | the icon's shortcuts, the share target on/off, which intent asks for which jump | new shortcuts |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
+| `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off | when a reminder shows |
+| `…/reminders/Reminding.kt` | reminders: asking every few hours (WorkManager), the one alarm, start and stop | timing |
+| `…/reminders/Notifications.kt` | reminders: channels in groups, the texts of each kind, lock screen version, Android's settings | new kinds, wording order |
+| `…/reminders/StickyNotification.kt` | the lasting display "right now": its lines, celebration, day bar (Android 16) or list, status bar chip | wording, colors of the bar |
+| `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm, the "done" button and the phone's restart | – |
+| `…/data/RightNow.kt` | the window "right now": when it opens, groups, row times and stripes, the XP badge | what a row shows |
+| `…/reminders/RightNowActivity.kt` | the window "right now": list to check off, celebration | look of the window |
+| `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
+| `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
@@ -76,16 +92,131 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 |---|---|---|
 | `logged-out` | the page's own login form shows | clears the cookie, shows the native login |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
+| `scheme` | the page shows or changes its color scheme (`html[data-theme]`, e.g. `glut`; also on older servers, nothing without the attribute) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
 | `download` | the page saves a file (the game export) | asks where to save it |
 | `app-news-seen` | the page's "New in …" popup with the app's news was closed | remembers them as seen |
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
+| `keep-awake` | a battle opened or a turn was played (`on: true`), the battle closed (`on: false`) | keeps the screen on for 2 minutes after the last one (`data/KeepAwake.kt`), only while the app is in front |
+| `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
+| `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
+| `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
 page (`addDocumentStartJavaScript`): its version, the release notes not seen on this phone yet
 (`news`) and all of them (`changes`). A server that knows the app shows them in its own popup.
+`vibrate: true` says the app has the `VIBRATE` permission: the page's own `navigator.vibrate()`
+then works in the WebView (patterns for boss hit, critical hit and level-up, a switch in the
+page's ⚙). The patterns and the switch are the server's; an older server just doesn't use them.
+`reminders: true` says the app sends reminders: the page then shows "Advanced" in its ⚙.
+`promote: true` (Android 16+ only) shows the switch "highlight in the status bar" there.
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
+
+## Shortcuts and sharing (needs a server from v0.8)
+
+The page knows jumps behind the `#` of its address: `/#go=new&title=…&note=…` opens the quest
+form filled in, `/#go=today` the quest list, `/#go=battle` the battle. The `#` part never goes to
+the server, so shared text isn't in its log. The app:
+
+- makes dynamic shortcuts on the icon (long press) for the jumps the page reported (`jumps`). An
+  older server reports none: no shortcuts, and the share target (`.ShareTarget`, an
+  `activity-alias` of `MainActivity`, off in the manifest) stays off.
+- turns text shared from another app (`ACTION_SEND`, `text/plain`) into a new quest: the subject
+  is the title and the text the note; without a subject the first line is the title
+  (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
+- keeps the jump through the login (`AppViewModel.jump`). A running page gets it as a new
+  `location.hash` (no reload, nothing typed is lost); `MainActivity` is `singleTask`, so a share
+  comes to the running app (`onNewIntent`) instead of starting a second one.
+
+## Reminders (needs a server from v0.8)
+
+Without Google: no push. The app asks the server itself and plans on the phone. The server works out
+every time (`GET /api/widget`, `game.reminders()` there: day change, battle deadline, pause days,
+the switches per kind in its ⚙); the app knows no game rule.
+
+- **Asking:** WorkManager every 3 hours, only with a network, also when the app is closed
+  (`Reminding.start`, when the game shows), and once soon whenever the page saved something
+  (bridge message `changed`) or the player leaves or opens the app (`Reminding.soon`: a daily's
+  new time counts at once). The answer is kept in DataStore
+  (`Settings.saveReminders`): only on the phone, `allowBackup` is off.
+- **One alarm** for the next time (`nextAlarm`). With "Alarms & reminders" allowed
+  (`SCHEDULE_EXACT_ALARM`, Android 12+; before that every app may) an exact one
+  (`setExactAndAllowWhileIdle`), on time even in deep sleep. Without it `setWindow` with 10 minutes,
+  which deep sleep may delay. Not `setAndAllowWhileIdle`: inexact alarms may wait up to 3/4 of the
+  time until them, hours for a reminder planned in the morning.
+  Each entry's time is "when the answer came + `in`", so the phone's time zone and the server's
+  time travel (dev mode) don't matter.
+- **When it goes off** (`ReminderReceiver`, `Reminding.alarm`): ask again (6 s at most) and show only
+  what the new answer still has (`dueNow`): the server keeps times of the last 15 minutes for that.
+  A quest done meanwhile reminds no more. Offline the kept answer counts; older than 15 minutes
+  nothing shows. "Battle result" shows only for a new auto battle of that day (the app remembers the
+  newest event id; the first answer ever only remembers it).
+- **Restart and update:** Android forgets alarms; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` set it
+  again from the kept answer and ask once soon. So does allowing exact alarms
+  (`SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`).
+- **Channels** per kind, in groups like the page's switches (Day plan, Battle, Deadlines and goals).
+  Sound and importance are the player's, in Android. The lock screen shows numbers only
+  (`setPublicVersion`), quest titles only unlocked. Tapping opens `#go=battle` or `#go=today`.
+- **Buttons** (`Notifications.buttons`, rules in `data/Reminders.kt`): "Done" when the server names
+  one quest in `check` (a daily or to-do alone), else "Fight" (battle) or "Open", both like tapping.
+  "Done" asks to unlock first (`setAuthenticationRequired`), then `ReminderReceiver` posts
+  `{"done": true, "day": …}` to `/api/quests/<id>/check` (`KwestoServer.checkOff`): only ever checks
+  off, refused after the notification's game day. Done: the notification goes, the plan is asked
+  again; else it says so (`showFailed`). "Later" opens `LaterActivity` (a see-through activity with a
+  Compose dialog): 15 min, 1 h, 3 h, only those before the entry's `until` (`laterChoices`; none for
+  a battle result or a server without `until`). Put-off reminders are kept on the phone
+  (`Settings.editLater`), share the one alarm (`nextAlarm`) and come once more as they are
+  (`laterDue`), unless their end has passed.
+- **Permission** (Android 13+): asked once, when the game shows and the server has reminders. After
+  a "no" only through ⚙ → "Advanced" (Android's settings). With notifications allowed, the app asks
+  once more for exact alarms (`ExactAlarmDialog`: Android has no dialog for it, only a settings page).
+- **Logged out (401)** or a server without reminders (404): nothing kept, no alarm, no asking until
+  the next login.
+- Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
+  `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
+  (done %, streak, boss HP without its name: boss names live in the page; no "later", it is news).
+  Kinds the server may add later are left out.
+- **Lasting display "right now"** (`sticky`, channel quiet, `IMPORTANCE_LOW`): an ongoing notification
+  with what to do next today. The server picks and orders the quests (`sticky.items`, groups and places),
+  the app only reads them (`Sticky`, `StickyItem`, `DayDone` in `data/Reminders.kt`) and decides the
+  mood at the moment (`stickyView`, also offline from the kept answer): **open** (the first line as
+  title, the second and "and 3 more" below, "Next: 21:15 …" when nothing presses), **celebrate** (only
+  when `done.quests == done.of > 0`: quests, XP and gold, good deeds, streak, boss tomorrow),
+  **closed** (closed with quests left, plain) and **empty** ("nothing open today", also 0 of 0). A
+  waiting battle is the first line, with a "Fight" button. Quest titles only unlocked (public version
+  with numbers). Within the hour of the next time (quest or battle) it counts down (chronometer,
+  `StickyView.countdown`). Texts and look in `reminders/StickyNotification.kt`.
+- **Day bar** (Android 16+, `ProgressStyle`, `dayBar`): the game day as a time axis from day change to
+  day change, filled up to now, points at the shown quests' times (red = missed, gold = to come), the
+  pointer an emerald pixel diamond (`ic_day_tracker`), all done: full and green with a pixel star
+  (`ic_day_star`). Older Android: a list (`InboxStyle`, up to 9 lines, the count on top).
+- **Wake-ups** (`stickyWakeUps`, part of `nextAlarm`): the day change, every shown time and an hour
+  before (countdown), the next daily entering the server's 3-hour window, the battle's deadline and an
+  hour before. Each alarm asks the server again, so the list changes as the day goes on. Offline past
+  the day change the list is unknown and the notification goes. Old servers without `items`: only the
+  count, gone at 0, as before.
+- **Live update** (Android 16+): the page shows the switch "highlight in the status bar" only if the
+  app says `kwestoApp.promote` (`pageInfo`). The account's choice comes back as `sticky.promote`; then
+  `setRequestPromotedOngoing` and a short chip text ("4 open", "Battle"), not for celebrate, closed or
+  empty. Permission `POST_PROMOTED_NOTIFICATIONS` (normal, the player can still turn it off in Android).
+- Android 14+ lets the player swipe even an ongoing notification away: its delete intent
+  (`ReminderReceiver.ACTION_STICKY_GONE`) shows it again at once from the kept answer
+  (`Reminding.stickyAgain`). It goes only with its switch in ⚙.
+- **Window "right now"** (`reminders/RightNowActivity.kt`, rules in `data/RightNow.kt`): tapping the
+  lasting notification opens it when there is a list or the celebration (`windowOpens`), else the game
+  at today (old servers, closed, empty). One list in one card: the server's groups under a tiny dotted
+  separator (`groupRuns`), a stripe like the game's cards (`rowStripe`: red striped = overdue, gold =
+  due today), the time on the right (`rowTime`: "since 14:00", "2 d.", "in 20 min", "22:00"), the
+  battle as its own line above, "+ n more in the game" below. A box checks a daily or to-do off
+  (`Reminding.checkFromWindow`, the same `POST …/check` as "Done", with `sticky.day`, so a window left
+  open over the day change can't check off the new day's daily); then the server is asked again, the
+  row shows "+12 XP" (`earnedXp`: quest and streak bonus) and the next one moves up. Nothing to check
+  (`check: null`, projects, milestones): ▶ opens the game. Only ever checks off, taking it back is the
+  game's. All done: the celebration with the notification's numbers and "Close the day" (`#go=close`,
+  `INNER_JUMPS` in `data/Jump.kt`, never a shortcut; `AppShortcuts.innerJumpIntent` carries a random
+  proof only the app's own process knows, so another app can't start it), after closing only "Close".
+- `LaterActivity` and `RightNowActivity` read the kept scheme (`Settings.loadScheme`) before they draw, so they look like the game.
 
 ## Sign-up (needs a server that offers it)
 
@@ -120,6 +251,23 @@ The native login then has a third step, after the password:
 
 The app keeps the password only in memory, for this one extra request, like while it is typed.
 A server without two-factor login never answers `error.code_required`, so nothing changes there.
+
+## Crash reports
+
+No crash reporting service, nothing is sent. A crash stays on the phone:
+
+- `CrashCatcher` becomes Android's handler for uncaught exceptions (first thing in `MainActivity`),
+  writes the report to `noBackupFilesDir/crash-report.txt` and hands the crash on, so the app
+  closes as before. Only the last report is kept, at most 20 000 characters.
+- The report has the app version, the phone (maker, model, Android, WebView version) and the
+  exceptions with their code lines. **No exception messages**: they can hold the player's text,
+  the server's address or a typed password. Nothing about the account, no cookie.
+- The WebView's page process can die on its own (`onRenderProcessGone`). Only a real crash
+  (`didCrash()`) writes a report (no stack trace exists, just that it happened); being ended to
+  free memory doesn't. Either way a new WebView loads the page, but after the third death within
+  a minute the app stops and shows the error card with "Try again".
+- At the next start a dialog asks once: show the report, share it (Android's share menu, plain
+  text) or close. Afterwards the report is deleted.
 
 ## License notices
 

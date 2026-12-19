@@ -5,6 +5,18 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 17+: needed to reach a server in the home network (asked only for such a server). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- For the page's navigator.vibrate() (battle and level-up). A normal permission: no dialog. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Reminders: Android 13+ asks the player once (when the game shows first). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Reminders: Android forgets alarms on a restart; the app sets its one alarm again. A normal permission. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Reminders on time ("Alarms & reminders"): Android 12+ lets the player allow it, the app asks
+         once. Without it a reminder comes up to 10 minutes late. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Android 16+: the lasting notification may be highlighted in the status bar ("live update"),
+         only if the player switches it on in ⚙. A normal permission, the player can still turn it off. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <!-- allowBackup off: the login cookie is a key to the account and must not end up in a cloud backup. -->
     <application
@@ -24,16 +36,63 @@
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
         <!-- configChanges: turning the phone or the keyboard keeps the activity, so the page in
-             the WebView isn't loaded again (and nothing typed there is lost). Compose redraws itself. -->
+             the WebView isn't loaded again (and nothing typed there is lost). Compose redraws itself.
+             singleTask: a shortcut or a share comes to the one running Kwesto (onNewIntent), with
+             its page and anything typed there, instead of starting a second one. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- "Share to Kwesto": text becomes a new quest, filled in, the player confirms.
+             Off until the server's page says it can do that (AppShortcuts.update). -->
+        <activity-alias
+            android:name=".ShareTarget"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- A notification's "later" button (reminders/LaterActivity.kt): a small window, see-through
+             around it. Its own empty task, not in the recent apps, so it never brings the game along. -->
+        <activity
+            android:name=".reminders.LaterActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kwesto.Later" />
+
+        <!-- Tapping the lasting notification (reminders/RightNowActivity.kt): the window "right now",
+             see-through around it like "later", its own empty task. -->
+        <activity
+            android:name=".reminders.RightNowActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kwesto.Later" />
+
+        <!-- Reminders (reminders/ReminderReceiver.kt): the app's own alarm, the phone's start, an app
+             update. Not exported: no other app can set off a reminder; Android itself still reaches it. -->
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

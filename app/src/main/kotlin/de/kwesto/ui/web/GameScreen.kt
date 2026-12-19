@@ -1,12 +1,15 @@
 package de.kwesto.ui.web
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Base64
+import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -35,8 +38,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,12 +63,24 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.kwesto.AppNews
 import de.kwesto.BuildConfig
+import de.kwesto.AppShortcuts
+import de.kwesto.CrashCatcher
+import de.kwesto.data.Jump
 import de.kwesto.R
+import de.kwesto.data.RepeatGuard
+import de.kwesto.data.Settings
+import de.kwesto.data.keepAwakeLeft
+import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.pageInfo
+import de.kwesto.reminders.Notifications
+import de.kwesto.reminders.Reminding
 import de.kwesto.ui.about.AboutDialog
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** A file from the page's export, waiting for the player to pick where it goes. */
@@ -75,11 +92,21 @@ private class PendingDownload(val name: String, val bytes: ByteArray)
  * files can be picked (import) and saved (export), the back button goes back in the page.
  */
 @Composable
-fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSeen: () -> Unit) {
+fun GameScreen(
+    origin: String,
+    news: AppNews,
+    onLoggedOut: () -> Unit,
+    onNewsSeen: () -> Unit,
+    onScheme: (String) -> Unit,
+    jump: Jump?,
+    onJumpDone: () -> Unit,
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
     val currentOnNewsSeen by rememberUpdatedState(onNewsSeen)
+    val currentOnScheme by rememberUpdatedState(onScheme)
+    val currentOnJumpDone by rememberUpdatedState(onJumpDone)
 
     // The page's background (its theme-color), behind the status and navigation bar.
     val night = Kwesto.colors.night
@@ -87,8 +114,13 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
     var canGoBack by remember { mutableStateOf(false) }
     var loadFailed by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
+    // During a battle the screen stays on until this time (elapsedRealtime), see data/KeepAwake.kt.
+    var awakeUntil by remember { mutableLongStateOf(0L) }
     // A new number makes a new WebView: after its render process died (see onRenderProcessGone).
     var generation by remember { mutableIntStateOf(0) }
+    val deaths = remember { RepeatGuard() }
+    // Too many deaths in a row: the dead WebView is taken off the screen, the error card shows.
+    var rendererStopped by remember { mutableStateOf(false) }
 
     // Import: the page's <input type="file"> asks, the system's file picker answers.
     var fileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -113,6 +145,34 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
         }
     }
 
+    // Reminders: logged in now, so the app starts asking the server (reminders/Reminding.kt). If the
+    // server has them (v0.8+), Android 13+ asks once for the permission; after a "no" only ⚙ "Advanced".
+    // Then, with notifications allowed, once more for exact alarms ("Alarms & reminders", Android 12+).
+    val scope = rememberCoroutineScope()
+    var askExact by remember { mutableStateOf(false) }
+    suspend fun maybeAskExact() {
+        val settings = Settings(context)
+        if (Notifications.allowed(context) && !Reminding.exactAllowed(context) && !settings.exactAsked()) {
+            settings.saveExactAsked()
+            askExact = true
+        }
+    }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scope.launch { maybeAskExact() }
+    }
+    LaunchedEffect(origin) {
+        Reminding.start(context)
+        val settings = Settings(context)
+        if (!Reminding.refresh(context)) return@LaunchedEffect
+        // allowed() is always true below Android 13: there is nothing to ask there.
+        if (!Notifications.allowed(context) && !settings.notifyAsked()) {
+            settings.saveNotifyAsked()
+            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            maybeAskExact()
+        }
+    }
+
     val webView = remember(origin, generation) {
         createWebView(
             context = context,
@@ -122,6 +182,14 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
                     "logged-out" -> currentOnLoggedOut()
                     "app-news-seen" -> currentOnNewsSeen()
                     "app-about" -> about = true
+                    // "Advanced" in ⚙'s notifications: Android's own settings (permission, sound per channel).
+                    "app-notifications" -> Notifications.openSettings(context)
+                    // Something was saved in the page: a reminder may have a new time.
+                    "changed" -> Reminding.soon(context)
+                    // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
+                    "scheme" -> currentOnScheme(message.optString("scheme"))
+                    "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
+                    "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
                     "download" -> runCatching {
                         PendingDownload(
@@ -136,7 +204,11 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
             },
             onHistoryChange = { canGoBack = it },
             onLoadFailed = { loadFailed = true },
-            onRendererGone = { generation++ },
+            onRendererGone = { crashed ->
+                if (crashed) CrashCatcher.webViewCrashed(context)
+                // Dying again and again: stop here instead of reloading forever, the player decides.
+                if (deaths.tooMany(SystemClock.elapsedRealtime())) rendererStopped = true else generation++
+            },
             onFileChooser = { callback, types ->
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
@@ -147,15 +219,26 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
     // The app's release notes: globalThis.kwestoApp for the page, set before its scripts run; the
     // server shows them in its own "New in …" popup (servers without app support simply don't). Renewed when the news were
     // seen, so a reload doesn't show them again; the page is loaded once, after the first one.
-    val pageInfo = remember(news) { pageInfo(BuildConfig.VERSION_NAME, news.news, news.all) }
+    val pageInfo = remember(news) { pageInfo(BuildConfig.VERSION_NAME, news.news, news.all, Notifications.canPromote) }
     DisposableEffect(webView, pageInfo) {
         val handler = if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;", setOf(origin))
         } else {
             null
         }
-        if (webView.url == null) webView.loadUrl("$origin/")
         onDispose { handler?.remove() }
+    }
+
+    // The page is loaded once, after the effect above. A shortcut or share (jump) goes behind the #:
+    // with the first load, or later into the shown page, which does it without loading again.
+    LaunchedEffect(webView, jump) {
+        val hash = jump?.let { "#" + it.fragment() }.orEmpty()
+        if (webView.url == null) {
+            webView.loadUrl("$origin/$hash")
+        } else if (jump != null) {
+            webView.evaluateJavascript("location.hash = ${JSONObject.quote(hash)};", null)
+        }
+        if (jump != null) currentOnJumpDone()
     }
 
     DisposableEffect(webView) {
@@ -164,13 +247,34 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
 
     // In the background the page's timers and animations rest (battery). Back in front, the page
     // sees itself visible again and fetches the game anew (app.js, "visibilitychange").
+    // A WebView whose page process died must not be used any more, so the stopped one is left alone.
+    // Reminders: leaving the app, the player may just have changed something (a daily's time), and
+    // coming back, something may have changed on another device: ask the server again soon.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
-        webView.onPause()
-        webView.pauseTimers()
+        Reminding.soon(context)
+        if (!rendererStopped) {
+            webView.onPause()
+            webView.pauseTimers()
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        webView.resumeTimers()
-        webView.onResume()
+        Reminding.soon(context)
+        if (!rendererStopped) {
+            webView.resumeTimers()
+            webView.onResume()
+        }
+    }
+
+    // Keeps the screen on while a battle runs. keepScreenOn belongs to the WebView: Android only
+    // honors it while the view is on screen, so in the background the screen goes dark as usual.
+    // Every new "keep-awake" restarts this effect (a new awakeUntil), which starts the time anew.
+    LaunchedEffect(webView, awakeUntil) {
+        val left = keepAwakeLeft(awakeUntil, SystemClock.elapsedRealtime())
+        webView.keepScreenOn = left > 0
+        if (left > 0) {
+            delay(left)
+            webView.keepScreenOn = false
+        }
     }
 
     // Status bar icons dark on a light page (parchment), light on a dark one.
@@ -187,17 +291,26 @@ fun GameScreen(origin: String, news: AppNews, onLoggedOut: () -> Unit, onNewsSee
     BackHandler(enabled = canGoBack) { webView.goBack() }
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-        )
+        if (!rendererStopped) {
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+            )
+        }
         if (about) AboutDialog(onDismiss = { about = false })
-        if (loadFailed) {
+        if (askExact) ExactAlarmDialog(onDone = { askExact = false })
+        if (loadFailed || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 onRetry = {
+                    if (rendererStopped) {
+                        // A fresh WebView; the old one is destroyed by its DisposableEffect.
+                        rendererStopped = false
+                        generation++
+                    } else {
+                        webView.reload()
+                    }
                     loadFailed = false
-                    webView.reload()
                 },
             )
         }
@@ -226,9 +339,13 @@ private fun createWebView(
     onMessage: (JSONObject) -> Unit,
     onHistoryChange: (Boolean) -> Unit,
     onLoadFailed: () -> Unit,
-    onRendererGone: () -> Unit,
+    onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
 ): WebView = WebView(context).apply {
+    // Without this, Compose gives the WebView WRAP_CONTENT, and the page sees a viewport of almost
+    // no height: 100vh, dvh and the "100%" of fixed popups shrink to nearly nothing, so every
+    // <dialog> (sort menu, questions, quest form) is cut down to a thin strip.
+    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     setBackgroundColor(android.graphics.Color.TRANSPARENT)   // no white flash before the page draws
     settings.apply {
         javaScriptEnabled = true
@@ -281,8 +398,8 @@ private fun createWebView(
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             // The page's process crashed or was ended to free memory. Without this the whole app
-            // would close; a new WebView loads the page again.
-            onRendererGone()
+            // would close; a new WebView loads the page again. Only a real crash is reported.
+            onRendererGone(detail.didCrash())
             return true
         }
     }
@@ -326,5 +443,8 @@ internal fun openOutside(context: Context, url: Uri) {
 }
 
 private fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+/** The texts in a list from the page; missing (an older server): an empty list. */
+private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { optString(it) }
 
 private fun parseColor(value: String): Color? = runCatching { Color(value.trim().toColorInt()) }.getOrNull()

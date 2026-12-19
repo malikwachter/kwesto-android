@@ -14,7 +14,7 @@ HERO = ["......kkkk......", "....kknnnnkk....", "...knnnnnnnnk...", "...knssssss
         "...kskssssksk...", "...kssssssssk...", "...kssrrrrssk...", "....kksssskk....",
         "...kbbbbbbbbk...", "..kbbbbyybbbbk..", "..ksbbbbbbbbsk..", "...kbbbbbbbbk...",
         "...kNNNkkNNNk...", "...kNNk..kNNk...", "..kkkkk..kkkkk.."]
-NIGHT = "#1B1F3A"
+NIGHT = "#1C0A0E"   # the background: Glut, the server's default scheme (the name is older than that)
 
 # An adaptive icon is 108 x 108; Android shows at least the middle 66 x 66 (the rest may be cut
 # off by the launcher's mask). The hero is 16 x 15 pixels: 4 units each = 64 x 60, it fits.
