@@ -36,21 +36,28 @@ import de.kwesto.ui.theme.PixelCard
 import de.kwesto.ui.theme.PixelLink
 import de.kwesto.ui.web.openOutside
 
-/** A library inside the APK and its license (a file in assets/licenses). */
-private class Library(val name: String, val url: String, val license: String = APACHE)
+/**
+ * A library inside the APK, its license's name as shown and the license's text (a file in
+ * assets/licenses, without ".txt").
+ */
+private class Library(val name: String, val url: String, val licenseName: String = "Apache-2.0", val license: String = APACHE)
 
 private const val GPL = "gpl-3.0"
 private const val APACHE = "apache-2.0"
 
 /**
  * Everything the release build puts into the APK besides the app's own code (see
- * `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`). All Apache-2.0, whose
- * text comes along in assets/licenses. A new library goes here too (docs/development.md).
+ * `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`). Mostly Apache-2.0; each
+ * license's text comes along in assets/licenses. A new library goes here too (docs/development.md).
  */
 private val LIBRARIES = listOf(
     Library("AndroidX & Jetpack Compose", "https://developer.android.com/jetpack/androidx"),
     // Reminders in the background (with Room and SQLite from AndroidX inside).
     Library("AndroidX WorkManager", "https://developer.android.com/jetpack/androidx/releases/work"),
+    // The home screen widget "right now".
+    Library("Jetpack Glance", "https://developer.android.com/jetpack/androidx/releases/glance"),
+    // A copy inside DataStore and Glance (their "external-protobuf"), BSD, not Apache.
+    Library("Protocol Buffers", "https://protobuf.dev", "BSD-3-Clause", "bsd-3-clause-protobuf"),
     Library("Kotlin standard library", "https://kotlinlang.org"),
     Library("kotlinx.coroutines", "https://github.com/Kotlin/kotlinx.coroutines"),
     Library("Okio", "https://square.github.io/okio/"),
@@ -96,7 +103,7 @@ private fun AboutContent(onLicense: (String) -> Unit, onClose: () -> Unit) {
             Column {
                 Text(library.name, style = MaterialTheme.typography.bodyMedium, color = c.text)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PixelLink("Apache-2.0", { onLicense(library.license) })
+                    PixelLink(library.licenseName, { onLicense(library.license) })
                     PixelLink(stringResource(R.string.about_website), { openOutside(context, library.url.toUri()) })
                 }
             }

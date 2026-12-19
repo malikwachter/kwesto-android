@@ -40,6 +40,8 @@ class JumpTest {
         assertEquals("go=close", shortcutJump("close", inner = true)!!.fragment())   // the celebration's "Close the day"
         assertNull(shortcutJump("close"))   // … but not from another app's intent
         assertTrue("close" !in JUMPS)   // … and never a shortcut on the app icon
+        assertEquals("go=hero", shortcutJump("hero", inner = true)!!.fragment())   // the notification "new badge"
+        assertNull(shortcutJump("hero"))
         assertNull(shortcutJump(null))
     }
 

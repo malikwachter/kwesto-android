@@ -201,13 +201,15 @@ private fun PixelGrid(rows: List<String>, palette: Map<Char, Color>, modifier: M
  * Every color takes one of four [tones] (darkest first) by its brightness, like the screen of an
  * old handheld console. Same limits as toTones() in the server's sprites.js, so a picture looks
  * the same in the app and on the page. 'r' (red) stays the third tone, so wounds still stand out.
+ * [darker]: every tone one step darker (sprites.js's class "dim": a sad pet), instead of greying out.
  */
-internal fun toTones(palette: Map<Char, Color>, tones: List<Color>): Map<Char, Color> {
+internal fun toTones(palette: Map<Char, Color>, tones: List<Color>, darker: Boolean = false): Map<Char, Color> {
+    val step = if (darker) 1 else 0
     val out = palette.mapValues { (_, color) ->
         val l = luminance(color)
-        tones[if (l < 0.03) 0 else if (l < 0.12) 1 else if (l < 0.4) 2 else 3]
+        tones[maxOf(0, (if (l < 0.03) 0 else if (l < 0.12) 1 else if (l < 0.4) 2 else 3) - step)]
     }
-    return if ('r' in out) out + ('r' to tones[2]) else out
+    return if ('r' in out) out + ('r' to tones[2 - step]) else out
 }
 
 /** Relative brightness of a color (WCAG), the same formula as luminance() in sprites.js. */
@@ -225,19 +227,8 @@ fun Hero(modifier: Modifier = Modifier, animate: Boolean = true) {
     } else {
         0f
     }
-    PixelArt(HERO, HERO_COLORS, modifier.offset(y = bob.dp))
+    PixelArt(SPRITES.getValue("hero"), SPRITE_COLORS, modifier.offset(y = bob.dp))
 }
-
-private val HERO = listOf(
-    "......kkkk......", "....kknnnnkk....", "...knnnnnnnnk...", "...knssssssnk...",
-    "...kskssssksk...", "...kssssssssk...", "...kssrrrrssk...", "....kksssskk....",
-    "...kbbbbbbbbk...", "..kbbbbyybbbbk..", "..ksbbbbbbbbsk..", "...kbbbbbbbbk...",
-    "...kNNNkkNNNk...", "...kNNk..kNNk...", "..kkkkk..kkkkk..",
-)
-private val HERO_COLORS = mapOf(
-    'k' to Color(0xFF0E1024), 's' to Color(0xFFF2C29B), 'n' to Color(0xFF8A5A3B), 'N' to Color(0xFF5A3A24),
-    'r' to Color(0xFFE2492F), 'b' to Color(0xFF4A7FB5), 'y' to Color(0xFFF5C542), 'w' to Color(0xFFE8E8F0),
-)
 
 /** A pixel eye for "show password"; crossed out while the password is shown. */
 @Composable

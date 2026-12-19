@@ -17,6 +17,9 @@ import androidx.core.content.ContextCompat
 import de.kwesto.AppShortcuts
 import de.kwesto.R
 import de.kwesto.data.AutoBattle
+import de.kwesto.data.BadgeNews
+import de.kwesto.data.topBadge
+import de.kwesto.share.BadgeShare
 import de.kwesto.data.Reminder
 import de.kwesto.data.ReminderButton
 import de.kwesto.data.StickyView
@@ -39,6 +42,7 @@ object Notifications {
     private class Kind(val group: String, val name: Int, val importance: Int = NotificationManager.IMPORTANCE_DEFAULT)
 
     private const val STICKY = "sticky"
+    private const val BADGE = "badge"
 
     private val KINDS = mapOf(
         "daily" to Kind("day", R.string.channel_daily),
@@ -47,6 +51,7 @@ object Notifications {
         "battle" to Kind("battle", R.string.channel_battle),
         "result" to Kind("battle", R.string.channel_result),
         "hp" to Kind("battle", R.string.channel_hp),
+        BADGE to Kind("battle", R.string.channel_badge),
         "due" to Kind("deadlines", R.string.channel_due),
         "milestone" to Kind("deadlines", R.string.channel_milestone),
         "overdue" to Kind("deadlines", R.string.channel_overdue),
@@ -181,6 +186,62 @@ object Notifications {
         ) {
             manager.notify(STICKY, 1, notification)
         }
+    }
+
+    /**
+     * "New badge" (drafts N2 and M1). One badge: its seal small, opened up big, and
+     * "Share". Several: one notification with their names and the highest seal, no "Share" (which
+     * one?). Tapping opens the hero's page with the badges. Always the same tag: a newer one replaces
+     * it, quietly if it is still there. Returns whether it was shown: only then the server hears "seen".
+     */
+    fun badges(context: Context, news: BadgeNews): Boolean {
+        if (!allowed(context)) return false
+        createChannels(context)
+        val density = context.resources.displayMetrics.density
+        val tap = PendingIntent.getActivity(
+            context, BADGE.hashCode(), AppShortcuts.innerJumpIntent(context, "hero"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val top = topBadge(news)
+        val builder = NotificationCompat.Builder(context, channel(BADGE))
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setLargeIcon(BadgeShare.seal(top, maxOf(1, (3 * density).toInt())))
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+        val names = news.new.map { BadgeShare.name(context, it) }
+        if (news.count == 1) {
+            val badge = news.new.first()
+            val share = PendingIntent.getActivity(
+                context, "$BADGE-share".hashCode(), BadgeShare.intent(context, badge),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.setContentTitle(context.getString(R.string.badge_new_one))
+                .setContentText(names.first())
+                .setStyle(
+                    NotificationCompat.BigPictureStyle()
+                        .bigPicture(BadgeShare.wideSeal(badge, maxOf(1, (8 * density).toInt())))
+                        .bigLargeIcon(null as android.graphics.Bitmap?),   // opened up: only the big seal
+                )
+                .addAction(0, context.getString(R.string.badge_share), share)
+        } else {
+            val res = context.resources
+            val inbox = NotificationCompat.InboxStyle()
+            names.forEach { inbox.addLine(it) }
+            val more = news.count - names.size
+            if (more > 0) inbox.setSummaryText(res.getQuantityString(R.plurals.badge_new_more, more, more))
+            builder.setContentTitle(res.getQuantityString(R.plurals.badge_new_many, news.count, news.count))
+                .setContentText(names.joinToString(", "))
+                .setStyle(inbox)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        NotificationManagerCompat.from(context).notify(BADGE, 1, builder.build())
+        return true
     }
 
     /** Opens the game at [target] (#go=…), from the lasting notification. */

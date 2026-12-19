@@ -98,11 +98,23 @@ fun unreachability(error: IOException): Unreachability {
 }
 
 /**
+ * The app's mark at the end of the User-Agent: "KwestoAndroid/0.3.0 (Pixel 8)". The server names the
+ * login after the model in ⚙ ("Kwesto App · Pixel 8"; older servers: "Kwesto App · Android").
+ * The model is left out when it holds anything but plain letters, digits and " ._+-" or is too
+ * long: the server would not take it anyway (sessions.APP_MODEL), and nothing odd ends up in a header.
+ */
+fun appAgentMark(version: String, model: String): String {
+    val clean = model.trim()
+    val plain = clean.length in 1..30 && clean.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in " ._+-" }
+    return if (plain) "KwestoAndroid/$version ($clean)" else "KwestoAndroid/$version"
+}
+
+/**
  * The few server calls the app makes itself, before the WebView takes over.
  * Everything else (the game) runs in the server's own page.
  *
  * [userAgent] is the WebView's plus "KwestoAndroid/…": the server names the login after it in ⚙
- * ("Kwesto App · Android"), and the WebView sends the same one later, so it is one device there.
+ * ("Kwesto App · Pixel 8", see [appAgentMark]), and the WebView sends the same one later, so it is one device there.
  */
 class KwestoServer(private val userAgent: String) {
 
@@ -175,9 +187,13 @@ class KwestoServer(private val userAgent: String) {
      * The reminders of the next hours (`GET /api/widget`, data/Reminders.kt), with the login [cookie]
      * from the WebView's store ("name=value"). Short timeouts: an alarm only has a few seconds.
      */
-    suspend fun reminders(origin: String, cookie: String): ReminderFetch = withContext(Dispatchers.IO) {
+    /**
+     * [home]: a widget "right now" is placed, the server adds its list ("home"). [hero]: a widget "hero"
+     * is placed, the server adds the hero's values ("hero"). Older servers ignore both.
+     */
+    suspend fun reminders(origin: String, cookie: String, home: Boolean = false, hero: Boolean = false): ReminderFetch = withContext(Dispatchers.IO) {
         try {
-            val response = request("$origin/api/widget", body = null, cookie = cookie, quick = true)
+            val response = request("$origin/api/widget" + widgetQuery(home, hero), body = null, cookie = cookie, quick = true)
             when {
                 response.status == 200 && response.json != null -> ReminderFetch.Ok(response.text)
                 response.status == 401 -> ReminderFetch.LoggedOut
@@ -205,6 +221,19 @@ class KwestoServer(private val userAgent: String) {
             }
         } catch (_: IOException) {
             CheckOffAnswer(CheckOff.FAILED)
+        }
+    }
+
+    /**
+     * The notification "new badge" was shown: the server moves its marker up to [steps] (data/BadgeNews.kt),
+     * so neither the page nor the next answer brings them again. false: try again with the next answer.
+     */
+    suspend fun badgesSeen(origin: String, cookie: String, steps: Int): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().put("steps", steps).toString()
+            request("$origin/api/badges/seen", body = body, cookie = cookie, quick = true).status == 200
+        } catch (_: IOException) {
+            false
         }
     }
 

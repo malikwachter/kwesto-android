@@ -116,6 +116,7 @@
     <string name="channel_evening">Close the day?</string>
     <string name="channel_battle">Battle waiting</string>
     <string name="channel_result">Battle result</string>
+    <string name="channel_badge">New badge</string>
     <string name="channel_hp">HP low</string>
     <string name="channel_due">Deadlines</string>
     <string name="channel_milestone">Milestones</string>
@@ -197,6 +198,7 @@
     <string name="remind_sticky_all_done">All done</string>
     <string name="remind_sticky_closed">Day closed</string>
     <string name="remind_sticky_nothing">Nothing open today</string>
+    <string name="remind_sticky_paused">Paused today</string>
     <string name="remind_sticky_quests">Quests %1$d/%2$d</string>
     <!-- "gold" has no plural, like "XP" -->
     <string name="remind_sticky_earned" tools:ignore="PluralsCandidate">+%1$d XP · +%2$d gold</string>
@@ -273,4 +275,74 @@
     <string name="now_earned">earned today</string>
     <string name="now_close_day">Close the day</string>
     <string name="now_close">Close</string>
+
+    <!-- The home screen widget "right now" (widget/RightNowWidget.kt), the rest from the window above -->
+    <string name="widget_now_name">Right now</string>
+    <string name="widget_now_description">Today\'s quests, to check off on the home screen</string>
+    <string name="widget_hero_name">Hero</string>
+    <string name="widget_hero_description">Level, HP, XP, gold and your pet</string>
+    <string name="hero_widget_title">HERO · LV %1$d</string>
+    <string name="hero_level">LV %1$d</string>
+    <string name="hero_hp">HP</string>
+    <string name="hero_xp">XP</string>
+    <string name="hero_gold">GOLD</string>
+    <string name="hero_gold_value">%1$d G</string>
+    <string name="hero_settings_title">Widget \"Hero\"</string>
+    <string name="hero_settings_compact">When small, it shows</string>
+    <string name="hero_settings_pet">Pet</string>
+    <string name="hero_settings_hero">Hero</string>
+    <string name="hero_settings_done">Done</string>
+
+    <!-- Notification "new badge" and sharing a badge (reminders/BadgeNotification.kt, share/BadgeShare.kt) -->
+    <string name="badge_new_one">New badge!</string>
+    <plurals name="badge_new_many">
+        <item quantity="one">%d new badge!</item>
+        <item quantity="other">%d new badges!</item>
+    </plurals>
+    <plurals name="badge_new_more">
+        <item quantity="one">… and %d more</item>
+        <item quantity="other">… and %d more</item>
+    </plurals>
+    <string name="badge_share">Share</string>
+    <string name="badge_share_title">Share badge</string>
+    <string name="badge_share_text">Badge earned: %1$s – Kwesto</string>
+
+    <!-- The badges' names, copied from the server's i18n.js ("badge.…"); %d = the step. Steps are
+         never 1 where the name counts something, so no plurals needed (like on the server). -->
+    <string name="badge_unknown">A new badge</string>
+    <string name="badge_bosses" tools:ignore="PluralsCandidate">%d bosses defeated</string>
+    <string name="badge_streak">%d-day streak</string>
+    <string name="badge_level">Level %d</string>
+    <string name="badge_on_time">Bullseye ×%d</string>
+    <string name="badge_first_pet">First pet</string>
+    <string name="badge_first_project">First project done</string>
+    <string name="badge_on_time_row">On time ×%d in a row</string>
+    <string name="badge_keep_going" tools:ignore="PluralsCandidate">Keeping at it (%d days)</string>
+    <string name="badge_week_goals" tools:ignore="PluralsCandidate">Week goal hero (%d weeks)</string>
+    <string name="badge_unbreakable" tools:ignore="PluralsCandidate">Unbreakable (%d days)</string>
+    <string name="badge_companion">Loyal companion (level %d)</string>
+    <string name="badge_collector" tools:ignore="PluralsCandidate">Collector (%d finds)</string>
+    <string name="badge_monsters">Monster expert ×%d</string>
+    <string name="badge_big_project" tools:ignore="PluralsCandidate">Big project (%d tasks)</string>
+    <string name="badge_perfect_week">Perfect week ×%d</string>
+    <string name="badge_anniversary">Anniversary ×%d</string>
+    <string name="badge_first_win">First victory</string>
+    <string name="badge_rewarded">Treat yourself</string>
+    <string name="badge_namer">Name giver</string>
+    <string name="badge_fully_equipped">Fully equipped</string>
+    <string name="badge_xray">X-ray vision</string>
+    <string name="badge_close_call">Close call</string>
+    <string name="badge_saver" tools:ignore="PluralsCandidate">Penny pincher (%d gold)</string>
+    <string name="badge_stylish">Stylish</string>
+    <string name="badge_comeback">Comeback</string>
+    <string name="badge_bullseye">Bullseye ×%d</string>
+    <string name="badge_undecided">Undecided</string>
+    <string name="badge_identity_crisis">Identity crisis</string>
+    <string name="badge_regular">Regular customer</string>
+    <string name="badge_back_from_holiday">Back from holiday</string>
+    <string name="badge_final_whistle">Final whistle</string>
+    <string name="badge_got_up">Back on your feet</string>
+    <string name="badge_weekend_warrior">Weekend warrior</string>
+    <string name="badge_pet_birthday">Pet\'s birthday</string>
+    <string name="badge_archivist" tools:ignore="PluralsCandidate">Archivist (%d quests)</string>
 </resources>

@@ -1,6 +1,7 @@
 package de.kwesto.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -8,7 +9,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -59,12 +63,18 @@ class Settings(private val context: Context) {
      * in it count from then), the keys already shown and the newest auto battle known.
      * Only on this phone: allowBackup is off, so quest titles in it don't go to a cloud backup either.
      */
-    suspend fun loadReminders(): KeptReminders = context.dataStore.data.first().let {
-        KeptReminders(
-            it[remindersKey], it[remindersAtKey] ?: 0L, it[shownKey].orEmpty(), it[battleKey],
-            it[laterKey].orEmpty().mapNotNull(::reminderFromJson),
-        )
-    }
+    suspend fun loadReminders(): KeptReminders = keptOf(context.dataStore.data.first())
+
+    /** The same as they change: the home screen widget redraws itself with every new answer. */
+    fun remindersFlow(): Flow<KeptReminders> = context.dataStore.data.map(::keptOf).distinctUntilChanged()
+
+    /** The scheme as it changes: the widget follows the page's scheme too. */
+    fun schemeFlow(): Flow<String?> = context.dataStore.data.map { it[schemeKey] }.distinctUntilChanged()
+
+    private fun keptOf(it: Preferences) = KeptReminders(
+        it[remindersKey], it[remindersAtKey] ?: 0L, it[shownKey].orEmpty(), it[battleKey],
+        it[laterKey].orEmpty().mapNotNull(::reminderFromJson),
+    )
 
     suspend fun saveReminders(kept: KeptReminders) {
         context.dataStore.edit {

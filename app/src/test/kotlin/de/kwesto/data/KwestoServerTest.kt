@@ -135,4 +135,13 @@ class KwestoServerTest {
         http.stop(0)
         assertTrue(server.check(origin) is CheckResult.Unreachable)
     }
+
+    @Test
+    fun agentMarkCarriesAPlainModelOnly() {
+        assertEquals("KwestoAndroid/0.3.0 (Pixel 8)", appAgentMark("0.3.0", " Pixel 8 "))
+        assertEquals("KwestoAndroid/0.3.0 (SM-S911B)", appAgentMark("0.3.0", "SM-S911B"))
+        assertEquals("KwestoAndroid/0.3.0", appAgentMark("0.3.0", ""))
+        assertEquals("KwestoAndroid/0.3.0", appAgentMark("0.3.0", "Pixel (8)"))
+        assertEquals("KwestoAndroid/0.3.0", appAgentMark("0.3.0", "x".repeat(31)))
+    }
 }

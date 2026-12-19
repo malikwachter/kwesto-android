@@ -44,7 +44,7 @@ internal class StickyNotification(private val context: Context, private val view
         StickyMood.OPEN -> listOfNotNull(battleLine) + sticky.items.map(::line).ifEmpty { listOfNotNull(nextLine) }
         StickyMood.CELEBRATE -> listOfNotNull(battleLine) + doneLines()
         StickyMood.CLOSED -> listOfNotNull(battleLine, doneQuests())
-        StickyMood.EMPTY -> listOfNotNull(battleLine)
+        StickyMood.EMPTY, StickyMood.PAUSED -> listOfNotNull(battleLine)
     }
 
     private fun doneQuests() = sticky.done?.let { context.getString(R.string.remind_sticky_quests, it.quests, it.of) }
@@ -71,6 +71,7 @@ internal class StickyNotification(private val context: Context, private val view
         StickyMood.CELEBRATE -> context.getString(R.string.remind_sticky_all_done)
         StickyMood.CLOSED -> context.getString(R.string.remind_sticky_closed)
         StickyMood.EMPTY -> context.getString(R.string.remind_sticky_nothing)
+        StickyMood.PAUSED -> context.getString(R.string.remind_sticky_paused)
     }
 
     /** The second line and "and 3 more" (open), or the rest of the lines. */
