@@ -11,7 +11,8 @@ package de.kwesto.data
 enum class WidgetMood {
     LIST,        // quests open
     CELEBRATE,   // all done today
-    NOTHING,     // nothing open: a pause day, nothing planned, or the day closed with quests left
+    NOTHING,     // nothing open: nothing planned, or the day closed with quests left
+    PAUSED,      // today is a pause day
     OPEN_GAME,   // no list known: logged out, a server older than v0.9, or a new day not asked yet
 }
 
@@ -21,11 +22,12 @@ fun homeState(answer: ReminderAnswer?, now: Long): HomeState {
     val home = answer?.home ?: return HomeState(WidgetMood.OPEN_GAME, null)
     // Yesterday's list would be wrong. The alarm at the day change asks again, until then: just the game.
     if (home.until != null && now >= home.until) return HomeState(WidgetMood.OPEN_GAME, null)
-    val view = viewOf(home, now) ?: return HomeState(WidgetMood.NOTHING, null)
+    val view = viewOf(home, now) ?: return HomeState(if (home.pause) WidgetMood.PAUSED else WidgetMood.NOTHING, null)
     val mood = when (view.mood) {
         StickyMood.OPEN -> WidgetMood.LIST
         StickyMood.CELEBRATE -> WidgetMood.CELEBRATE
         StickyMood.CLOSED, StickyMood.EMPTY -> WidgetMood.NOTHING
+        StickyMood.PAUSED -> WidgetMood.PAUSED
     }
     return HomeState(mood, view)
 }

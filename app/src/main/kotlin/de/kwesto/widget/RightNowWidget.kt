@@ -103,7 +103,11 @@ class RightNowWidget : GlanceAppWidget() {
                 when (state.mood) {
                     WidgetMood.LIST -> QuestList(state.view!!, marks, now, colors)
                     WidgetMood.CELEBRATE -> Celebration(state.view!!.sticky.done!!, colors)
-                    WidgetMood.NOTHING -> Nothing(state.view, colors)
+                    WidgetMood.NOTHING -> Nothing(
+                        if (state.view?.mood == StickyMood.CLOSED) R.string.remind_sticky_closed else R.string.remind_sticky_nothing,
+                        colors,
+                    )
+                    WidgetMood.PAUSED -> Nothing(R.string.remind_sticky_paused, colors)
                     WidgetMood.OPEN_GAME -> OpenGame(colors)
                 }
             }
@@ -412,12 +416,11 @@ private fun RowScope.Tile(value: String, label: String, color: Color, c: KwestoC
     }
 }
 
-/** Nothing open: a pause day, nothing planned, or the day closed. */
+/** Nothing open: a pause day, nothing planned, or the day closed; [words] says which. */
 @Composable
-private fun ColumnScope.Nothing(view: StickyView?, c: KwestoColors) {
+private fun ColumnScope.Nothing(words: Int, c: KwestoColors) {
     val context = LocalContext.current
     Header(context.getString(R.string.widget_now_name).uppercase(), c)
-    val words = if (view?.mood == StickyMood.CLOSED) R.string.remind_sticky_closed else R.string.remind_sticky_nothing
     Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(context.getString(words), style = text(c.muted, 13, align = TextAlign.Center))
     }

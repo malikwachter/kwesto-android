@@ -96,6 +96,7 @@ data class Sticky(
     val battleUntil: Long? = null,
     val done: DayDone? = null,
     val promote: Boolean = false,
+    val pause: Boolean = false,   // today is a pause day (servers from v0.9 on; older ones: false)
 )
 
 /**
@@ -196,6 +197,7 @@ private fun parseSticky(s: JSONObject, receivedAt: Long): Sticky {
         battleUntil = s.optJSONObject("battle")?.timeOf("until", receivedAt),
         done = done,
         promote = s.optBoolean("promote", false),
+        pause = s.optBoolean("pause", false),
     )
 }
 
@@ -233,6 +235,7 @@ enum class StickyMood {
     CELEBRATE,   // all done (quests == of): green bar with a star
     CLOSED,      // the day was closed with quests left: plain, no celebration
     EMPTY,       // nothing planned today: "nothing open"
+    PAUSED,      // today is a pause day (planned, or paused in the game today, which closes the day)
 }
 
 /**
@@ -260,6 +263,8 @@ fun viewOf(sticky: Sticky?, now: Long): StickyView? {
     val done = sticky.done
     val mood = when {
         sticky.count > 0 -> StickyMood.OPEN
+        // Like any day with nothing to say: without a battle waiting, no notification at all.
+        sticky.pause -> if (battle != null) StickyMood.PAUSED else return null
         done == null -> if (battle != null) StickyMood.EMPTY else return null
         done.of > 0 && done.quests >= done.of -> StickyMood.CELEBRATE
         done.closed -> StickyMood.CLOSED
