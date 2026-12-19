@@ -84,6 +84,11 @@ so the server lists them as one device in ⚙.
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
 | `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg), colors of a sad pet | a new pet |
+| `…/ui/theme/Seals.kt` | the badges' wax seals copied from `sprites.js` (frame, crown, ribbons, tier colors, a symbol per badge) | a new badge |
+| `…/ui/theme/PixelBitmap.kt` | a pixel picture painted into a bitmap (widget, notification, shared picture) | – |
+| `…/data/BadgeNews.kt` | new badges not heard of yet: reading `badges`, the seal a summary shows | – |
+| `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
+| `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
@@ -109,6 +114,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
 | `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
+| `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
 page (`addDocumentStartJavaScript`): its version, the release notes not seen on this phone yet
@@ -118,6 +124,7 @@ then works in the WebView (patterns for boss hit, critical hit and level-up, a s
 page's ⚙). The patterns and the switch are the server's; an older server just doesn't use them.
 `reminders: true` says the app sends reminders: the page then shows "Advanced" in its ⚙.
 `promote: true` (Android 16+ only) shows the switch "highlight in the status bar" there.
+`share_badge: true` shows "Share" under a badge (server 0.9+).
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
@@ -271,6 +278,29 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
   `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
   screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
   Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`).
+
+## New badges and sharing (needs a server from v0.9)
+
+The server keeps a marker per account: which badges the player has heard of. Each new badge comes
+**once, on one device**, also one from the day change without a battle:
+
+- **Game in front** (`Reminding.gameInFront`, set by `GameScreen` on resume/pause): the page shows a
+  toast with the seal and tells the server "seen" itself. The app stays quiet.
+- **Otherwise** `badges` in `/api/widget` (only with the account's switch "new badge") brings the
+  newest five (`data/BadgeNews.kt`). After every answer (`Reminding.refresh` and `alarm`) the app
+  shows the notification (channel "New badge" in the group "Battle"), then `POST /api/badges/seen`
+  with `steps`. Without the permission nothing is shown and nothing marked: the page shows them later.
+  "seen" not reached: the next answer brings them again, the same notification is renewed quietly.
+- **One badge:** its seal small, opened up big (`BigPictureStyle`), and "Share". **Several:** one
+  notification with their names and the highest seal (`topBadge`), no "Share". Tapping opens the
+  hero's page (`#go=hero`, an inner jump only the app's own intents may start).
+- **Sharing** (the button above, or "Share" under a badge in the page): `share/BadgeShare.kt` draws
+  the card (seal, name, date, "KWESTO", always Glut), saves it as PNG in the cache's `share/` folder
+  (one file per badge, a week at most) and opens Android's share sheet. The `FileProvider`
+  (`${applicationId}.share`) gives the chosen app read access to that one file only. Sharing gives
+  nothing in the game.
+- The seals and names are copies (`ui/theme/Seals.kt`, `badge_*` in `strings.xml`): a newer server's
+  badge shows a plain seal of the right color and "A new badge" until the app copies it too.
 
 ## Sign-up (needs a server that offers it)
 

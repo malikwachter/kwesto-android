@@ -213,6 +213,19 @@ class KwestoServer(private val userAgent: String) {
     }
 
     /**
+     * The notification "new badge" was shown: the server moves its marker up to [steps] (data/BadgeNews.kt),
+     * so neither the page nor the next answer brings them again. false: try again with the next answer.
+     */
+    suspend fun badgesSeen(origin: String, cookie: String, steps: Int): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().put("steps", steps).toString()
+            request("$origin/api/badges/seen", body = body, cookie = cookie, quick = true).status == 200
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    /**
      * Does the server's name lead into the local network (home network, VPN to it)? Then Android 17+
      * asks for the "local network" permission first. Unknown names count as not local.
      */

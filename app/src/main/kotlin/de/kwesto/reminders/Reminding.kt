@@ -58,6 +58,14 @@ object Reminding {
     private const val ALARM_WAIT = 6_000L  // an alarm's receiver has 10 seconds in all
     private const val WORK_SOON = "reminders-soon"
     private const val WINDOW = 10 * 60_000L   // without exact alarms; Android makes shorter windows 10 minutes anyway
+    private const val SEEN_WAIT = 3_000L   // "seen" after the badge notification, still inside the alarm's 10 seconds
+
+    /**
+     * Is the game in front right now (GameScreen sets it)? Then the page shows new badges itself as
+     * toasts and the app stays quiet. Only in memory: a closed app is never "in front".
+     */
+    @Volatile
+    var gameInFront = false
 
     fun start(context: Context) {
         val request = PeriodicWorkRequestBuilder<ReminderWorker>(HOURS_BETWEEN, TimeUnit.HOURS)
@@ -174,6 +182,7 @@ object Reminding {
                 plan(context, nextAlarm(answer, now, kept.later))
                 Notifications.sticky(context, stickyView(answer, now), now)
                 RightNowWidget.freshList(context)
+                newBadges(context, answer)
                 true
             }
             ReminderFetch.LoggedOut, ReminderFetch.Unsupported -> {
@@ -210,6 +219,7 @@ object Reminding {
         // Also the alarms at the day change and at a shown quest's time (data/Reminders.kt stickyWakeUps).
         Notifications.sticky(context, stickyView(answer, now), now)
         RightNowWidget.redraw(context)   // the same times change the widget ("since 14:00", the new day)
+        fresh?.let { newBadges(context, it) }   // e.g. from the day change's auto battle
         val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
         settings.saveReminders(
             if (fetch is ReminderFetch.Ok && fresh != null) {
@@ -219,6 +229,28 @@ object Reminding {
             },
         )
         planAll(context, settings, now)
+    }
+
+    /**
+     * New badges in the answer (data/BadgeNews.kt): a notification, then "seen" to the server. Not
+     * while the game is in front (the page toasts them) and not without the notification permission:
+     * then they wait for the page, nothing is lost. "seen" not reached: the next answer brings them
+     * again and the notification is renewed (quietly, if it is still there).
+     */
+    private suspend fun newBadges(context: Context, answer: ReminderAnswer) {
+        val news = answer.badges ?: return
+        if (gameInFront || !Notifications.badges(context, news)) return
+        val origin = Settings(context).load().origin ?: return
+        val seen = withTimeoutOrNull(SEEN_WAIT) {
+            try {
+                SessionCookie.header(origin)?.let { KwestoServer(appUserAgent(context)).badgesSeen(origin, it, news.steps) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+        }
+        debug("new badges: ${news.count} shown, seen " + if (seen == true) "told" else "not told")
     }
 
     /** After a restart of the phone or an app update Android has forgotten the alarm: set it again. */

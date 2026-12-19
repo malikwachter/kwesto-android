@@ -1,17 +1,12 @@
 package de.kwesto.widget
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
@@ -60,6 +55,7 @@ import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.SPRITES
 import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.pixelBitmap
 import de.kwesto.ui.theme.spriteColors
 
 /**
@@ -256,21 +252,4 @@ private fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false
         ImageProvider(bitmap), contentDescription = null,
         modifier = GlanceModifier.size((rows[0].length * dot).dp, (rows.size * dot).dp),
     )
-}
-
-/** Every letter becomes a square of [dot] screen pixels in its color; "." stays see-through. */
-private fun pixelBitmap(rows: List<String>, colors: Map<Char, Color>, dot: Int): Bitmap {
-    val width = rows.maxOf { it.length }
-    val bitmap = createBitmap(width * dot, rows.size * dot)
-    val canvas = Canvas(bitmap)
-    val paint = Paint()
-    rows.forEachIndexed { y, row ->
-        row.forEachIndexed { x, char ->
-            colors[char]?.let {
-                paint.color = it.toArgb()
-                canvas.drawRect((x * dot).toFloat(), (y * dot).toFloat(), ((x + 1) * dot).toFloat(), ((y + 1) * dot).toFloat(), paint)
-            }
-        }
-    }
-    return bitmap
 }

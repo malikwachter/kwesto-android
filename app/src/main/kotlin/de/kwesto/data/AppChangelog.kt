@@ -49,5 +49,7 @@ fun pageInfo(version: String, news: List<AppRelease>, all: List<AppRelease>, pro
         // The page shows "Advanced" (Android's notification channels) in ⚙ only for an app that sends reminders.
         .put("reminders", true)
         // The switch "highlight in the status bar" only where Android can (16+: live updates).
-        .put("promote", promote).toString()
+        .put("promote", promote)
+        // "Share" under a badge (server 0.9+): the app draws the picture (share/BadgeShare.kt).
+        .put("share_badge", true).toString()
 }

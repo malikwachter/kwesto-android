@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the FileProvider may hand to other apps: only the folder "share" in the app's cache
+     (share/BadgeShare.kt writes the badge's picture there). Nothing else of the app is reachable. -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>
