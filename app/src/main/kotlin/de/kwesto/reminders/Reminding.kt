@@ -30,6 +30,7 @@ import de.kwesto.data.nextAlarm
 import de.kwesto.data.parseReminders
 import de.kwesto.data.stickyView
 import de.kwesto.ui.web.SessionCookie
+import de.kwesto.widget.RightNowWidget
 import de.kwesto.ui.web.appUserAgent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -128,11 +129,12 @@ object Reminding {
     /**
      * The window "right now" (RightNowActivity) checks a quest off on the list's game [day]. Done: the
      * server is asked again at once, so the notification and the window show what comes next.
+     * [refresh] = false: the home screen widget asks again itself, after its badge "+12 XP".
      */
-    suspend fun checkFromWindow(context: Context, quest: Long, day: String?): CheckOffAnswer {
+    suspend fun checkFromWindow(context: Context, quest: Long, day: String?, refresh: Boolean = true): CheckOffAnswer {
         val answer = ask(context, quest, day)
         debug("window check: ${answer.result}")
-        if (answer.result != CheckOff.FAILED) refresh(context)   // day over: the new day's list
+        if (refresh && answer.result != CheckOff.FAILED) refresh(context)   // day over: the new day's list
         return answer
     }
 
@@ -170,6 +172,7 @@ object Reminding {
                 )
                 plan(context, nextAlarm(answer, now, kept.later))
                 Notifications.sticky(context, stickyView(answer, now), now)
+                RightNowWidget.freshList(context)
                 true
             }
             ReminderFetch.LoggedOut, ReminderFetch.Unsupported -> {
@@ -205,6 +208,7 @@ object Reminding {
         val answer = fresh ?: keptAnswer
         // Also the alarms at the day change and at a shown quest's time (data/Reminders.kt stickyWakeUps).
         Notifications.sticky(context, stickyView(answer, now), now)
+        RightNowWidget.redraw(context)   // the same times change the widget ("since 14:00", the new day)
         val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
         settings.saveReminders(
             if (fetch is ReminderFetch.Ok && fresh != null) {
@@ -233,7 +237,7 @@ object Reminding {
         val origin = settings.load().origin ?: return ReminderFetch.LoggedOut
         val result = try {
             val cookie = SessionCookie.header(origin) ?: return ReminderFetch.LoggedOut
-            KwestoServer(appUserAgent(context)).reminders(origin, cookie)
+            KwestoServer(appUserAgent(context)).reminders(origin, cookie, home = RightNowWidget.placed(context))
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end
         } catch (e: Exception) {

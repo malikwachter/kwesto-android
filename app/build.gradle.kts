@@ -138,6 +138,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.work)
+    implementation(libs.androidx.glance)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

@@ -175,9 +175,10 @@ class KwestoServer(private val userAgent: String) {
      * The reminders of the next hours (`GET /api/widget`, data/Reminders.kt), with the login [cookie]
      * from the WebView's store ("name=value"). Short timeouts: an alarm only has a few seconds.
      */
-    suspend fun reminders(origin: String, cookie: String): ReminderFetch = withContext(Dispatchers.IO) {
+    /** [home]: a home screen widget is placed, the server adds its list ("home"; older servers ignore it). */
+    suspend fun reminders(origin: String, cookie: String, home: Boolean = false): ReminderFetch = withContext(Dispatchers.IO) {
         try {
-            val response = request("$origin/api/widget", body = null, cookie = cookie, quick = true)
+            val response = request("$origin/api/widget" + (if (home) "?home=1" else ""), body = null, cookie = cookie, quick = true)
             when {
                 response.status == 200 && response.json != null -> ReminderFetch.Ok(response.text)
                 response.status == 401 -> ReminderFetch.LoggedOut
