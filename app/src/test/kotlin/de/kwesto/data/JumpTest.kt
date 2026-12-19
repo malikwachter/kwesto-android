@@ -2,6 +2,7 @@ package de.kwesto.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JumpTest {
@@ -36,6 +37,8 @@ class JumpTest {
     fun onlyKnownShortcuts() {
         assertEquals("go=battle", shortcutJump("battle")!!.fragment())
         assertNull(shortcutJump("shop"))
+        assertEquals("go=close", shortcutJump("close")!!.fragment())   // the celebration's "Close the day"
+        assertTrue("close" !in JUMPS)   // … but never a shortcut on the app icon
         assertNull(shortcutJump(null))
     }
 

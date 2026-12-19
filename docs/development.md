@@ -73,6 +73,8 @@ so the server lists them as one device in ⚙.
 | `…/reminders/Notifications.kt` | reminders: channels in groups, the texts of each kind, lock screen version, Android's settings | new kinds, wording order |
 | `…/reminders/StickyNotification.kt` | the lasting display "right now": its lines, celebration, day bar (Android 16) or list, status bar chip | wording, colors of the bar |
 | `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm, the "done" button and the phone's restart | – |
+| `…/data/RightNow.kt` | the window "right now": when it opens, groups, row times and stripes, the XP badge | what a row shows |
+| `…/reminders/RightNowActivity.kt` | the window "right now": list to check off, celebration | look of the window |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
@@ -200,8 +202,20 @@ the switches per kind in its ⚙); the app knows no game rule.
   empty. Permission `POST_PROMOTED_NOTIFICATIONS` (normal, the player can still turn it off in Android).
 - Android 14+ lets the player swipe even an ongoing notification away: its delete intent
   (`ReminderReceiver.ACTION_STICKY_GONE`) shows it again at once from the kept answer
-  (`Reminding.stickyAgain`). It goes only with its switch in ⚙. Tapping opens today (7c: the window).
-- `LaterActivity` reads the kept scheme (`Settings.loadScheme`) before it draws, so it looks like the game.
+  (`Reminding.stickyAgain`). It goes only with its switch in ⚙.
+- **Window "right now"** (`reminders/RightNowActivity.kt`, rules in `data/RightNow.kt`): tapping the
+  lasting notification opens it when there is a list or the celebration (`windowOpens`), else the game
+  at today (old servers, closed, empty). One list in one card: the server's groups under a tiny dotted
+  separator (`groupRuns`), a stripe like the game's cards (`rowStripe`: red striped = overdue, gold =
+  due today), the time on the right (`rowTime`: "since 14:00", "2 d.", "in 20 min", "22:00"), the
+  battle as its own line above, "+ n more in the game" below. A box checks a daily or to-do off
+  (`Reminding.checkFromWindow`, the same `POST …/check` as "Done", with `sticky.day`, so a window left
+  open over the day change can't check off the new day's daily); then the server is asked again, the
+  row shows "+12 XP" (`earnedXp`: quest and streak bonus) and the next one moves up. Nothing to check
+  (`check: null`, projects, milestones): ▶ opens the game. Only ever checks off, taking it back is the
+  game's. All done: the celebration with the notification's numbers and "Close the day" (`#go=close`,
+  `INNER_JUMPS` in `data/Jump.kt`, never a shortcut), after closing only "Close".
+- `LaterActivity` and `RightNowActivity` read the kept scheme (`Settings.loadScheme`) before they draw, so they look like the game.
 
 ## Sign-up (needs a server that offers it)
 

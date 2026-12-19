@@ -26,8 +26,11 @@ val JUMPS = listOf("new", "today", "battle")
 const val TITLE_MAX = 100
 const val NOTE_MAX = 2000
 
-/** A jump from a shortcut, or null for anything the app doesn't know. */
-fun shortcutJump(go: String?): Jump? = go?.takeIf { it in JUMPS }?.let { Jump(it) }
+/** Jumps only the app itself starts, never a shortcut: "close" = "Close the day?" from the celebration window. */
+val INNER_JUMPS = listOf("close")
+
+/** A jump from a shortcut or the app's own windows, or null for anything the app doesn't know. */
+fun shortcutJump(go: String?): Jump? = go?.takeIf { it in JUMPS || it in INNER_JUMPS }?.let { Jump(it) }
 
 /**
  * Text shared from another app becomes a new quest. A subject (a browser shares the page's title)

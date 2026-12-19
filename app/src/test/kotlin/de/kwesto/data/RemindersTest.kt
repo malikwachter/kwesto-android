@@ -203,7 +203,7 @@ class RemindersTest {
     /** "right now" as the server 0.8 sends it: Mon 8:00, day change in 20 h. */
     private val rightNow = withInfo(
         "daily", "{}",
-        sticky = """{"count": 4, "until": 72000, "more": 1, "promote": true,
+        sticky = """{"count": 4, "day": "2026-12-07", "until": 72000, "more": 1, "promote": true,
             "items": [{"id": 1, "title": "Pills", "kind": "daily", "weight": 2, "group": "overdue", "reason": "time",
                        "in": -3600, "days": null, "check": 1},
                       {"id": 2, "title": "Tax", "kind": "todo", "weight": 3, "group": "overdue", "reason": "deadline",
@@ -223,6 +223,8 @@ class RemindersTest {
         assertEquals(listOf(-3_600_000L, null, 1_800_000L), s.items.map { it.time })
         assertEquals(Triple(1, 46_800_000L, 7_200_000L), Triple(s.more, s.next!!.time, s.battleUntil))
         assertTrue(s.promote)
+        assertEquals("2026-12-07", s.day)   // the window checks off on this day only
+        assertNull(withInfo("daily", "{}", sticky = """{"count": 3, "until": 600}""").sticky!!.day)   // older server
     }
 
     @Test

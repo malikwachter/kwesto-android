@@ -241,4 +241,36 @@
         <item quantity="one">%d weekly goal</item>
         <item quantity="other">%d weekly goals</item>
     </plurals>
+
+    <!-- The window "right now" (reminders/RightNowActivity.kt) -->
+    <string name="now_group_overdue">overdue</string>
+    <string name="now_group_time">soon</string>
+    <string name="now_group_due">due today</string>
+    <string name="now_group_anytime">today</string>
+    <string name="now_since">since %s</string>
+    <plurals name="now_in_minutes">
+        <item quantity="one">in %d min</item>
+        <item quantity="other">in %d min</item>
+    </plurals>
+    <plurals name="now_days_over">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="now_more">
+        <item quantity="one">+ %d more in the game</item>
+        <item quantity="other">+ %d more in the game</item>
+    </plurals>
+    <string name="now_check">Check off</string>
+    <string name="now_xp">+%d XP</string>
+    <string name="now_failed">Could not check it off. Try it in the game.</string>
+    <string name="now_open_game">Open the game</string>
+    <string name="now_all_done">All done!</string>
+    <string name="now_tile_quests">quests</string>
+    <string name="now_tile_taps">good deeds</string>
+    <string name="now_tile_streak">days streak</string>
+    <string name="now_tile_boss">boss HP</string>
+    <string name="now_tile_boss_safe">boss: no attack</string>
+    <string name="now_earned">earned today</string>
+    <string name="now_close_day">Close the day</string>
+    <string name="now_close">Close</string>
 </resources>
