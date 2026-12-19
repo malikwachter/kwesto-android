@@ -1,0 +1,8 @@
+Reminders without Google, and the new look.
+- Reminders planned on the phone, with Done, Open and Later
+- Lasting notification "right now": what's next today, tap to check off
+- Icon shortcuts and "share to Kwesto"
+- Native screens follow your color scheme
+- Vibration in battle, screen stays on
+- Crash reports stay on the phone
+Reminders, shortcuts and sharing need server 0.8.
