@@ -30,9 +30,9 @@ import de.kwesto.data.nextAlarm
 import de.kwesto.data.parseReminders
 import de.kwesto.data.stickyView
 import de.kwesto.ui.web.SessionCookie
+import de.kwesto.ui.web.appUserAgent
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.RightNowWidget
-import de.kwesto.ui.web.appUserAgent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
