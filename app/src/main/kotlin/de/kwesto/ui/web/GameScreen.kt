@@ -66,6 +66,10 @@ import de.kwesto.BuildConfig
 import de.kwesto.AppShortcuts
 import de.kwesto.CrashCatcher
 import de.kwesto.data.Jump
+import de.kwesto.data.NewBadge
+import de.kwesto.share.BadgeShare
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import de.kwesto.R
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
@@ -191,6 +195,14 @@ fun GameScreen(
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
+                    // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.
+                    "share-badge" -> scope.launch {
+                        val badge = NewBadge(
+                            message.optString("key"), message.optInt("step"), message.optString("day"), message.optInt("tier"),
+                        )
+                        val share = withContext(Dispatchers.Default) { runCatching { BadgeShare.intent(context, badge) }.getOrNull() }
+                        share?.let { runCatching { context.startActivity(it) } }
+                    }
                     "download" -> runCatching {
                         PendingDownload(
                             name = message.optString("name").ifBlank { "kwesto.json" },
@@ -251,6 +263,7 @@ fun GameScreen(
     // Reminders: leaving the app, the player may just have changed something (a daily's time), and
     // coming back, something may have changed on another device: ask the server again soon.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        Reminding.gameInFront = false   // new badges now come as a notification again
         Reminding.soon(context)
         if (!rendererStopped) {
             webView.onPause()
@@ -258,6 +271,7 @@ fun GameScreen(
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        Reminding.gameInFront = true   // the page toasts new badges itself
         Reminding.soon(context)
         if (!rendererStopped) {
             webView.resumeTimers()

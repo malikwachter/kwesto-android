@@ -100,7 +100,8 @@ data class Sticky(
 
 /**
  * [home]: the home screen widget's longer list (data/HomeWidget.kt), [hero]: the widget "hero"'s values
- * (data/HeroWidget.kt), each only when the app asked for it.
+ * (data/HeroWidget.kt), each only when the app asked for it. [badges]: new badges not shown yet
+ * (data/BadgeNews.kt), only with the account's switch "new badge" on.
  */
 data class ReminderAnswer(
     val reminders: List<Reminder>,
@@ -108,6 +109,7 @@ data class ReminderAnswer(
     val sticky: Sticky? = null,
     val home: Sticky? = null,
     val hero: HeroCard? = null,
+    val badges: BadgeNews? = null,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -154,7 +156,8 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val sticky = json.optJSONObject("sticky")?.let { parseSticky(it, receivedAt) }
     val home = json.optJSONObject("home")?.let { parseSticky(it, receivedAt) }   // servers from v0.9 on
     val hero = json.optJSONObject("hero")?.let(::parseHero)   // servers from v0.9 on
-    ReminderAnswer(reminders, battle, sticky, home, hero)
+    val badges = json.optJSONObject("badges")?.let(::parseBadgeNews)   // servers from v0.9 on
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */
