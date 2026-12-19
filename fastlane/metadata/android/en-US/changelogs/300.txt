@@ -1,0 +1,8 @@
+Widgets and badges.
+- Home screen widget "Right now": what's next today, check off right there
+- Home screen widget "Hero": level, HP, XP, gold and your pet, in three sizes
+- Notification for new badges, share a badge as a picture
+- App group in the game's settings: permissions and widgets
+- "Paused today" in the widget and the lasting notification
+- Logins are named after your phone's model
+Widgets, badges and the App group need server 0.9.
