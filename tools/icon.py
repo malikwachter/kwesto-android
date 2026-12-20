@@ -1,5 +1,5 @@
-"""Creates the launcher icon as vector drawables from the pixel hero (the same one as in the
-server's tools/icons.py). Vectors stay sharp at every size, so no PNG per screen density.
+"""Creates the launcher icon as vector drawables from the pixel hero (the same one as the game's,
+SPRITES.hero and HERO_COLORS in the server's app/static/sprites.js). Vectors stay sharp at every size, so no PNG per screen density.
 Also the 512 px PNG that F-Droid shows in its store (fastlane/metadata).
 Standard library only.
 Run:  python3 tools/icon.py
@@ -8,19 +8,25 @@ import struct
 import zlib
 from pathlib import Path
 
-COLORS = {"k": "#0E1024", "s": "#F2C29B", "n": "#8A5A3B", "N": "#5A3A24",
-          "r": "#E2492F", "b": "#4A7FB5", "y": "#F5C542", "w": "#E8E8F0"}
-HERO = ["......kkkk......", "....kknnnnkk....", "...knnnnnnnnk...", "...knssssssnk...",
-        "...kskssssksk...", "...kssssssssk...", "...kssrrrrssk...", "....kksssskk....",
-        "...kbbbbbbbbk...", "..kbbbbyybbbbk..", "..ksbbbbbbbbsk..", "...kbbbbbbbbk...",
-        "...kNNNkkNNNk...", "...kNNk..kNNk...", "..kkkkk..kkkkk.."]
+# The usual colors the hero uses (k, w, n), then its own body part letters (HERO_COLORS).
+COLORS = {"k": "#0E1024", "w": "#E8E8F0", "n": "#8A5A3B",
+          "s": "#F2C29B", "S": "#D9A07A", "t": "#856B55", "u": "#775843", "h": "#8A5A3B", "H": "#5A3A24",
+          "i": "#4C3220", "I": "#322014", "c": "#4A7FB5", "C": "#2C4F7C", "d": "#294664", "D": "#182B44",
+          "L": "#5A3A24", "l": "#322014", "F": "#3B2A22", "f": "#201713"}
+HERO = ["......iiiiiiii......", ".....ihhhhhhhhi.....", "....ihhhhhhhhhhi....", "....ihHhhhhhhHhi....",
+        "....ihkksssskkhi....", "....tskwsssskwst....", "....uSssssssssSu....", "....tsssskksssst....",
+        ".....uSssssssSu.....", "......ukSSSSku......", ".....dkcccccckd.....", "....dccccccccccd....",
+        "....dcCccccccCcd....", "...dckcccccccckcd...", "...dckCccccccCkcd...", "...dckCCCCCCCCkcd...",
+        "...tsknnnnnnnnkst...", "...ttdccccccccdtt...", "......DCCCCCCD......", "......lLLkkLLl......",
+        "......lLLkkLLl......", ".....fFFFkkFFFf.....", ".....ffffffffff....."]
+WIDTH = len(HERO[0])
 NIGHT = "#1C0A0E"   # the background: Glut, the server's default scheme (the name is older than that)
 
 # An adaptive icon is 108 x 108; Android shows at least the middle 66 x 66 (the rest may be cut
-# off by the launcher's mask). The hero is 16 x 15 pixels: 4 units each = 64 x 60, it fits.
-SIZE, DOT = 108, 4
-LEFT = (SIZE - 16 * DOT) // 2
-TOP = (SIZE - len(HERO) * DOT) // 2
+# off by the launcher's mask). The hero is 20 x 23 pixels: 3 units each = 60 x 69, about that.
+SIZE, DOT = 108, 3
+LEFT = (SIZE - WIDTH * DOT) / 2
+TOP = (SIZE - len(HERO) * DOT) / 2
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "app" / "src" / "main" / "res"
@@ -48,8 +54,9 @@ def vector(paths):
 
 foreground = [(color, path_data(char)) for char, color in COLORS.items() if path_data(char)]
 # Themed icons (Android 13+): the launcher colors this one shape itself.
-# The outline is left out, otherwise the hero would be one flat blob.
-monochrome = [("#FFFFFFFF", path_data("snNrbyw"))]
+# The edges (the darker tones around each part) and the black lines are left out, otherwise the
+# hero would be one flat blob.
+monochrome = [("#FFFFFFFF", path_data("sShHcCLFnw"))]
 
 (RES / "drawable" / "ic_launcher_foreground.xml").write_text(vector(foreground))
 (RES / "drawable" / "ic_launcher_monochrome.xml").write_text(vector(monochrome))
@@ -62,8 +69,8 @@ def png(path, size, content_share):
     """A square PNG: night background, the hero in the middle. Standard library only."""
     rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
     pixels = [[rgb(NIGHT)] * size for _ in range(size)]
-    dot = int(size * content_share / 16)
-    left, top = (size - 16 * dot) // 2, (size - len(HERO) * dot) // 2
+    dot = int(size * content_share / max(WIDTH, len(HERO)))
+    left, top = (size - WIDTH * dot) // 2, (size - len(HERO) * dot) // 2
     for gy, row in enumerate(HERO):
         for gx, char in enumerate(row):
             if char in COLORS:
