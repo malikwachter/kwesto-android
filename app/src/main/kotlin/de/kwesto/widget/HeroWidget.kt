@@ -72,6 +72,7 @@ class HeroWidget : GlanceAppWidget() {
         val settings = Settings(context)
         val firstKept = settings.loadReminders()
         val firstScheme = settings.loadScheme()
+        val loggedOut = loggedOut(context)
         provideContent {
             val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
             val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
@@ -83,6 +84,7 @@ class HeroWidget : GlanceAppWidget() {
             val paused = pausedNow(kept, System.currentTimeMillis())   // the "PAUSE" tag (draft H1)
             Frame(colors, GlanceModifier.clickable(openGame(LocalContext.current, "today"))) {
                 when {
+                    loggedOut -> NoHero(layout, colors, loggedOut = true)
                     hero == null -> NoHero(layout, colors)
                     layout == HeroLayout.FULL -> Full(hero, paused, colors)
                     layout == HeroLayout.WIDE -> Wide(hero, compact, paused, colors)
@@ -198,12 +200,15 @@ private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, paused: Boole
     Bar(null, hero.xp, hero.xpNeeded, c.green, c)
 }
 
-/** An older server (no `hero`), logged out, or not asked yet: only the way into the game. */
+/** An older server (no `hero`) or not asked yet: only the way into the game. [loggedOut]: asks for a login. */
 @Composable
-private fun ColumnScope.NoHero(layout: HeroLayout, c: KwestoColors) {
+private fun ColumnScope.NoHero(layout: HeroLayout, c: KwestoColors, loggedOut: Boolean = false) {
     val context = LocalContext.current
     if (layout == HeroLayout.FULL) {
         Text(context.getString(R.string.widget_hero_name).uppercase(), style = text(c.gold, 13, bold = true), maxLines = 1)
+    }
+    if (loggedOut) return LoggedOut(c)
+    if (layout == HeroLayout.FULL) {
         Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("hero", 3, c) }
     } else {
         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}

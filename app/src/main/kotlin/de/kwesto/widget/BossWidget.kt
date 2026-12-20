@@ -67,6 +67,7 @@ class BossWidget : GlanceAppWidget() {
         val settings = Settings(context)
         val firstKept = settings.loadReminders()
         val firstScheme = settings.loadScheme()
+        val loggedOut = loggedOut(context)
         provideContent {
             val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
             val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
@@ -79,6 +80,7 @@ class BossWidget : GlanceAppWidget() {
             val now = maxOf(tick, System.currentTimeMillis())
             Frame(colors, GlanceModifier.clickable(openGame(LocalContext.current, "battle"))) {
                 when {
+                    loggedOut -> NoBoss(layout, colors, loggedOut = true)
                     boss == null -> NoBoss(layout, colors)
                     layout == HeroLayout.FULL -> Full(boss, answer.encounter, now, colors)
                     layout == HeroLayout.WIDE -> Wide(boss, answer.encounter, now, colors)
@@ -221,12 +223,15 @@ private fun Status(boss: BossCard, now: Long, c: KwestoColors) {
     }
 }
 
-/** An older server (no `boss`), logged out, or not asked yet: only the way into the game. */
+/** An older server (no `boss`) or not asked yet: only the way into the game. [loggedOut]: asks for a login. */
 @Composable
-private fun ColumnScope.NoBoss(layout: HeroLayout, c: KwestoColors) {
+private fun ColumnScope.NoBoss(layout: HeroLayout, c: KwestoColors, loggedOut: Boolean = false) {
     val context = LocalContext.current
     if (layout == HeroLayout.FULL) {
         Text(context.getString(R.string.widget_boss_name).uppercase(), style = text(c.gold, 13, bold = true), maxLines = 1)
+    }
+    if (loggedOut) return LoggedOut(c)
+    if (layout == HeroLayout.FULL) {
         Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("slime", 3, c) }
     } else {
         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}

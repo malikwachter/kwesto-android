@@ -85,7 +85,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/HomeWidget.kt` | the home screen widget "right now": what it shows (`homeState`), its lines, the header's count | when it shows what |
 | `…/widget/RightNowWidget.kt` | the home screen widget (Glance): list to check off, celebration, its receiver and tap actions | look of the widget |
 | `res/xml/right_now_widget.xml` | the widget's size and description for the launcher | first size |
-| `…/widget/WidgetLook.kt` | what the widgets share: the window in the scheme's shape, text style, "open the game", bars, pixel pictures | – |
+| `…/widget/WidgetLook.kt` | what the widgets share: the window in the scheme's shape, text style, "open the game", bars, pixel pictures, the logged-out state | – |
 | `…/data/HeroWidget.kt` | the home screen widget "hero": reading `hero`, which look for which size, its setting, bars | sizes (`HERO_*`) |
 | `…/widget/HeroWidget.kt` | the widget "hero" (Glance): its three looks, pixel pictures as bitmaps, its receiver | look of the widget |
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
@@ -258,6 +258,13 @@ the switches per kind in its ⚙); the app knows no game rule.
   `INNER_JUMPS` in `data/Jump.kt`, never a shortcut; `AppShortcuts.innerJumpIntent` carries a random
   proof only the app's own process knows, so another app can't start it), after closing only "Close".
 - `LaterActivity` and `RightNowActivity` read the kept scheme (`Settings.loadScheme`) before they draw, so they look like the game.
+
+## Logged out: all widgets
+
+With no login (no server chosen or no session cookie, `loggedOut` in `widget/WidgetLook.kt`) every
+widget shows "Not logged in" and a button "Log in" that opens the app's login (draft L1, Nudel
+2026-12-20), not the empty "Open the game" frame. Checked at each drawing; Reminding redraws all
+widgets after logging in and out.
 
 ## Home screen widget "right now" (needs a server from v0.9)
 
