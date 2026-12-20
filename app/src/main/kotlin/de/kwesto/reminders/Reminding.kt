@@ -108,7 +108,17 @@ object Reminding {
         settings.saveEncounterNotified(null)
         Notifications.encounterGone(context)
         Notifications.sticky(context, null, 0)
-        HeroWidget.redraw(context)   // logged out: the widgets show "Open the game"
+        redrawWidgets(context, freshList = true)   // logged out: the widgets show "Open the game"
+    }
+
+    /**
+     * All home screen widgets draw again from the kept answer: call it after saving a new one. Glance
+     * follows the saved answer only while a widget's session runs, which ends soon after drawing.
+     * [freshList]: a new list came, the "right now" widget forgets its own marks.
+     */
+    private suspend fun redrawWidgets(context: Context, freshList: Boolean) {
+        if (freshList) RightNowWidget.freshList(context) else RightNowWidget.redraw(context)
+        HeroWidget.redraw(context)
         BossWidget.redraw(context)
     }
 
@@ -197,9 +207,7 @@ object Reminding {
                 )
                 plan(context, nextAlarm(answer, now, kept.later))
                 Notifications.sticky(context, stickyView(answer, now), now)
-                RightNowWidget.freshList(context)
-                HeroWidget.redraw(context)   // and the other widgets: an encounter answered, a pause day …
-                BossWidget.redraw(context)
+                redrawWidgets(context, freshList = true)   // an encounter answered, a pause day …
                 newBadges(context, answer)
                 goalReached(context, settings, answer)
                 encounterWaits(context, settings, answer)
@@ -238,7 +246,6 @@ object Reminding {
         val answer = fresh ?: keptAnswer
         // Also the alarms at the day change and at a shown quest's time (data/Reminders.kt stickyWakeUps).
         Notifications.sticky(context, stickyView(answer, now), now)
-        RightNowWidget.redraw(context)   // the same times change the widget ("since 14:00", the new day)
         fresh?.let { newBadges(context, it) }   // e.g. from the day change's auto battle
         fresh?.let { goalReached(context, settings, it) }
         fresh?.let { encounterWaits(context, settings, it) }
@@ -250,8 +257,9 @@ object Reminding {
                 kept.copy(shown = shown)
             },
         )
-        BossWidget.redraw(context)   // after saving: they read the kept answer. The countdown (bossWakeUps)
-        HeroWidget.redraw(context)
+        // After saving: they read the kept answer. The same times change them ("since 14:00", the new
+        // day, the boss's countdown, a pause day's end).
+        redrawWidgets(context, freshList = false)
         planAll(context, settings, now)
     }
 
