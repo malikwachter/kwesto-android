@@ -90,8 +90,11 @@ internal fun GlanceModifier.say(words: String?): GlanceModifier =
 @Composable
 internal fun ReloadButton(action: Action, c: KwestoColors) {
     val context = LocalContext.current
-    Box(GlanceModifier.background(c.border).padding(2.dp).clickable(action).say(context.getString(R.string.widget_refresh))) {
-        Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
+    // The tappable area reaches around the visible button (36 dp, draft "tap areas" V2): it looks the same.
+    Box(GlanceModifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp).clickable(action).say(context.getString(R.string.widget_refresh))) {
+        Box(GlanceModifier.background(c.border).padding(2.dp)) {
+            Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
+        }
     }
 }
 

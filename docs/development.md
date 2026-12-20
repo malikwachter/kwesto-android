@@ -290,6 +290,7 @@ The page brings its own labels; the app labels only what it draws itself.
 - **Widgets:** symbols and pictures get words (`say` in `widget/WidgetLook.kt`): ↻ is "Refresh" (`ReloadButton`), a habit's + / − / ↶ is "Count: Water" / "Undo: Water", the thin bars of the small looks "HP 37/50", the pet by its name, an encounter's picture "Robber is waiting", the rest/boost icon its name. A "right now" row is read as one: "Check off: Water plants, 18:00". Pictures with their words beside them stay silent.
 - **Screens:** buttons have `Role.Button`, choices `Role.RadioButton` / `Role.Checkbox`, the password eye "Show password". Symbols that only repeat the row (▶) are cleared (`clearAndSetSemantics`); a habit's + / − in the choice says "Good habit" / "Bad habit".
 - **New native part:** no symbol or picture without words, unless the words stand right beside it.
+- **Tap areas** (decided 2026-12-20): ↻ in the widgets taps 36 dp around the same small button; the "right now" window's rows are at least 44 dp; text links (`PixelLink`) about 48 dp tall with the same text; the habit list's + / − / ↶ 48 dp wide at the row's 28 dp.
 
 ## Home screen widget "right now" (needs a server from v0.9)
 

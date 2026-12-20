@@ -163,7 +163,8 @@ fun PixelLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
         text,
         modifier = modifier
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            // About 48 dp tall to tap, the text looks the same (draft "tap areas" V2).
+            .padding(horizontal = 6.dp, vertical = 14.dp),
         style = MaterialTheme.typography.labelMedium,
         color = Kwesto.colors.gold,
     )

@@ -205,6 +205,9 @@ private const val UNDO_MS = 5_000L
 /** A row's height, like the widget "right now". */
 private val ROW = 28.dp
 
+/** The list's + / − / ↶: as tall as the row, wide enough to hit with a thumb (draft "tap areas" V2). */
+private val LIST_BUTTON = 48.dp
+
 /** Everything one habit widget needs to draw, read once per drawing. */
 private class HabitScreen(
     val rows: List<HabitItem>,
@@ -363,7 +366,7 @@ private fun HabitRow(item: HabitItem, waiting: Int, marks: HabitMarks, blocked: 
             else -> weekText(habitWeek(item, waiting))?.let { Text(it, GlanceModifier.padding(end = 4.dp), style = text(c.muted, 10), maxLines = 1) }
         }
         Text("×${item.taps + waiting}", GlanceModifier.padding(end = 4.dp), style = text(c.gold, 12, bold = true), maxLines = 1)
-        TapButton(item, canUndo, busy || blocked, c, ROW)
+        TapButton(item, canUndo, busy || blocked, c, LIST_BUTTON, ROW)
     }
 }
 
@@ -394,7 +397,7 @@ private fun BadgeText(badge: TapBadge, c: KwestoColors) {
 
 /** + (good, jade), − (bad, red) or ↶ right after a tap. [off]: busy or no taps today. */
 @Composable
-private fun TapButton(item: HabitItem, canUndo: Boolean, off: Boolean, c: KwestoColors, size: Dp) {
+private fun TapButton(item: HabitItem, canUndo: Boolean, off: Boolean, c: KwestoColors, width: Dp, height: Dp = width) {
     val params = actionParametersOf(QUEST to item.id)
     val (label, back, action) = when {
         canUndo -> Triple("↶", c.panel, actionRunCallback<HabitUndoAction>(params))
@@ -406,12 +409,12 @@ private fun TapButton(item: HabitItem, canUndo: Boolean, off: Boolean, c: Kwesto
     val words = context.getString(if (canUndo) R.string.habits_undo else R.string.habits_count, item.title)
     val tap = (if (off && !canUndo) GlanceModifier else GlanceModifier.clickable(action)).say(words)
     Box(
-        GlanceModifier.size(size).background(c.border).padding(start = 2.dp).then(tap),
+        GlanceModifier.size(width, height).background(c.border).padding(start = 2.dp).then(tap),
         contentAlignment = Alignment.Center,
     ) {
         Box(GlanceModifier.fillMaxSize().background(if (off && !canUndo) c.night else back), contentAlignment = Alignment.Center) {
             Text(
-                label, style = text(if (canUndo) c.gold else c.ink, if (size > ROW) 26 else 16, bold = true, align = TextAlign.Center),
+                label, style = text(if (canUndo) c.gold else c.ink, if (height > ROW) 26 else 16, bold = true, align = TextAlign.Center),
                 maxLines = 1,
             )
         }

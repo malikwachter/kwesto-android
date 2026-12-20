@@ -1,5 +1,6 @@
 package de.kwesto.reminders
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.content.Intent
 import android.os.Bundle
@@ -242,7 +243,7 @@ private fun ColumnScope.QuestList(
 private fun BattleRow(until: Long, onFight: () -> Unit) {
     val c = Kwesto.colors
     Row(
-        Modifier.fillMaxWidth().background(c.red).clickable(role = Role.Button, onClick = onFight)
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).background(c.red).clickable(role = Role.Button, onClick = onFight)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -297,6 +298,7 @@ private fun QuestRow(item: StickyItem, now: Long, checked: Boolean, xp: Int?, bu
     val checkLabel = stringResource(R.string.now_check)
     Row(
         Modifier.fillMaxWidth()
+            .heightIn(min = 44.dp)   // easy to hit with a thumb (draft "tap areas" V1b)
             .clickable(enabled = !busy && !checked, role = Role.Button, onClick = onTap)
             .semantics { if (item.check != null) contentDescription = "$checkLabel: ${item.title}" }
             .stripe(stripe)
