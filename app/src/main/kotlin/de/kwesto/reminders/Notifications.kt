@@ -257,7 +257,16 @@ object Notifications {
      * "Enough gold" for the goal reward (data/GoalReward.kt): its name, gold and price. Tapping opens the
      * shop (#go=shop; an older page just opens). Returns whether it was shown: only then it counts as told.
      */
-    fun goal(context: Context, goal: GoalReward): Boolean {
+    fun goal(context: Context, goal: GoalReward): Boolean = notice(context, GOAL, go = "shop") {
+        setContentTitle(context.getString(R.string.goal_reached_title, goal.title))
+            .setContentText(context.getString(R.string.goal_reached_text, goal.gold, goal.cost))
+    }
+
+    /**
+     * A one-off notice of [kind] (its channel and tag): tapping opens the game at [go] (#go=…), it goes
+     * when tapped. [fill] adds the words. Returns whether it was shown (no permission: not).
+     */
+    private fun notice(context: Context, kind: String, go: String, fill: NotificationCompat.Builder.() -> Unit): Boolean {
         if (!allowed(context)) return false
         createChannels(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -266,18 +275,17 @@ object Notifications {
             return false
         }
         val tap = PendingIntent.getActivity(
-            context, GOAL.hashCode(), AppShortcuts.innerJumpIntent(context, "shop"),
+            context, kind.hashCode(), AppShortcuts.innerJumpIntent(context, go),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, channel(GOAL))
+        val notification = NotificationCompat.Builder(context, channel(kind))
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(context.getString(R.string.goal_reached_title, goal.title))
-            .setContentText(context.getString(R.string.goal_reached_text, goal.gold, goal.cost))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .apply(fill)
             .build()
-        NotificationManagerCompat.from(context).notify(GOAL, 1, notification)
+        NotificationManagerCompat.from(context).notify(kind, 1, notification)
         return true
     }
 
@@ -305,30 +313,10 @@ object Notifications {
      * "<name> is waiting" (data/Encounter.kt). Tapping opens its card in the page (#go=encounter; the quest
      * list if it is gone). Returns whether it was shown: only then it counts as told.
      */
-    fun encounter(context: Context, encounter: Encounter): Boolean {
-        if (!allowed(context)) return false
-        createChannels(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return false
-        }
-        val tap = PendingIntent.getActivity(
-            context, ENCOUNTER.hashCode(), AppShortcuts.innerJumpIntent(context, "encounter"),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val title = encounterTitle(context, encounter.key)
-        val notification = NotificationCompat.Builder(context, channel(ENCOUNTER))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(title)
-            .setContentIntent(tap)
-            .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            // It goes by itself when the visitor moves on, also without a network to ask the server.
-            .apply { encounter.until?.let { setTimeoutAfter(maxOf(1L, it - System.currentTimeMillis())) } }
-            .build()
-        NotificationManagerCompat.from(context).notify(ENCOUNTER, 1, notification)
-        return true
+    fun encounter(context: Context, encounter: Encounter): Boolean = notice(context, ENCOUNTER, go = "encounter") {
+        setContentTitle(encounterTitle(context, encounter.key))
+        // It goes by itself when the visitor moves on, also without a network to ask the server.
+        encounter.until?.let { setTimeoutAfter(maxOf(1L, it - System.currentTimeMillis())) }
     }
 
     /** "Räuber wartet"; an encounter this app doesn't know yet: "Jemand wartet". Also the widget's encounter line. */
