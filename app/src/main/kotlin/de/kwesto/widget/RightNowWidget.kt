@@ -231,11 +231,7 @@ private fun Header(title: String, c: KwestoColors, reload: Boolean = true) {
             title, GlanceModifier.defaultWeight().clickable(openGame(context, "today")),
             style = text(c.gold, 13, bold = true), maxLines = 1,
         )
-        if (reload) {
-            Box(GlanceModifier.background(c.border).padding(2.dp).clickable(actionRunCallback<ReloadAction>())) {
-                Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
-            }
-        }
+        if (reload) ReloadButton(actionRunCallback<ReloadAction>(), c)
     }
 }
 
@@ -324,7 +320,13 @@ private fun QuestRow(item: StickyItem, day: String?, now: Long, c: KwestoColors,
         )
         else -> GlanceModifier.clickable(openGame(context, "today"))
     }
-    Row(GlanceModifier.fillMaxWidth().height(ROW).then(tap), verticalAlignment = Alignment.CenterVertically) {
+    val time = if (xp == null) rowTime(item, now, countdown = false)?.let { timeWords(context, it) } else null
+    // TalkBack reads the row as one: "Check off: Water plants, 18:00" (the box and ▶ say nothing aloud).
+    val words = listOfNotNull(
+        if (item.check != null && !checked) context.getString(R.string.now_check) + ": " + item.title else item.title,
+        time, xp?.takeIf { it > 0 }?.let { context.getString(R.string.now_xp, it) },
+    ).joinToString(", ")
+    Row(GlanceModifier.fillMaxWidth().height(ROW).then(tap).say(words), verticalAlignment = Alignment.CenterVertically) {
         Stripe(rowStripe(item))
         Row(GlanceModifier.defaultWeight().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (item.check != null) CheckBox(checked, c) else Text("▶", GlanceModifier.width(14.dp), style = text(c.gold, 12, bold = true))
@@ -345,14 +347,14 @@ private fun QuestRow(item: StickyItem, day: String?, now: Long, c: KwestoColors,
 
 @Composable
 private fun TimeText(time: RowTime, c: KwestoColors) {
-    val context = LocalContext.current
-    val words = when (time) {
-        is RowTime.Since -> context.getString(R.string.now_since, clock(context, time.time))
-        is RowTime.DaysOver -> context.resources.getQuantityString(R.plurals.now_days_over, time.days, time.days)
-        is RowTime.InMinutes -> context.resources.getQuantityString(R.plurals.now_in_minutes, time.minutes, time.minutes)
-        is RowTime.At -> clock(context, time.time)
-    }
-    Text(words, style = text(if (time.late) c.red else c.gold, 11, bold = true), maxLines = 1)
+    Text(timeWords(LocalContext.current, time), style = text(if (time.late) c.red else c.gold, 11, bold = true), maxLines = 1)
+}
+
+private fun timeWords(context: Context, time: RowTime): String = when (time) {
+    is RowTime.Since -> context.getString(R.string.now_since, clock(context, time.time))
+    is RowTime.DaysOver -> context.resources.getQuantityString(R.plurals.now_days_over, time.days, time.days)
+    is RowTime.InMinutes -> context.resources.getQuantityString(R.plurals.now_in_minutes, time.minutes, time.minutes)
+    is RowTime.At -> clock(context, time.time)
 }
 
 /** The edge like the game's cards: red striped = overdue, gold = due today, else nothing. */

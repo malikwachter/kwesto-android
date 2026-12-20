@@ -300,11 +300,7 @@ private fun Header(c: KwestoColors, reload: Boolean) {
             context.getString(R.string.widget_habits_name).uppercase(), GlanceModifier.defaultWeight().clickable(openGame(context, "today")),
             style = text(c.gold, 13, bold = true), maxLines = 1,
         )
-        if (reload) {
-            Box(GlanceModifier.background(c.border).padding(2.dp).clickable(actionRunCallback<ReloadAction>())) {
-                Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
-            }
-        }
+        if (reload) ReloadButton(actionRunCallback<ReloadAction>(), c)
     }
 }
 
@@ -405,7 +401,10 @@ private fun TapButton(item: HabitItem, canUndo: Boolean, off: Boolean, c: Kwesto
         item.bad -> Triple("−", c.red, actionRunCallback<HabitTapAction>(params))
         else -> Triple("+", c.green, actionRunCallback<HabitTapAction>(params))
     }
-    val tap = if (off && !canUndo) GlanceModifier else GlanceModifier.clickable(action)
+    val context = LocalContext.current
+    // TalkBack: "Count: Water" / "Undo: Water" instead of the bare symbol.
+    val words = context.getString(if (canUndo) R.string.habits_undo else R.string.habits_count, item.title)
+    val tap = (if (off && !canUndo) GlanceModifier else GlanceModifier.clickable(action)).say(words)
     Box(
         GlanceModifier.size(size).background(c.border).padding(start = 2.dp).then(tap),
         contentAlignment = Alignment.Center,

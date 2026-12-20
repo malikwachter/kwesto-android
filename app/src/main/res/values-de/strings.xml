@@ -434,4 +434,9 @@
     <string name="lock_prompt_title">Kwesto entsperren</string>
     <string name="lock_locked">Gesperrt</string>
     <string name="lock_unlock">Entsperren</string>
+    <string name="widget_refresh">Aktualisieren</string>
+    <string name="habits_count">Zählen: %s</string>
+    <string name="habits_undo">Zurücknehmen: %s</string>
+    <string name="habits_kind_good">Gute Gewohnheit</string>
+    <string name="habits_kind_bad">Schlechte Gewohnheit</string>
 </resources>

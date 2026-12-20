@@ -1,5 +1,6 @@
 package de.kwesto.reminders
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -303,7 +304,7 @@ private fun QuestRow(item: StickyItem, now: Long, checked: Boolean, xp: Int?, bu
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (item.check != null) PixelCheck(checked) else Text("▶", Modifier.width(16.dp), color = c.gold, fontWeight = FontWeight.Bold)
+        if (item.check != null) PixelCheck(checked) else Text("▶", Modifier.width(16.dp).clearAndSetSemantics {}, color = c.gold, fontWeight = FontWeight.Bold)
         Text(
             item.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium, color = if (checked || busy) c.muted else c.text,

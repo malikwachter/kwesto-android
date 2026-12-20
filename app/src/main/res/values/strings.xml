@@ -446,4 +446,9 @@
     <string name="lock_prompt_title">Unlock Kwesto</string>
     <string name="lock_locked">Locked</string>
     <string name="lock_unlock">Unlock</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="habits_count">Count: %s</string>
+    <string name="habits_undo">Undo: %s</string>
+    <string name="habits_kind_good">Good habit</string>
+    <string name="habits_kind_bad">Bad habit</string>
 </resources>

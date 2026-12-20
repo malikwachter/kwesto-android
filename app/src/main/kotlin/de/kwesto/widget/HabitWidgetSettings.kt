@@ -1,5 +1,7 @@
 package de.kwesto.widget
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -151,7 +153,8 @@ private fun ChooseDialog(habits: List<HabitItem>?, start: List<Long>, single: Bo
                         ) {
                             Box(Modifier.size(16.dp).border(Pixel.frame, c.border).background(if (on) c.green else c.night))
                             Text(habit.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = c.text)
-                            Text(if (habit.bad) "−" else "+", style = MaterialTheme.typography.titleMedium, color = if (habit.bad) c.red else c.green)
+                            val kind = stringResource(if (habit.bad) R.string.habits_kind_bad else R.string.habits_kind_good)
+                            Text(if (habit.bad) "−" else "+", Modifier.semantics { contentDescription = kind }, style = MaterialTheme.typography.titleMedium, color = if (habit.bad) c.red else c.green)
                         }
                     }
                 }
