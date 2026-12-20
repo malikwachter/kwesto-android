@@ -148,7 +148,7 @@ private fun ColumnScope.Full(hero: HeroCard, c: KwestoColors) {
             GlanceModifier.fillMaxSize().background(c.panelLight).padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.Bottom,
         ) {
-            Sprite("hero", 4, c)
+            Sprite("hero", 3, c)   // 20 × 23: about as tall as the old one at 4
             Spacer(GlanceModifier.width(10.dp))
             Sprite(petSprite(hero.pet, PET_SPRITES), 3, c, dim = hero.pet?.sad == true)
         }
@@ -167,7 +167,7 @@ private fun ColumnScope.Full(hero: HeroCard, c: KwestoColors) {
 private fun Wide(hero: HeroCard, compact: HeroCompact, c: KwestoColors) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        CompactSprite(hero, compact, 3, c)
+        CompactSprite(hero, compact, if (compact == HeroCompact.HERO) 2 else 3, c)   // the hero is taller than a pet
         Spacer(GlanceModifier.width(8.dp))
         Column(GlanceModifier.defaultWeight()) {
             LevelAndGold(hero, c)
@@ -198,7 +198,7 @@ private fun ColumnScope.NoHero(layout: HeroLayout, c: KwestoColors) {
     val context = LocalContext.current
     if (layout == HeroLayout.FULL) {
         Text(context.getString(R.string.widget_hero_name).uppercase(), style = text(c.gold, 13, bold = true), maxLines = 1)
-        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("hero", 4, c) }
+        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("hero", 3, c) }
     } else {
         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
     }
@@ -261,7 +261,7 @@ private fun CompactSprite(hero: HeroCard, compact: HeroCompact, dot: Int, c: Kwe
 private fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false) {
     val rows = SPRITES.getValue(name)
     val density = LocalContext.current.resources.displayMetrics.density
-    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim), maxOf(1, (dot * density).toInt()))
+    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim, name), maxOf(1, (dot * density).toInt()))
     Image(
         ImageProvider(bitmap), contentDescription = null,
         modifier = GlanceModifier.size((rows[0].length * dot).dp, (rows.size * dot).dp),

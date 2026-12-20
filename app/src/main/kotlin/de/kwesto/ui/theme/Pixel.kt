@@ -218,7 +218,7 @@ internal fun luminance(color: Color): Double {
     return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
 }
 
-/** The hero from the app icon (the server's tools/icons.py), bobbing a little like in the game. */
+/** The game's hero (SPRITES, copied from sprites.js), bobbing a little like in the game. */
 @Composable
 fun Hero(modifier: Modifier = Modifier, animate: Boolean = true) {
     val bob = if (animate) {
@@ -227,7 +227,7 @@ fun Hero(modifier: Modifier = Modifier, animate: Boolean = true) {
     } else {
         0f
     }
-    PixelArt(SPRITES.getValue("hero"), SPRITE_COLORS, modifier.offset(y = bob.dp))
+    PixelArt(SPRITES.getValue("hero"), spritePalette("hero"), modifier.offset(y = bob.dp))
 }
 
 /** A pixel eye for "show password"; crossed out while the password is shown. */

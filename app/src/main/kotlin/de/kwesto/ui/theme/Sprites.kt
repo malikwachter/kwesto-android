@@ -17,11 +17,14 @@ val SPRITE_COLORS = mapOf(
 )
 
 val SPRITES = mapOf(
+    // 20 × 23, its letters are body parts (HERO_COLORS), not colors: later hair, skin and gear can change.
     "hero" to listOf(
-        "......kkkk......", "....kknnnnkk....", "...knnnnnnnnk...", "...knssssssnk...",
-        "...kskssssksk...", "...kssssssssk...", "...kssrrrrssk...", "....kksssskk....",
-        "...kbbbbbbbbk...", "..kbbbbyybbbbk..", "..ksbbbbbbbbsk..", "...kbbbbbbbbk...",
-        "...kNNNkkNNNk...", "...kNNk..kNNk...", "..kkkkk..kkkkk..",
+        "......iiiiiiii......", ".....ihhhhhhhhi.....", "....ihhhhhhhhhhi....", "....ihHhhhhhhHhi....",
+        "....ihkksssskkhi....", "....tskwsssskwst....", "....uSssssssssSu....", "....tsssskksssst....",
+        ".....uSssssssSu.....", "......ukSSSSku......", ".....dkcccccckd.....", "....dccccccccccd....",
+        "....dcCccccccCcd....", "...dckcccccccckcd...", "...dckCccccccCkcd...", "...dckCCCCCCCCkcd...",
+        "...tsknnnnnnnnkst...", "...ttdccccccccdtt...", "......DCCCCCCD......", "......lLLkkLLl......",
+        "......lLLkkLLl......", ".....fFFFkkFFFf.....", ".....ffffffffff.....",
     ),
     "fox" to listOf(
         "k..........k", "kok......kok", "koo......ook", "koookkkkoook", "kooooooooook",
@@ -49,6 +52,20 @@ val SPRITES = mapOf(
     ),
 )
 
+/**
+ * The hero's own letters (HERO_COLORS in sprites.js), over the usual ones: s skin, S skin shadow,
+ * h hair, H hair shadow, c clothes, C clothes shadow, L legs, F shoes; their edges t, u, i, I, d, D, l, f.
+ */
+val HERO_COLORS = mapOf(
+    's' to Color(0xFFF2C29B), 'S' to Color(0xFFD9A07A), 't' to Color(0xFF856B55), 'u' to Color(0xFF775843),
+    'h' to Color(0xFF8A5A3B), 'H' to Color(0xFF5A3A24), 'i' to Color(0xFF4C3220), 'I' to Color(0xFF322014),
+    'c' to Color(0xFF4A7FB5), 'C' to Color(0xFF2C4F7C), 'd' to Color(0xFF294664), 'D' to Color(0xFF182B44),
+    'L' to Color(0xFF5A3A24), 'l' to Color(0xFF322014), 'F' to Color(0xFF3B2A22), 'f' to Color(0xFF201713),
+)
+
+/** The colors one picture uses: the hero its own letters over the usual ones, everything else the usual. */
+fun spritePalette(name: String): Map<Char, Color> = if (name == "hero") SPRITE_COLORS + HERO_COLORS else SPRITE_COLORS
+
 /** The pets the app can draw (the server's PETS in items.py). */
 val PET_SPRITES = setOf("fox", "owl", "baby_dragon", "blob")
 
@@ -57,10 +74,13 @@ val PET_SPRITES = setOf("fox", "owl", "baby_dragon", "blob")
  * like the page's class "dim": one tone darker in four tones, else greyed out like style.css's
  * `.sad-image` (grayscale(.8) brightness(.7)).
  */
-fun spriteColors(tones: List<Color>, dim: Boolean = false): Map<Char, Color> = when {
-    tones.size == 4 -> toTones(SPRITE_COLORS, tones, darker = dim)
-    dim -> SPRITE_COLORS.mapValues { (_, c) -> greyed(c) }
-    else -> SPRITE_COLORS
+fun spriteColors(tones: List<Color>, dim: Boolean = false, name: String = ""): Map<Char, Color> {
+    val palette = spritePalette(name)
+    return when {
+        tones.size == 4 -> toTones(palette, tones, darker = dim)
+        dim -> palette.mapValues { (_, c) -> greyed(c) }
+        else -> palette
+    }
 }
 
 /** CSS grayscale(.8) brightness(.7) for one color: mostly grey, then darker. */
