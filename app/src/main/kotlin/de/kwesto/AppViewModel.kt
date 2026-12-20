@@ -330,6 +330,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             SessionCookie.clear(origin)
             Reminding.stop(getApplication())   // logged out: no reminders, nothing of the account kept
             settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
+            settings.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
             // The page's stored game state too (its service worker keeps it for offline starts): the page
             // clears it on its own log out, the app's log out (error card, no server) may come without the page.
             runCatching { WebStorage.getInstance().deleteOrigin(origin) }
