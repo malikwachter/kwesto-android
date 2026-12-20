@@ -318,7 +318,9 @@ without the moon (decided 2026-12-20).
 - **No battle tonight** (a pause day, or today closed): `battle_until` is null, the line says "No battle
   tonight" in grey. The server sends the same for both, so the widget doesn't tell them apart.
 - **The countdown** ("in 4 h", whole hours rounded down, "in 40 min" below an hour) is worked out at each
-  redraw from the kept answer; the widget redraws with every new answer (background check, alarms, ↻).
+  redraw from the kept answer; the widget redraws with every new answer (background check, alarms, ↻)
+  and at its own wake-ups (`bossWakeUps`, part of `nextAlarm`): every whole hour before the battle, half
+  an hour before and at it. Without them "in 4 h" stayed up to 3 hours (the background check) too long.
 - **Taps:** the widget opens the battle (`#go=battle`), the encounter part its card (`#go=encounter`).
 - **Pictures:** `ui/theme/GameSprites.kt`. A boss the app doesn't know yet gets the slime and the name
   "Boss"; an unknown encounter shows only "Someone is waiting".

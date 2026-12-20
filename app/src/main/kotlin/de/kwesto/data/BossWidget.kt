@@ -43,6 +43,20 @@ fun bossSprite(key: String): String = BOSS_IMAGES[key] ?: "slime"
 /** An encounter's picture, or null for one this app doesn't know yet (then only its text shows). */
 fun encounterSprite(key: String, known: Set<String>): String? = "enc_$key".takeIf { it in known }
 
+/**
+ * When the widget's countdown changes by itself, so the app wakes and draws it again: every whole hour
+ * before the battle ("in 4 h" → "in 3 h"), half an hour before and at the battle ("now"). Only with a
+ * boss in the answer, that is only while the widget is placed (`?boss=1`). Past times are dropped by
+ * [nextAlarm]; the server's window (36 hours) bounds the list.
+ */
+fun bossWakeUps(boss: BossCard?): List<Long> {
+    val at = boss?.battleAt ?: return emptyList()
+    return (1..BOSS_WAKE_HOURS).map { at - it * HOUR_MS } + (at - HOUR_MS / 2) + at
+}
+
+private const val HOUR_MS = 60 * 60_000L
+private const val BOSS_WAKE_HOURS = 36
+
 /** "in 4 h" (whole hours, rounded down), "in 40 min" below an hour, NOW once it is due. */
 sealed interface Countdown {
     data class Hours(val hours: Int) : Countdown

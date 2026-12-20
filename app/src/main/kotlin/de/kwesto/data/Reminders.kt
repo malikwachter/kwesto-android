@@ -216,10 +216,11 @@ private fun parseSticky(s: JSONObject, receivedAt: Long): Sticky {
  * When the one alarm should go off: the next reminder after [now], or null if there is none.
  * [later]: the reminders the player put off, they need the same alarm. The day change too, if the
  * lasting notification is on: its count must be the new day's (the alarm asks the server again).
- * The same for the home screen widget's list, if there is one.
+ * The same for the home screen widget's list, if there is one, and the boss widget's countdown.
  */
 fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList()): Long? =
-    ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky) + stickyWakeUps(answer.home))
+    ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky) + stickyWakeUps(answer.home) +
+        bossWakeUps(answer.boss))
         .filter { it > now }.minOrNull()
 
 /** Below this the lasting notification counts down to the next time ("in 20 min"). */

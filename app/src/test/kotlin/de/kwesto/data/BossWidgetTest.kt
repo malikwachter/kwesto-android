@@ -53,4 +53,15 @@ class BossWidgetTest {
         assertEquals(2, encounterDaysLeft(day + 5 * 3_600_000, 0))
         assertEquals(1, encounterDaysLeft(-1, 0))   // never less than "today"
     }
+
+    @Test
+    fun theCountdownWakesTheAppEveryHour() {
+        val hour = 3_600_000L
+        val boss = BossCard("slime", 10, 20, 2, 10 * hour)
+        val wake = bossWakeUps(boss)
+        assertTrue(9 * hour in wake && 10 * hour in wake && 9 * hour + hour / 2 in wake)   // "in 1 h", "in 30 min", "now"
+        assertEquals(9 * hour, nextAlarm(answer(null).copy(boss = boss), now = 8 * hour + 1))
+        assertTrue(bossWakeUps(boss.copy(battleAt = null)).isEmpty())   // no battle tonight
+        assertTrue(bossWakeUps(null).isEmpty())   // no widget placed
+    }
 }
