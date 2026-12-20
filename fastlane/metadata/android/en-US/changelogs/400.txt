@@ -1,0 +1,9 @@
+Boss, encounters and offline.
+- Widget "Boss & encounter": today's boss, threatened hits, time to the fight
+- Notifications for encounters and for a reward you can afford
+- Calendar in the morning summary
+- Tick quests offline: sent later, they count for their day
+- Pull to refresh, offline bar, Back closes the game's dialogs
+- Pause day in the game and the Hero widget
+- Widgets show when you are logged out
+The new parts need server 0.10.
