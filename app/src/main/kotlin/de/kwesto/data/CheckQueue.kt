@@ -72,16 +72,22 @@ fun queueFromJson(text: String?): List<QueuedCheck> = runCatching {
     List(list.length()) { list.getJSONObject(it) }.map { QueuedCheck(it.getLong("quest"), it.getString("day")) }
 }.getOrDefault(emptyList())
 
-/** What came of one sent tick. [error]: the server's key when it said no; then it doesn't wait any more. */
+/**
+ * What came of one sent tick. [Refused.error]: the server's key when it said no, [Refused.params] its
+ * values as they came (JSON text, e.g. {"days": 3}); then it doesn't wait any more.
+ */
 sealed interface QueueSend {
     data object Counted : QueueSend
-    data class Refused(val error: String) : QueueSend
+    data class Refused(val error: String, val params: String? = null) : QueueSend
     data object NoServer : QueueSend   // still unreachable (or logged out for now): it keeps waiting
 }
 
-/** For the page: globalThis.kwestoQueueDone({id, day, ok, error}). */
+/** For the page: globalThis.kwestoQueueDone({id, day, ok, error, params}) (params: server 0.10 from dc3e01b). */
 fun queueDoneScript(check: QueuedCheck, send: QueueSend): String {
     val answer = JSONObject().put("id", check.quest).put("day", check.day).put("ok", send == QueueSend.Counted)
-    if (send is QueueSend.Refused) answer.put("error", send.error)
+    if (send is QueueSend.Refused) {
+        answer.put("error", send.error)
+        send.params?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { answer.put("params", it) }
+    }
     return "globalThis.kwestoQueueDone?.($answer);"
 }
