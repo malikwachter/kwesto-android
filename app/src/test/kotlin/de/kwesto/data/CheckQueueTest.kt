@@ -86,8 +86,11 @@ class CheckQueueTest {
         val okJson = JSONObject(ok.substringAfter("(").substringBeforeLast(")"))
         assertEquals(true, okJson.getBoolean("ok"))
         assertEquals(7L, okJson.getLong("id"))
-        val no = JSONObject(queueDoneScript(check, QueueSend.Refused("error.late_too_old")).substringAfter("(").substringBeforeLast(")"))
+        val no = JSONObject(queueDoneScript(check, QueueSend.Refused("error.late_too_old", """{"days":3}""")).substringAfter("(").substringBeforeLast(")"))
         assertEquals(false, no.getBoolean("ok"))
         assertEquals("error.late_too_old", no.getString("error"))
+        assertEquals(3, no.getJSONObject("params").getInt("days"))
+        val plain = JSONObject(queueDoneScript(check, QueueSend.Refused("error.day_over")).substringAfter("(").substringBeforeLast(")"))
+        assertTrue(!plain.has("params"))
     }
 }

@@ -238,7 +238,8 @@ class KwestoServer(private val userAgent: String) {
             val response = request("$origin/api/quests/${check.quest}/check", body = body, cookie = cookie, quick = true)
             when {
                 response.status == 200 -> QueueSend.Counted
-                response.status == 400 && response.error.isNotEmpty() -> QueueSend.Refused(response.error)
+                response.status == 400 && response.error.isNotEmpty() ->
+                    QueueSend.Refused(response.error, response.json?.optJSONObject("params")?.toString())
                 else -> QueueSend.NoServer
             }
         } catch (_: IOException) {
