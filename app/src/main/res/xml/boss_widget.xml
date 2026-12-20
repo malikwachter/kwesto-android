@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget "Boss & Begegnung" (widget/BossWidget.kt). About 3×2 cells at first (the boss
+     on a stage); lower it becomes one line, lower and narrower a tile, like the widget "hero". No
+     updatePeriodMillis: it redraws when the app gets new values from the server (reminders/Reminding.kt). -->
+<!-- targetCell*: Android 12+, older launchers take minWidth/minHeight instead. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
+    android:description="@string/widget_boss_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="200dp"
+    android:minHeight="180dp"
+    android:minResizeWidth="80dp"
+    android:minResizeHeight="60dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

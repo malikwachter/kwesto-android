@@ -84,12 +84,16 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/HomeWidget.kt` | the home screen widget "right now": what it shows (`homeState`), its lines, the header's count | when it shows what |
 | `…/widget/RightNowWidget.kt` | the home screen widget (Glance): list to check off, celebration, its receiver and tap actions | look of the widget |
 | `res/xml/right_now_widget.xml` | the widget's size and description for the launcher | first size |
-| `…/widget/WidgetLook.kt` | what both widgets share: the window in the scheme's shape, text style, "open the game" | – |
+| `…/widget/WidgetLook.kt` | what the widgets share: the window in the scheme's shape, text style, "open the game", bars, pixel pictures | – |
 | `…/data/HeroWidget.kt` | the home screen widget "hero": reading `hero`, which look for which size, its setting, bars | sizes (`HERO_*`) |
 | `…/widget/HeroWidget.kt` | the widget "hero" (Glance): its three looks, pixel pictures as bitmaps, its receiver | look of the widget |
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
 | `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg), colors of a sad pet | a new pet |
+| `…/ui/theme/GameSprites.kt` | the bosses and the encounters, copied from `sprites.js`, with the visiting people's colors | a new boss or encounter |
+| `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
+| `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
+| `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
 | `…/ui/theme/Seals.kt` | the badges' wax seals copied from `sprites.js` (frame, crown, ribbons, tier colors, a symbol per badge) | a new badge |
 | `…/ui/theme/PixelBitmap.kt` | a pixel picture painted into a bitmap (widget, notification, shared picture) | – |
 | `…/data/BadgeNews.kt` | new badges not heard of yet: reading `badges`, the seal a summary shows | – |
@@ -297,6 +301,29 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
   `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
   screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
   Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`).
+
+## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
+
+Today's boss, the hits tonight's battle would bring, the time to it and the waiting encounter, only to
+read (`widget/BossWidget.kt`, rules in `data/BossWidget.kt`). Look B1 "Arena" from
+`planung/features/boss-widget-entwuerfe.html` (private), without the moon (Nudel, 2026-12-20).
+
+- **Its values:** while one is placed (`BossWidget.placed`), `Reminding` adds `boss=1` (`widgetQuery`);
+  the server adds `boss` (`key`, `hp`, `hp_max`, `threatened_hits`, `battle_until`). The encounter is the
+  answer's `encounter` (always sent). Older servers, logged out, before the first boss: "Open the game".
+- **Its looks** use the sizes of the widget "hero" (`heroLayout`): tall = the boss's name with ↻, the
+  boss on a stage, HP, "3 hits threaten" (red) or "No hits" (green) with "in 4 h" on the right, and the
+  waiting encounter as a strip below ("Robber is waiting", "2 more days"); low = one line with the
+  encounter as a small picture; small = a tile with the encounter in the corner.
+- **No battle tonight** (a pause day, or today closed): `battle_until` is null, the line says "No battle
+  tonight" in grey. The server sends the same for both, so the widget doesn't tell them apart.
+- **The countdown** ("in 4 h", whole hours rounded down, "in 40 min" below an hour) is worked out at each
+  redraw from the kept answer; the widget redraws with every new answer (background check, alarms, ↻).
+- **Taps:** the widget opens the battle (`#go=battle`), the encounter part its card (`#go=encounter`).
+- **Pictures:** `ui/theme/GameSprites.kt`. A boss the app doesn't know yet gets the slime and the name
+  "Boss"; an unknown encounter shows only "Someone is waiting".
+- **⚙ "App" in the page** lists it as `boss` (`Capabilities.widgets`); a page that doesn't know the key
+  leaves it out.
 
 ## New badges and sharing (needs a server from v0.9)
 

@@ -7,21 +7,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
@@ -47,7 +43,6 @@ import de.kwesto.data.HeroCard
 import de.kwesto.data.HeroCompact
 import de.kwesto.data.HeroLayout
 import de.kwesto.data.Settings
-import de.kwesto.data.barFill
 import de.kwesto.data.heroCompactOf
 import de.kwesto.data.heroLayout
 import de.kwesto.data.petSprite
@@ -57,8 +52,6 @@ import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.SPRITES
 import de.kwesto.ui.theme.SchemeColors
-import de.kwesto.ui.theme.pixelBitmap
-import de.kwesto.ui.theme.spriteColors
 
 /**
  * The home screen widget "hero" (data/HeroWidget.kt): level, HP, XP, gold and the pet, only to read.
@@ -223,47 +216,10 @@ private fun Gold(gold: Int, c: KwestoColors) {
     )
 }
 
-/**
- * One bar: [label] in front ("HP"), the numbers behind it. Without a label (the tile) it is thin and
- * has no numbers. Glance has no boxes of any width, so the bar is Android's progress bar in a frame.
- */
-@Composable
-private fun Bar(label: String?, value: Int, max: Int, color: Color, c: KwestoColors) {
-    Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (label != null) Text(label, GlanceModifier.width(24.dp), style = text(c.muted, 10, bold = true))
-        Box(GlanceModifier.defaultWeight().background(c.border).padding(2.dp)) {
-            LinearProgressIndicator(
-                progress = barFill(value, max),
-                modifier = GlanceModifier.fillMaxWidth().height(if (label != null) 7.dp else 5.dp),
-                color = color.provider(), backgroundColor = c.night.provider(),
-            )
-        }
-        if (label != null) {
-            Text("$value/$max", GlanceModifier.padding(start = 4.dp), style = text(c.text, 10), maxLines = 1)
-        }
-    }
-}
-
 private fun compactName(hero: HeroCard, compact: HeroCompact): String =
     if (compact == HeroCompact.HERO) "hero" else petSprite(hero.pet, PET_SPRITES)
 
 @Composable
 private fun CompactSprite(hero: HeroCard, compact: HeroCompact, dot: Int, c: KwestoColors) {
     Sprite(compactName(hero, compact), dot, c, dim = compact == HeroCompact.PET && hero.pet?.sad == true)
-}
-
-/**
- * A pixel picture from sprites.js. Glance can't draw by itself (no Canvas in a widget), so the app
- * paints the picture into a small bitmap first: exactly [dot] dp per pixel on this screen, so the
- * launcher never has to stretch it (stretching would blur the hard pixel edges).
- */
-@Composable
-private fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false) {
-    val rows = SPRITES.getValue(name)
-    val density = LocalContext.current.resources.displayMetrics.density
-    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim, name), maxOf(1, (dot * density).toInt()))
-    Image(
-        ImageProvider(bitmap), contentDescription = null,
-        modifier = GlanceModifier.size((rows[0].length * dot).dp, (rows.size * dot).dp),
-    )
 }

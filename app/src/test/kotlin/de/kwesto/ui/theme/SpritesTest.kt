@@ -7,7 +7,7 @@ import org.junit.Test
 class SpritesTest {
     @Test
     fun everyPictureIsARectangleWithAColorForEachLetter() {
-        for ((name, rows) in SPRITES) {
+        for ((name, rows) in ALL_SPRITES) {
             assertTrue(name, rows.all { it.length == rows[0].length })
             val palette = spritePalette(name)
             val missing = rows.joinToString("").toSet() - '.' - palette.keys

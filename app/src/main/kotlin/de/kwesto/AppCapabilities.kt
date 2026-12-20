@@ -8,6 +8,8 @@ import de.kwesto.data.Capabilities
 import de.kwesto.data.WidgetState
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
+import de.kwesto.widget.BossWidget
+import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.HeroWidgetReceiver
 import de.kwesto.widget.RightNowWidget
@@ -25,6 +27,7 @@ object AppCapabilities {
     private val WIDGETS = listOf(
         "right_now" to RightNowWidgetReceiver::class.java,
         "hero" to HeroWidgetReceiver::class.java,
+        "boss" to BossWidgetReceiver::class.java,
     )
 
     private val _widgetsChanged = MutableStateFlow(0L)
@@ -45,6 +48,7 @@ object AppCapabilities {
             widgets = listOf(
                 WidgetState("right_now", RightNowWidget.placed(context), add),
                 WidgetState("hero", HeroWidget.placed(context), add),
+                WidgetState("boss", BossWidget.placed(context), add),   // a page before 0.10 leaves it out
             ),
         )
     }

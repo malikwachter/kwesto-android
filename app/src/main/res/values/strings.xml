@@ -326,6 +326,27 @@
     <string name="widget_now_description">Today\'s quests, to check off on the home screen</string>
     <string name="widget_hero_name">Hero</string>
     <string name="widget_hero_description">Level, HP, XP, gold and your pet</string>
+    <string name="widget_boss_name">Boss &amp; encounter</string>
+    <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
+    <string name="boss_no_hits">No hits</string>
+    <string name="boss_no_battle">No battle tonight</string>
+    <string name="boss_in_hours">in %d h</string>
+    <string name="boss_in_minutes">in %d min</string>
+    <string name="boss_now">now</string>
+    <string name="boss_unknown">Boss</string>
+    <plurals name="boss_hits">
+        <item quantity="one">%d hit threatens</item>
+        <item quantity="other">%d hits threaten</item>
+    </plurals>
+    <plurals name="boss_encounter_days">
+        <item quantity="one">leaves today</item>
+        <item quantity="other">%d more days</item>
+    </plurals>
+    <string name="boss_shuffle_slime">Shuffle Slime</string>
+    <string name="boss_laundry_golem">Laundry Golem</string>
+    <string name="boss_dust_dragon">Dust Dragon</string>
+    <string name="boss_sock_hydra">Sock Hydra</string>
+    <string name="boss_grumble_ghost">Grumble Ghost</string>
     <string name="hero_widget_title">HERO · LV %1$d</string>
     <string name="hero_level">LV %1$d</string>
     <string name="hero_hp">HP</string>

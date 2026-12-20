@@ -63,8 +63,15 @@ val HERO_COLORS = mapOf(
     'L' to Color(0xFF5A3A24), 'l' to Color(0xFF322014), 'F' to Color(0xFF3B2A22), 'f' to Color(0xFF201713),
 )
 
-/** The colors one picture uses: the hero its own letters over the usual ones, everything else the usual. */
-fun spritePalette(name: String): Map<Char, Color> = if (name == "hero") SPRITE_COLORS + HERO_COLORS else SPRITE_COLORS
+/**
+ * The colors one picture uses: the hero its own letters over the usual ones, visiting people theirs
+ * (ui/theme/GameSprites.kt), everything else the usual.
+ */
+fun spritePalette(name: String): Map<Char, Color> = when (name) {
+    "hero" -> SPRITE_COLORS + HERO_COLORS
+    in ENC_PEOPLE -> SPRITE_COLORS + ENC_PEOPLE_COLORS
+    else -> SPRITE_COLORS
+}
 
 /** The pets the app can draw (the server's PETS in items.py). */
 val PET_SPRITES = setOf("fox", "owl", "baby_dragon", "blob")

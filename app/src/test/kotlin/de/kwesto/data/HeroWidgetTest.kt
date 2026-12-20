@@ -61,5 +61,6 @@ class HeroWidgetTest {
         assertEquals("?home=1", widgetQuery(home = true, hero = false))
         assertEquals("?hero=1", widgetQuery(home = false, hero = true))
         assertEquals("?home=1&hero=1", widgetQuery(home = true, hero = true))
+        assertEquals("?hero=1&boss=1", widgetQuery(home = false, hero = true, boss = true))
     }
 }
