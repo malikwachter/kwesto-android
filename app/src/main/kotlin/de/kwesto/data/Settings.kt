@@ -52,6 +52,7 @@ class Settings(private val context: Context) {
     private val askedKey = booleanPreferencesKey("notify_asked")
     private val exactKey = booleanPreferencesKey("exact_asked")
     private val queueKey = stringPreferencesKey("check_queue")
+    private val tapsKey = stringPreferencesKey("tap_queue")
     private val newestDayKey = stringPreferencesKey("newest_day")
     private val goalKey = longPreferencesKey("goal_notified")
     private val encounterKey = longPreferencesKey("encounter_notified")
@@ -132,6 +133,20 @@ class Settings(private val context: Context) {
         context.dataStore.edit {
             val queue = change(queueFromJson(it[queueKey]))
             if (queue.isEmpty()) it.remove(queueKey) else it[queueKey] = queueToJson(queue)
+        }
+    }
+
+    /** Habit taps waiting for the server (data/HabitWidget.kt). Only on this phone, like the ticks. */
+    suspend fun loadTaps(): List<QueuedTap> = tapsFromJson(context.dataStore.data.first()[tapsKey])
+
+    /** The waiting taps as they change: the habit widgets count them and mark them "waiting". */
+    fun tapsFlow(): Flow<List<QueuedTap>> = context.dataStore.data.map { tapsFromJson(it[tapsKey]) }.distinctUntilChanged()
+
+    /** Changes the waiting taps in one step, like [editQueue]. */
+    suspend fun editTaps(change: (List<QueuedTap>) -> List<QueuedTap>) {
+        context.dataStore.edit {
+            val taps = change(tapsFromJson(it[tapsKey]))
+            if (taps.isEmpty()) it.remove(tapsKey) else it[tapsKey] = tapsToJson(taps)
         }
     }
 

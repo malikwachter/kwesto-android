@@ -337,6 +337,26 @@
     <string name="widget_hero_description">Level, HP, XP, gold and your pet</string>
     <string name="widget_boss_name">Boss &amp; encounter</string>
     <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
+    <string name="widget_habits_name">Habits</string>
+    <string name="widget_habits_description">Tap your habits without opening the game</string>
+    <string name="widget_habit_name">One habit</string>
+    <string name="widget_habit_description">One habit as one big button</string>
+    <string name="habits_week_days">%1$d/%2$d d</string>
+    <string name="habits_week_free" tools:ignore="PluralsCandidate">%1$d/%2$d free</string>
+    <string name="habits_badge_free" tools:ignore="PluralsCandidate">free %1$d/%2$d</string>
+    <string name="habits_badge_attack">attack</string>
+    <string name="habits_waiting">waiting</string>
+    <string name="habits_queued">Saved. It counts for today once the server is back.</string>
+    <string name="habits_failed">Could not count it. Try it in the game.</string>
+    <string name="habits_old_server">Needs a newer server</string>
+    <string name="habits_old_server_short">Newer server needed</string>
+    <string name="habits_none_chosen">No habit chosen. Tap to choose.</string>
+    <string name="habits_none_chosen_short">Tap to choose</string>
+    <string name="habits_all_gone">Your habits are gone. Tap to choose.</string>
+    <string name="habits_choose">Choose habits</string>
+    <string name="habits_choose_one">Choose a habit</string>
+    <string name="habits_choose_unknown">The habits come once the app reaches the server. Done places the widget anyway.</string>
+    <string name="habits_choose_empty">No habits yet. Make one in the game.</string>
     <string name="boss_no_hits">No hits</string>
     <string name="boss_no_battle">No battle tonight</string>
     <string name="boss_in_hours">in %d h</string>

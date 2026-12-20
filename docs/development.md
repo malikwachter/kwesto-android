@@ -62,7 +62,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
 | `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), pause day (gold) | look of the bars |
 | `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
-| `…/reminders/CheckQueueing.kt` | offline ticks: keeping, sending (WorkManager once there is a network), the answers for the page | – |
+| `…/reminders/CheckQueueing.kt` | offline ticks and habit taps: keeping, sending (WorkManager once there is a network), the answers for the page | – |
 | `…/data/FolderBackup.kt` | folder backup rules: file name per game day, which of the app's own files go (7 newest stay), reading the export answer, what the page gets | the backup rules |
 | `…/backup/FolderBackups.kt` | folder backup: the picked folder (SAF, lasting permission), one backup (export, write, clean up), once a day (WorkManager) | – |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
@@ -98,6 +98,10 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
 | `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
 | `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
+| `…/data/HabitWidget.kt` | the habit widgets: reading `habits`, the week line, which habits a widget shows, a tap's badge, the waiting taps | – |
+| `…/widget/HabitWidget.kt` | the widgets "habits" (list) and "one habit" (one button), Glance: drawing, taps, ↶, receivers | look of the widgets, how long ↶ stays (`UNDO_MS`) |
+| `…/widget/HabitWidgetSettings.kt` | a habit widget's choice of habits when placing or holding it | – |
+| `res/xml/habit_list_widget.xml`, `habit_button_widget.xml` | the habit widgets' sizes, choice window and description for the launcher | first size |
 | `…/ui/theme/Seals.kt` | the badges' wax seals copied from `sprites.js` (frame, crown, ribbons, tier colors, a symbol per badge) | a new badge |
 | `…/ui/theme/PixelBitmap.kt` | a pixel picture painted into a bitmap (widget, notification, shared picture) | – |
 | `…/data/BadgeNews.kt` | new badges not heard of yet: reading `badges`, the seal a summary shows | – |
@@ -345,6 +349,30 @@ without the moon (decided 2026-12-20).
   "Boss"; an unknown encounter shows only "Someone is waiting".
 - **⚙ "App" in the page** lists it as `boss` (`Capabilities.widgets`); a page that doesn't know the key
   leaves it out.
+
+## Home screen widgets "habits" and "one habit" (need a server from v0.12)
+
+Tap habits without opening the game (`widget/HabitWidget.kt`, rules in `data/HabitWidget.kt`). Two
+kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot (draft L3).
+
+- **Its values:** while one is placed (`HabitWidgets.placed`), `Reminding` adds `habits=1`; the server
+  adds `habits` (`closed`, `items` with `id`, `title`, `bad`, `taps` today, `week`, `goal`). An older
+  server sends none: "Needs a newer server".
+- **The choice:** each widget keeps its own habits (Glance state `habits`, ids as "12,7"), chosen in
+  `HabitWidgetSettingsActivity` when placing or holding it (the list any number, the button one). Shown
+  in the game's order; a habit deleted in the game is gone. Nothing chosen: tapping the widget opens
+  the choice.
+- **A row:** stripe green (good) or red (bad), title, the week ("2/3 d" days of the goal, "1/3 free"
+  taps left of the limit), today's taps, + or −.
+- **A tap** sends `POST /api/quests/<id>/tap`; the answer's `habit` replaces the row at once, its
+  messages give the badge ("+12 XP", "free 0/3", "attack"). Badge and ↶ stay 5 s (`UNDO_MS`); ↶ sends
+  `{"undo": true}`. A pause day or a closed day greys the rows and blocks taps.
+- **Offline:** the tap waits (`CheckQueueing.addTap`, only for the game day it is now, like a tick) and
+  counts for its own day once sent (`"queued": true`, `day`, `tap` id, the server takes up to 3 days
+  back). The row counts it already, marked "waiting"; ↶ on a waiting tap takes it out unsent. A bad
+  tap sent after that day's battle counts in the limit but attacks no more.
+- **⚙ "App" in the page** lists them as `habits` and `habit`; a page that doesn't know the keys leaves
+  them out.
 
 ## New badges and sharing (needs a server from v0.9)
 

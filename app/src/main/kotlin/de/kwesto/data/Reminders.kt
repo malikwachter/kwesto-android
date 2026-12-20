@@ -125,6 +125,7 @@ data class ReminderAnswer(
     val paused: Boolean = false,
     val phase: Phase? = null,
     val dayChangeWake: Long? = null,
+    val habits: Habits? = null,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -178,13 +179,15 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val boss = json.optJSONObject("boss")?.let { parseBoss(it, receivedAt) }   // servers from 0.10 on, with ?boss=1
     // `paused` is always sent by newer servers; older ones say it only in the parts that were asked for.
     val paused = json.optBoolean("paused", false) || sticky?.pause == true || home?.pause == true || boss?.paused == true
+    val habits = parseHabits(json.optJSONObject("habits"))   // servers from 0.12 on, with ?habits=1
     val clock = dayClock(text, receivedAt)
     val phase = parsePhase(json.optJSONObject("phase"), clock)   // servers from 0.11 on
     // The day change wakes the app: the hero widget's "PAUSE" goes and the phase's days drop on time,
     // also without the lasting notification. While the hero widget is placed always: a rest or boost
     // time started after closing the day begins tomorrow, and only the next answer brings its chip.
-    val dayChangeWake = if (paused || phase != null || hero != null) clock?.until else null
-    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake)
+    // The habit widgets too: a new day starts every habit at 0 taps.
+    val dayChangeWake = if (paused || phase != null || hero != null || habits != null) clock?.until else null
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */

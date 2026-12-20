@@ -66,8 +66,9 @@ fun heroCompactOf(text: String?): HeroCompact = HeroCompact.entries.firstOrNull 
 fun barFill(value: Int, max: Int): Float = if (max <= 0) 0f else (value.toFloat() / max).coerceIn(0f, 1f)
 
 /** The part after `/api/widget`: only what a placed widget needs, e.g. `?home=1&hero=1`. */
-fun widgetQuery(home: Boolean, hero: Boolean, boss: Boolean = false): String =
-    listOfNotNull("home=1".takeIf { home }, "hero=1".takeIf { hero }, "boss=1".takeIf { boss }).joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
+fun widgetQuery(home: Boolean, hero: Boolean, boss: Boolean = false, habits: Boolean = false): String =
+    listOfNotNull("home=1".takeIf { home }, "hero=1".takeIf { hero }, "boss=1".takeIf { boss }, "habits=1".takeIf { habits })
+        .joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
 
 /** The pet's picture: its species, or the egg without a pet or for a species this app doesn't know yet. */
 fun petSprite(pet: HeroPet?, known: Set<String>): String = pet?.species?.takeIf { it in known } ?: "egg"

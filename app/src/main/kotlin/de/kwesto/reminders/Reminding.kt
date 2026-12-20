@@ -35,6 +35,7 @@ import de.kwesto.data.stickyView
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
 import de.kwesto.widget.BossWidget
+import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.RightNowWidget
 import kotlinx.coroutines.CoroutineScope
@@ -120,6 +121,7 @@ object Reminding {
         if (freshList) RightNowWidget.freshList(context) else RightNowWidget.redraw(context)
         HeroWidget.redraw(context)
         BossWidget.redraw(context)
+        HabitWidgets.redraw(context, freshList)
     }
 
     /** The lasting notification was swiped away: shown again from the kept answer (no server, at once). */
@@ -329,7 +331,7 @@ object Reminding {
             KwestoServer(appUserAgent(context))
                 .reminders(
                     origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context),
-                    boss = BossWidget.placed(context),
+                    boss = BossWidget.placed(context), habits = HabitWidgets.placed(context),
                 )
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end

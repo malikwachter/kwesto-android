@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget "one habit" (widget/HabitWidget.kt): one habit as one button, 1×1 cell,
+     next to the apps. Otherwise like the list (res/xml/habit_list_widget.xml). -->
+<!-- targetCell*, widgetFeatures: Android 12+, older launchers take minWidth/minHeight instead. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
+    android:description="@string/widget_habit_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:configure="de.kwesto.widget.HabitWidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable"
+    android:minWidth="57dp"
+    android:minHeight="57dp"
+    android:minResizeWidth="57dp"
+    android:minResizeHeight="57dp"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
