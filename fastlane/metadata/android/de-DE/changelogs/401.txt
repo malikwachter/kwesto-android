@@ -1,0 +1,3 @@
+Offline-Korrekturen.
+- Ohne Netz geöffnet zeigt die App das letzte Spiel statt eines Fehlers
+- Offline abgehakte Quests werden gesendet, sobald der Server wieder antwortet
