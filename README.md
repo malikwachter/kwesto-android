@@ -25,7 +25,7 @@ Log in to your own Kwesto server once, natively, and play the game as if it were
 - Offline: ticks wait without a network and are sent later for their own day; pull down to refresh, a slim bar while the server can't be reached
 - Optional app lock: fingerprint, face or the phone's PIN when opening the game, with a server from v0.12
 - Logging out in ⚙ (or a login that ran out) brings you back to the native login
-- German and English, dark and light (follows the phone)
+- German and English; follows your game's colour scheme (the phone's dark or light mode before the first login)
 - Servers in your home network work too (Android 17 asks for the local network permission)
 - Small: one APK of about 1.5 MB, no trackers, no Google services, ready for F-Droid
 

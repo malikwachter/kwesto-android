@@ -346,8 +346,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
         settings.editTaps { emptyList() }   // nor its offline habit taps
         settings.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
-        // The page's stored game state too (its service worker keeps it for offline starts): the page
-        // clears it on its own log out, the app's log out (error card, no server) may come without the page.
+        // The page's stored data too: the page clears its game state on its own log out, the app's log out
+        // (error card, no server) may come without the page. That state is in the service worker's cache;
+        // whether deleteOrigin empties Cache Storage as well is not checked on a phone yet. If not, the page
+        // empties it at the next login.
         runCatching { WebStorage.getInstance().deleteOrigin(origin) }
     }
 

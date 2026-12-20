@@ -117,6 +117,8 @@ jobs:
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$APKSIGNER" verify "$APK"
           "$APKSIGNER" verify --print-certs "$APK" | grep "SHA-256"
+          # A checksum next to the APK, for anyone who downloads it by hand (Obtainium checks the certificate).
+          sha256sum "$APK" | tee "$APK.sha256"
           echo "APK=$APK" >> "$GITHUB_ENV"
 
       - name: Tag main (only when started by hand)
@@ -138,4 +140,4 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           TITLE: ${{ steps.meta.outputs.title }}   # via env: the tag's text never becomes part of the script
         run: |
-          gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file notes.md "$APK"
+          gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file notes.md "$APK" "$APK.sha256"
