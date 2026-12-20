@@ -328,6 +328,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             SessionCookie.clear(origin)
             Reminding.stop(getApplication())   // logged out: no reminders, nothing of the account kept
+            settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
             _login.update {
                 credentials(origin, it.name).copy(info = it.info, notice = Message(R.string.logged_out))
             }
