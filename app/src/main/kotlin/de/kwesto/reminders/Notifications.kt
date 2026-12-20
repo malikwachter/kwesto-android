@@ -18,6 +18,7 @@ import de.kwesto.AppShortcuts
 import de.kwesto.R
 import de.kwesto.data.AutoBattle
 import de.kwesto.data.BadgeNews
+import de.kwesto.data.GoalReward
 import de.kwesto.data.topBadge
 import de.kwesto.share.BadgeShare
 import de.kwesto.data.Reminder
@@ -43,6 +44,7 @@ object Notifications {
 
     private const val STICKY = "sticky"
     private const val BADGE = "badge"
+    private const val GOAL = "goal"
 
     private val KINDS = mapOf(
         "daily" to Kind("day", R.string.channel_daily),
@@ -56,6 +58,7 @@ object Notifications {
         "milestone" to Kind("deadlines", R.string.channel_milestone),
         "overdue" to Kind("deadlines", R.string.channel_overdue),
         "week_goal" to Kind("deadlines", R.string.channel_week_goal),
+        GOAL to Kind("deadlines", R.string.channel_goal),
         "review" to Kind("review", R.string.channel_review),
         STICKY to Kind("review", R.string.channel_sticky, NotificationManager.IMPORTANCE_LOW),
     )
@@ -241,6 +244,34 @@ object Notifications {
             return false
         }
         NotificationManagerCompat.from(context).notify(BADGE, 1, builder.build())
+        return true
+    }
+
+    /**
+     * "Enough gold" for the goal reward (data/GoalReward.kt): its name, gold and price. Tapping opens the
+     * shop (#go=shop; an older page just opens). Returns whether it was shown: only then it counts as told.
+     */
+    fun goal(context: Context, goal: GoalReward): Boolean {
+        if (!allowed(context)) return false
+        createChannels(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val tap = PendingIntent.getActivity(
+            context, GOAL.hashCode(), AppShortcuts.innerJumpIntent(context, "shop"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, channel(GOAL))
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(context.getString(R.string.goal_reached_title, goal.title))
+            .setContentText(context.getString(R.string.goal_reached_text, goal.gold, goal.cost))
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+        NotificationManagerCompat.from(context).notify(GOAL, 1, notification)
         return true
     }
 

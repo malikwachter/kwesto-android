@@ -24,6 +24,7 @@ import de.kwesto.data.ReminderFetch
 import de.kwesto.data.Settings
 import de.kwesto.data.dayClock
 import de.kwesto.data.dueNow
+import de.kwesto.data.goalStep
 import de.kwesto.data.keepShown
 import de.kwesto.data.knownBattle
 import de.kwesto.data.laterDue
@@ -101,6 +102,7 @@ object Reminding {
         val settings = Settings(context)
         settings.saveReminders(settings.loadReminders().copy(text = null, shown = emptySet()))
         settings.editLater { emptyList() }
+        settings.saveGoalNotified(null)
         Notifications.sticky(context, null, 0)
     }
 
@@ -191,6 +193,7 @@ object Reminding {
                 Notifications.sticky(context, stickyView(answer, now), now)
                 RightNowWidget.freshList(context)
                 newBadges(context, answer)
+                goalReached(context, settings, answer)
                 true
             }
             ReminderFetch.LoggedOut, ReminderFetch.Unsupported -> {
@@ -228,6 +231,7 @@ object Reminding {
         Notifications.sticky(context, stickyView(answer, now), now)
         RightNowWidget.redraw(context)   // the same times change the widget ("since 14:00", the new day)
         fresh?.let { newBadges(context, it) }   // e.g. from the day change's auto battle
+        fresh?.let { goalReached(context, settings, it) }
         val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
         settings.saveReminders(
             if (fetch is ReminderFetch.Ok && fresh != null) {
@@ -259,6 +263,16 @@ object Reminding {
             }
         }
         debug("new badges: ${news.count} shown, seen " + if (seen == true) "told" else "not told")
+    }
+
+    /**
+     * The gold reached the goal reward's price (data/GoalReward.kt): told once. Without the notification
+     * permission nothing is kept, so it comes once it is allowed.
+     */
+    private suspend fun goalReached(context: Context, settings: Settings, answer: ReminderAnswer) {
+        val step = goalStep(answer.goal, settings.goalNotified())
+        if (step.show && !Notifications.goal(context, answer.goal!!)) return
+        settings.saveGoalNotified(step.keep)
     }
 
     /** After a restart of the phone or an app update Android has forgotten the alarm: set it again. */

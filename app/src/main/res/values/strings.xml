@@ -128,6 +128,9 @@
     <string name="channel_milestone">Milestones</string>
     <string name="channel_overdue">Project overdue</string>
     <string name="channel_week_goal">Weekly goal tight</string>
+    <string name="channel_goal">Reward affordable</string>
+    <string name="goal_reached_title">Enough gold for “%1$s”</string>
+    <string name="goal_reached_text">Gold %1$d of %2$d, redeem it in the shop</string>
     <string name="channel_group_review">Review and display</string>
     <string name="channel_morning">Morning overview</string>
     <string name="channel_review">Week review</string>

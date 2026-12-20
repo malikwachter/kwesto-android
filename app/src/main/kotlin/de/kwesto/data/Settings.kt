@@ -50,6 +50,7 @@ class Settings(private val context: Context) {
     private val exactKey = booleanPreferencesKey("exact_asked")
     private val queueKey = stringPreferencesKey("check_queue")
     private val newestDayKey = stringPreferencesKey("newest_day")
+    private val goalKey = longPreferencesKey("goal_notified")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -127,6 +128,13 @@ class Settings(private val context: Context) {
 
     suspend fun saveNewestDay(day: String) {
         context.dataStore.edit { prefs -> newestDay(prefs[newestDayKey], day)?.let { prefs[newestDayKey] = it } }
+    }
+
+    /** The goal reward the app last said "enough gold" for (data/GoalReward.kt), null = none. */
+    suspend fun goalNotified(): Long? = context.dataStore.data.first()[goalKey]
+
+    suspend fun saveGoalNotified(id: Long?) {
+        context.dataStore.edit { if (id == null) it.remove(goalKey) else it[goalKey] = id }
     }
 
     suspend fun saveNewsSeen(code: Int) {
