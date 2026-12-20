@@ -10,6 +10,7 @@ import de.kwesto.data.AddressProblem
 import de.kwesto.reminders.Reminding
 import de.kwesto.data.AddressResult
 import de.kwesto.data.AppChangelog
+import de.kwesto.data.accountId
 import de.kwesto.data.Jump
 import de.kwesto.data.AppRelease
 import de.kwesto.data.CheckResult
@@ -329,13 +330,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (_screen.value != Screen.Game(origin)) return
         viewModelScope.launch {
             SessionCookie.clear(origin)
-            Reminding.stop(getApplication())   // logged out: no reminders, nothing of the account kept
             // Backups stay: they wait for a login, the same account carries on, another stops them (enterGame).
-            settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
-            settings.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
-            // The page's stored game state too (its service worker keeps it for offline starts): the page
-            // clears it on its own log out, the app's log out (error card, no server) may come without the page.
-            runCatching { WebStorage.getInstance().deleteOrigin(origin) }
+            forgetAccount(origin)
             _login.update {
                 credentials(origin, it.name).copy(info = it.info, notice = Message(R.string.logged_out))
             }
@@ -344,8 +340,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Logged out: no reminders, nothing of the account kept. */
+    private suspend fun forgetAccount(origin: String) {
+        Reminding.stop(getApplication())
+        settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
+        settings.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
+        // The page's stored game state too (its service worker keeps it for offline starts): the page
+        // clears it on its own log out, the app's log out (error card, no server) may come without the page.
+        runCatching { WebStorage.getInstance().deleteOrigin(origin) }
+    }
+
     /** Logged in (or signed up): the cookie into the WebView's store, nothing secret kept, the game. */
     private suspend fun enterGame(origin: String, name: String, cookie: String) {
+        // The cookie may have run out at the start (no log out seen): another account than the last one
+        // must not get the last one's waiting ticks or newest day. The same account keeps them.
+        val account = accountId(origin, name)
+        val before = settings.account()
+        if (before != account) {
+            forgetAccount(origin)
+            settings.saveAccount(account)
+        }
         FolderBackups.onLogin(getApplication(), origin, name)   // before the cookie: no backup of the wrong game
         SessionCookie.store(origin, cookie)
         settings.saveName(name)

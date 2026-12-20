@@ -20,6 +20,9 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
  * What the app remembers between starts. The login itself is the cookie in the WebView's cookie store.
  * [newsSeen]: the newest app version (code) whose release notes were shown; null on a fresh install.
  */
+/** One account: the server and the name as typed at the login (names are told apart by case there too). */
+fun accountId(origin: String, name: String): String = "$origin\n$name"
+
 data class Saved(val origin: String?, val name: String?, val newsSeen: Int?)
 
 /**
@@ -59,6 +62,7 @@ class Settings(private val context: Context) {
     private val backupGameKey = stringPreferencesKey("backup_game")
     private val backupGameFolderKey = stringPreferencesKey("backup_game_folder")
     private val backupAccountKey = stringPreferencesKey("backup_account")
+    private val accountKey = stringPreferencesKey("account")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -168,7 +172,7 @@ class Settings(private val context: Context) {
         if (it[backupGameFolderKey] == folder) it[backupGameKey] else null
     }
 
-    /** Who chose the backup folder (data/FolderBackup.kt backupAccount), null = off. */
+    /** Who chose the backup folder ([accountId]), null = off. */
     suspend fun backupAccount(): String? = context.dataStore.data.first()[backupAccountKey]
 
     /** What the page shows about the backup: folder name, newest backup's day, the last try's problem. */
@@ -209,6 +213,16 @@ class Settings(private val context: Context) {
 
     suspend fun saveServer(origin: String) {
         context.dataStore.edit { it[originKey] = origin }
+    }
+
+    /**
+     * The account whose things the phone keeps (waiting ticks, newest game day, reminders): [accountId]
+     * of the last login, null = none yet (or an app from before v0.5).
+     */
+    suspend fun account(): String? = context.dataStore.data.first()[accountKey]
+
+    suspend fun saveAccount(id: String) {
+        context.dataStore.edit { it[accountKey] = id }
     }
 
     /** The name only, never the password: next time the login form is half filled in already. */

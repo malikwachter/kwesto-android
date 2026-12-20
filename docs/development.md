@@ -123,7 +123,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 
 | Message | When | The app … |
 |---|---|---|
-| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, shows the native login |
+| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, forgets the account's things on the phone (reminders, waiting ticks, newest game day, the page's stored state), shows the native login. A login with another account (`accountId`: server and name) than the last one forgets them too, for a cookie that simply ran out before the start |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
 | `scheme` | the page shows or changes its color scheme (`html[data-theme]`, e.g. `glut`; also on older servers, nothing without the attribute) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
 | `download` | the page saves a file (the game export) | asks where to save it |
@@ -218,8 +218,9 @@ the switches per kind in its ⚙); the app knows no game rule.
 - **Permission** (Android 13+): asked once, when the game shows and the server has reminders. After
   a "no" only through ⚙ → "Advanced" (Android's settings). With notifications allowed, the app asks
   once more for exact alarms (`ExactAlarmDialog`: Android has no dialog for it, only a settings page).
-- **Logged out (401)** or a server without reminders (404): nothing kept, no alarm, no asking until
-  the next login.
+- **Logged out (401 `error.login_required`)** or a server without reminders (404 `error.not_found`): nothing kept,
+  no alarm, no asking until the next login. Only the server's own JSON counts: a 404 or 401 from a proxy
+  in front of it (while the server restarts) is "failed", the plan stays and is tried again later.
 - Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
   `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
   (done %, streak, boss HP without its name: boss names live in the page; no "later", it is news).
@@ -434,7 +435,7 @@ Once a day the app saves the game with its settings (`POST /api/export` with `"s
 - What the page gets in `capabilities`: `backup: {folder, last, problem}`. `folder` null = off, `last` = the game day of the newest file written.
 - A new game (dev-mode reset, an import: the server's `game` in the export answer changes, servers from v0.11) must not push the old game's backups out: before its first backup, the old auto files are renamed to `kwesto-<day>-earlier-game.json` (a second one that day `-earlier-game-2.json`), which the cleanup never touches. A folder app that can't rename: nothing is written, `problem: "failed"`. The last backup's `game` is kept in the settings with its folder (also after "off"): a folder whose game the app doesn't know but which already holds auto files counts as a new game too (`isNewGame`). No `game` (older server): as before.
 - A game whose clock runs ahead (`account.time_offset` ≠ 0 in the file, dev mode time travel) gets no backup, `problem: "test_time"`: its future days in the names would count as the newest and push the real ones out.
-- The folder belongs to the server and account name that chose it (`backupAccount`). A log out or a login that ran out only pauses it (no cookie, nothing happens); the same account's next login carries on, another account's login turns it off (`FolderBackups.onLogin`, before the cookie is stored). The files stay.
+- The folder belongs to the server and account name that chose it (`accountId`). A log out or a login that ran out only pauses it (no cookie, nothing happens); the same account's next login carries on, another account's login turns it off (`FolderBackups.onLogin`, before the cookie is stored). The files stay.
 - The export can be large: its own limit `EXPORT_MAX` (6 million characters, the server takes up to 5 MB on import) instead of the 100 000 of all other answers.
 
 ## Sign-up (needs a server that offers it)

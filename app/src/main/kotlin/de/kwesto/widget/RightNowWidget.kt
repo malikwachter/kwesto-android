@@ -196,7 +196,8 @@ class RightNowWidgetReceiver : GlanceAppWidgetReceiver() {
 class CheckQuestAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val quest = parameters[QUEST] ?: return
-        RightNowWidget.check(context, quest, parameters[DAY])
+        // Glance takes no null: a list without a game day comes as "", which is "none" (today's) again.
+        RightNowWidget.check(context, quest, parameters[DAY]?.takeIf { it.isNotEmpty() })
     }
 }
 

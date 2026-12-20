@@ -118,11 +118,11 @@ class FolderBackupTest {
     }
 
     @Test
-    fun theFolderBelongsToServerAndName() {
-        val mine = backupAccount("https://kwesto.example.org", "hero")
-        assertEquals(mine, backupAccount("https://kwesto.example.org", "hero"))
-        assertFalse(mine == backupAccount("https://kwesto.example.org", "other"))
-        assertFalse(mine == backupAccount("https://other.example.org", "hero"))
+    fun anAccountIsServerAndName() {
+        val mine = accountId("https://kwesto.example.org", "hero")
+        assertEquals(mine, accountId("https://kwesto.example.org", "hero"))
+        assertFalse(mine == accountId("https://kwesto.example.org", "other"))
+        assertFalse(mine == accountId("https://other.example.org", "hero"))
     }
 
     @Test

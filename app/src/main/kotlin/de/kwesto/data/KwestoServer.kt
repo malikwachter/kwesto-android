@@ -214,8 +214,11 @@ class KwestoServer(private val userAgent: String) {
             val response = request("$origin/api/widget" + widgetQuery(home, hero, boss), body = null, cookie = cookie, quick = true)
             when {
                 response.status == 200 && response.json != null -> ReminderFetch.Ok(response.text)
-                response.status == 401 -> ReminderFetch.LoggedOut
-                response.status == 404 -> ReminderFetch.Unsupported   // a server older than v0.8
+                // Only the server's own JSON answer counts: a proxy in front of it may answer 404 or 401
+                // by itself while the server restarts (an update at night), and that must not end the
+                // reminders. The server has sent these keys since its first version.
+                response.status == 401 && response.error == "error.login_required" -> ReminderFetch.LoggedOut
+                response.status == 404 && response.error == "error.not_found" -> ReminderFetch.Unsupported   // older than v0.8
                 else -> ReminderFetch.Failed
             }
         } catch (_: IOException) {   // offline, timeout, certificate (SSLException is one too)

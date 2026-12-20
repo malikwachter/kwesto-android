@@ -21,7 +21,7 @@ import de.kwesto.data.ExportFile
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.Settings
 import de.kwesto.data.autoBackupName
-import de.kwesto.data.backupAccount
+import de.kwesto.data.accountId
 import de.kwesto.data.backupsToDelete
 import de.kwesto.data.isNewGame
 import de.kwesto.data.renamesForNewGame
@@ -57,7 +57,7 @@ object FolderBackups {
             .onFailure { debug("folder: no lasting permission"); return }
         if (old != null && old != folder.toString()) release(context, old)
         val saved = Settings(context).load()
-        val account = if (saved.origin != null && saved.name != null) backupAccount(saved.origin, saved.name) else null
+        val account = if (saved.origin != null && saved.name != null) accountId(saved.origin, saved.name) else null
         Settings(context).saveBackupFolder(folder.toString(), withContext(Dispatchers.IO) { folderName(context, folder) }, account)
         val request = PeriodicWorkRequestBuilder<FolderBackupWorker>(HOURS_BETWEEN, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
@@ -77,7 +77,7 @@ object FolderBackups {
     /** A login: another account than the folder's switches the backup off (its game is not this folder's). */
     suspend fun onLogin(context: Context, origin: String, name: String) {
         val settings = Settings(context)
-        if (settings.backupFolder() != null && settings.backupAccount() != backupAccount(origin, name)) stop(context)
+        if (settings.backupFolder() != null && settings.backupAccount() != accountId(origin, name)) stop(context)
     }
 
     suspend fun run(context: Context) = running.withLock {
