@@ -13,8 +13,12 @@ import org.json.JSONObject
 /**
  * [threatenedHits]: the quests still open today that would attack in tonight's battle. [battleAt]: the
  * phone's time of that battle, null on a pause day or once today is closed (no battle tonight any more).
+ * [paused]: today is a pause day (`paused`, servers before it: false), so the widget says so like the
+ * widget "right now" instead of "no battle tonight".
  */
-data class BossCard(val key: String, val hp: Int, val hpMax: Int, val threatenedHits: Int, val battleAt: Long?)
+data class BossCard(
+    val key: String, val hp: Int, val hpMax: Int, val threatenedHits: Int, val battleAt: Long?, val paused: Boolean = false,
+)
 
 /** The server's `boss`. Missing values count as 0: an odd answer never breaks the widget. [receivedAt]: the phone's clock. */
 internal fun parseBoss(json: JSONObject, receivedAt: Long): BossCard? {
@@ -29,6 +33,7 @@ internal fun parseBoss(json: JSONObject, receivedAt: Long): BossCard? {
         } else {
             null
         },
+        paused = json.optBoolean("paused", false),
     )
 }
 

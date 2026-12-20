@@ -232,6 +232,7 @@ private fun ColumnScope.NoBoss(layout: HeroLayout, c: KwestoColors) {
 }
 
 private fun statusText(context: Context, boss: BossCard): String = when {
+    boss.paused -> context.getString(R.string.remind_sticky_paused)   // the same words as "right now"
     boss.battleAt == null -> context.getString(R.string.boss_no_battle)
     boss.threatenedHits > 0 -> context.resources.getQuantityString(R.plurals.boss_hits, boss.threatenedHits, boss.threatenedHits)
     else -> context.getString(R.string.boss_no_hits)
