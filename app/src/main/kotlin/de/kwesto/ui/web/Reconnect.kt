@@ -1,0 +1,149 @@
+package de.kwesto.ui.web
+
+import android.webkit.WebView
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import de.kwesto.R
+import de.kwesto.data.CheckResult
+import de.kwesto.data.KwestoServer
+import de.kwesto.data.Reach
+import de.kwesto.data.offlineRetryDelay
+import de.kwesto.data.queueDoneScript
+import de.kwesto.reminders.CheckQueueing
+import de.kwesto.ui.theme.Kwesto
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/*
+ * Pull to refresh over the game, and finding the server again while offline: the moving parts
+ * around GameScreen's WebView (the rules are in data/Offline.kt, the ticks in data/CheckQueue.kt).
+ */
+
+/** Whether pulling down may reload the page where the finger is ("pull" from PAGE_SCRIPT). Plain, read by the view. */
+internal class PullGate {
+    var ok = true
+}
+
+/** The game's link to the server, as the app sees it. Compose state: the bars and the card follow it. */
+internal class Connection {
+    /** Can the server be reached ("reach" from the page)? Not: the offline bar shows. */
+    var reach by mutableStateOf(Reach(ok = true))
+
+    /** The page itself didn't load (onReceivedError for the main frame). */
+    var loadFailed by mutableStateOf(false)
+
+    /**
+     * No game to show: the page didn't load, or it did (the service worker's copy) but never got an
+     * answer from the server, so it is an empty frame. Then the app's card shows instead.
+     */
+    val noGame: Boolean get() = loadFailed || (!reach.ok && reach.since == null)
+}
+
+/** The pull-to-refresh layout holding the WebView ([view], put on the screen) and "Try again" for the error card. */
+internal class PullRefresh(val view: SwipeRefreshLayout, val tryAgain: () -> Unit)
+
+/**
+ * Wraps [webView] in pull to refresh and keeps looking for the server while it can't be reached.
+ * [rendererStopped]: the WebView's process died for good, then nothing is sent into it.
+ */
+@Composable
+internal fun rememberPullRefresh(
+    origin: String,
+    webView: WebView,
+    connection: Connection,
+    pullGate: PullGate,
+    rendererStopped: () -> Boolean,
+): PullRefresh {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val stopped by rememberUpdatedState(rendererStopped)
+
+    // Pull to refresh: the page loads again. Not where pulling down means something else in the page
+    // (a popup, the battle, a box that scrolls itself: PullGate) or while the page isn't at its top.
+    val swipe = remember(webView) {
+        SwipeRefreshLayout(context).apply {
+            addView(webView)
+            setOnChildScrollUpCallback { _, _ -> webView.canScrollVertically(-1) || !pullGate.ok }
+        }
+    }
+    val colors = Kwesto.colors
+    LaunchedEffect(swipe, colors) {
+        swipe.setColorSchemeColors(colors.gold.toArgb())
+        swipe.setProgressBackgroundColorSchemeColor(colors.panel.toArgb())
+    }
+
+    // Offline: is the server back? Only then the page loads again: a reload without it would replace
+    // the shown page with an error. With a popup open only the page's own check runs (nothing typed is
+    // lost). False: still unreachable.
+    val server = remember { KwestoServer(appUserAgent(context)) }
+    suspend fun backOnline(): Boolean {
+        if (server.check(origin) is CheckResult.Unreachable || stopped()) return false
+        // Waiting ticks first. Their answers reach the page (kwestoQueueDone), which then loads the game
+        // itself: a reload now would lose the messages it shows for them.
+        if (!connection.noGame && CheckQueueing.send(context) > 0) {
+            webView.evaluateJavascript(PROBE_SCRIPT, null)
+            swipe.isRefreshing = false
+            connection.reach = Reach(ok = true)
+            return true
+        }
+        if (connection.noGame) {
+            connection.loadFailed = false
+            webView.reload()
+        } else {
+            webView.evaluateJavascript("globalThis.__kwestoCovered?.() === true") { covered ->
+                if (covered == "true") {
+                    webView.evaluateJavascript(PROBE_SCRIPT, null)
+                    swipe.isRefreshing = false
+                } else {
+                    webView.reload()
+                }
+            }
+        }
+        connection.reach = Reach(ok = true)
+        return true
+    }
+    // Pulling or "Try again" while offline asks the server first; still nothing: the page stays as it is.
+    fun tryAgain() {
+        scope.launch {
+            if (!backOnline()) {
+                swipe.isRefreshing = false
+                toast(context, R.string.still_offline)
+            }
+        }
+    }
+    swipe.setOnRefreshListener { if (connection.reach.ok && !connection.noGame) webView.reload() else tryAgain() }
+    // By itself now and then, while the game is in front.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(webView, connection.reach.ok, connection.loadFailed) {
+        if (connection.reach.ok && !connection.loadFailed) return@LaunchedEffect
+        var attempt = 0
+        while (true) {
+            delay(offlineRetryDelay(attempt++))
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+            if (backOnline()) return@LaunchedEffect
+        }
+    }
+    // What came of the waiting ticks, into the shown page (its "waiting for sync" marks go).
+    LaunchedEffect(webView) {
+        CheckQueueing.results.collect { (check, result) ->
+            if (!stopped()) webView.evaluateJavascript(queueDoneScript(check, result), null)
+        }
+    }
+    // The WebView's own error page ("Webpage not available") stays hidden behind the app's card.
+    // Not removed: pulling down on it still works.
+    val noGame = connection.noGame
+    LaunchedEffect(webView, noGame) { webView.alpha = if (noGame) 0f else 1f }
+    return PullRefresh(swipe, ::tryAgain)
+}
