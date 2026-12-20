@@ -50,11 +50,13 @@ object CheckQueueing {
         val kept = settings.loadReminders()
         val refusal = queueRefusal(day, dayClock(kept.text, kept.receivedAt), System.currentTimeMillis(), settings.newestDay())
         if (refusal != null) {
+            Reminding.debug("queue: tick refused, $refusal")
             sent.tryEmit(QueuedCheck(quest, day) to QueueSend.Refused(refusal))
             return refusal
         }
         settings.editQueue { queueWith(it, QueuedCheck(quest, day)) }
         settings.saveNewestDay(day)
+        Reminding.debug("queue: tick waits, ${settings.loadQueue().size} waiting")
         schedule(context)
         return null
     }
@@ -64,12 +66,15 @@ object CheckQueueing {
         val settings = Settings(context)
         val queue = settings.loadQueue()
         if (queue.isEmpty()) return 0
-        val origin = settings.load().origin ?: return 0
-        val cookie = runCatching { SessionCookie.header(origin) }.getOrNull() ?: return 0
+        Reminding.debug("queue: sending ${queue.size}")
+        val origin = settings.load().origin ?: return 0.also { Reminding.debug("queue: no server address") }
+        val cookie = runCatching { SessionCookie.header(origin) }.getOrNull()
+            ?: return 0.also { Reminding.debug("queue: no login cookie") }
         val server = KwestoServer(appUserAgent(context))
         var answered = 0
         for (check in queue) {
             val result = server.queuedCheck(origin, cookie, check)
+            Reminding.debug("queue: answer ${(result as? QueueSend.Refused)?.error ?: result}")
             if (result == QueueSend.NoServer) break
             settings.editQueue { list -> list - check }
             sent.tryEmit(check to result)
@@ -95,6 +100,7 @@ object CheckQueueing {
 /** Started by WorkManager once there is a network: sends the waiting ticks, tries again if the server didn't answer. */
 class CheckQueueWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
+        Reminding.debug("queue: worker runs (attempt ${runAttemptCount + 1})")
         CheckQueueing.send(applicationContext)
         return if (CheckQueueing.waiting(applicationContext)) Result.retry() else Result.success()
     }

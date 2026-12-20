@@ -263,6 +263,8 @@ fun GameScreen(
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
                     "reach" -> {
                         connection.reach = reach(message)
+                        // The page reaches the server again: waiting ticks go at once (see Reminding.fetch).
+                        if (connection.reach.ok) scope.launch { if (CheckQueueing.waiting(context)) CheckQueueing.send(context) }
                         // Only the game's page itself sends this, so it is up. A cold start without network can
                         // fail once (WebView's error page) and then still come up from the service worker:
                         // the stored game then shows with the offline bar, not the error card.

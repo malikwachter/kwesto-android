@@ -344,6 +344,9 @@ object Reminding {
                 ReminderFetch.Failed -> "not reached"
             },
         )
+        // The server answers: waiting offline ticks go now, not only when WorkManager tries again (after
+        // a network came back its first try often finds no name lookup yet, the next one is a minute later).
+        if (result is ReminderFetch.Ok && CheckQueueing.waiting(context)) CheckQueueing.send(context)
         return result
     }
 
@@ -351,7 +354,7 @@ object Reminding {
      * A line in Android's log (logcat), only in the debug app: what the reminders did and when.
      * Never quest titles or the cookie, only kinds, numbers and times.
      */
-    private fun debug(text: String) {
+    internal fun debug(text: String) {
         if (BuildConfig.DEBUG) Log.i("KwestoReminders", text)
     }
 
