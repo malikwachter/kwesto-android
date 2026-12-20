@@ -44,8 +44,6 @@ fun gameDayAt(clock: DayClock?, now: Long): String? {
     return day.plusDays(1 + (now - clock.until) / DAY_MS).toString()
 }
 
-private const val DAY_MS = 24 * 60 * 60_000L
-
 /** Why a tick can't wait: the key goes to the page, which knows its text (server's i18n). */
 const val QUEUE_DAY_OVER = "error.day_over"
 

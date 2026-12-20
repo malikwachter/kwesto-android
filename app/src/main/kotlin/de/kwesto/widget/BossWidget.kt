@@ -45,7 +45,7 @@ import de.kwesto.data.encounterDaysLeft
 import de.kwesto.data.encounterSprite
 import de.kwesto.data.heroLayout
 import de.kwesto.data.schemeOrDefault
-import de.kwesto.reminders.Notifications
+import de.kwesto.reminders.Notices
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.KwestoColors
@@ -268,4 +268,4 @@ private val BOSS_NAMES = mapOf(
 
 /** "Räuber wartet", the same words as the encounter's notification. */
 private fun encounterWaits(context: Context, key: String): String =
-    Notifications.encounterTitle(context, key)
+    Notices.encounterTitle(context, key)

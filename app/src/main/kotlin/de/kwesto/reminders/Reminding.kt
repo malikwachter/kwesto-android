@@ -107,7 +107,7 @@ object Reminding {
         settings.editLater { emptyList() }
         settings.saveGoalNotified(null)
         settings.saveEncounterNotified(null)
-        Notifications.encounterGone(context)
+        Notices.encounterGone(context)
         Notifications.sticky(context, null, 0)
         redrawWidgets(context, freshList = true)   // logged out: the widgets show "Open the game"
     }
@@ -274,7 +274,7 @@ object Reminding {
      */
     private suspend fun newBadges(context: Context, answer: ReminderAnswer) {
         val news = answer.badges ?: return
-        if (gameInFront || !Notifications.badges(context, news)) return
+        if (gameInFront || !Notices.badges(context, news)) return
         val origin = Settings(context).load().origin ?: return
         val seen = withTimeoutOrNull(SEEN_WAIT) {
             try {
@@ -295,7 +295,7 @@ object Reminding {
      */
     private suspend fun goalReached(context: Context, settings: Settings, answer: ReminderAnswer) {
         val step = goalStep(answer.goal, settings.goalNotified(), quiet = gameInFront)
-        if (step.show && !Notifications.goal(context, answer.goal!!)) return
+        if (step.show && !Notices.goal(context, answer.goal!!)) return
         settings.saveGoalNotified(step.keep)
     }
 
@@ -306,8 +306,8 @@ object Reminding {
      */
     private suspend fun encounterWaits(context: Context, settings: Settings, answer: ReminderAnswer) {
         val step = encounterStep(answer.encounter, settings.encounterNotified(), quiet = gameInFront)
-        if (step.remove) Notifications.encounterGone(context)
-        if (step.show && !Notifications.encounter(context, answer.encounter!!)) return
+        if (step.remove) Notices.encounterGone(context)
+        if (step.show && !Notices.encounter(context, answer.encounter!!)) return
         settings.saveEncounterNotified(step.keep)
     }
 

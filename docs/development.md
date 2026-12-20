@@ -60,6 +60,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/lock/AppLockGate.kt` | app lock while the app runs: locked or not, the page's switch, Android's unlock dialog (`Unlocker`) | – |
 | `…/ui/lock/LockScreen.kt` | the lock screen over the game | lock screen look |
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
+| `…/ui/web/Bridge.kt` | the page's messages to the app (one `when` over `type`, table below) and what they may change on the screen (`BridgeHost`) | a new bridge message |
 | `…/ui/web/Reconnect.kt` | pull to refresh around the WebView, finding the server again while offline | when the page reloads |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
 | `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
@@ -81,9 +82,13 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/NewQuestTile.kt` | the Quick Settings tile "New quest" | – |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
-| `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off | when a reminder shows |
+| `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off, "later" | when a reminder shows |
+| `…/data/Sticky.kt` | the lasting list "right now" (`Sticky`, `StickyItem`, `DayDone`): reading it, `viewOf`, its wake-ups, the day bar | what the lasting display shows when |
+| `…/data/Time.kt` | `MINUTE_MS`, `HOUR_MS`, `DAY_MS`: lengths of time in one place | never write them out again |
 | `…/reminders/Reminding.kt` | reminders: asking every few hours (WorkManager), the one alarm, start and stop | timing |
-| `…/reminders/Notifications.kt` | reminders: channels in groups, the texts of each kind, lock screen version, Android's settings | new kinds, wording order |
+| `…/reminders/Notifications.kt` | reminders: channels in groups, showing a reminder with its buttons, lock screen version, Android's settings | new kinds |
+| `…/reminders/ReminderTexts.kt` | the words of each reminder kind (`ReminderTexts`) and the calendar's names | wording order |
+| `…/reminders/Notices.kt` | one-off notices: new badges, goal reward, encounter (with the encounters' names) | a new notice |
 | `…/reminders/StickyNotification.kt` | the lasting display "right now": its lines, celebration, day bar (Android 16) or list, status bar chip | wording, colors of the bar |
 | `…/reminders/ReminderWorker.kt`, `ReminderReceiver.kt` | reminders: the background job, the alarm, the "done" button and the phone's restart | – |
 | `…/data/RightNow.kt` | the window "right now": when it opens, groups, row times and stripes, the XP badge | what a row shows |
@@ -235,7 +240,7 @@ the switches per kind in its ⚙); the app knows no game rule.
   Kinds the server may add later are left out.
 - **Lasting display "right now"** (`sticky`, channel quiet, `IMPORTANCE_LOW`): an ongoing notification
   with what to do next today. The server picks and orders the quests (`sticky.items`, groups and places),
-  the app only reads them (`Sticky`, `StickyItem`, `DayDone` in `data/Reminders.kt`) and decides the
+  the app only reads them (`Sticky`, `StickyItem`, `DayDone` in `data/Sticky.kt`) and decides the
   mood at the moment (`stickyView`, also offline from the kept answer): **open** (the first line as
   title, the second and "and 3 more" below, "Next: 21:15 …" when nothing presses), **celebrate** (only
   when `done.quests == done.of > 0`: quests, XP and gold, good deeds, streak, boss tomorrow),

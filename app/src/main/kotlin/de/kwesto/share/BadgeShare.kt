@@ -1,5 +1,6 @@
 package de.kwesto.share
 
+import de.kwesto.data.DAY_MS
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -118,7 +119,7 @@ object BadgeShare {
      */
     fun intent(context: Context, badge: NewBadge): Intent {
         val folder = File(context.cacheDir, "share").apply { mkdirs() }
-        val week = System.currentTimeMillis() - 7 * 24 * 60 * 60_000L
+        val week = System.currentTimeMillis() - 7 * DAY_MS
         folder.listFiles()?.filter { it.lastModified() < week }?.forEach { it.delete() }
         val file = File(folder, "badge-${badge.key.filter(Char::isLetterOrDigit)}-${badge.step}-${badge.tier}.png")
         file.outputStream().use { card(context, badge).compress(Bitmap.CompressFormat.PNG, 100, it) }
