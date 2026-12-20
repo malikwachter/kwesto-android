@@ -1,0 +1,3 @@
+Offline fixes.
+- Opening the app without network shows the last game instead of an error
+- Quests ticked offline are sent as soon as the server answers again
