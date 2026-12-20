@@ -12,7 +12,11 @@ import org.json.JSONObject
  *   something of the player's) are never touched: the "-auto" in the name is what marks ours.
  * - A new game (dev-mode reset, an import: the server's `game` changes) must not push the old game's
  *   backups out: before the first backup of the new game, the old auto files are renamed to
- *   `kwesto-<day>-earlier-game.json`, which the cleanup never touches.
+ *   `kwesto-<day>-earlier-game.json`, which the cleanup never touches. The game is known per folder: a
+ *   folder whose last game the app doesn't know (newly chosen, or chosen again after "off") but which
+ *   already holds auto files counts as another game too, so foreign backups are never pushed out.
+ * - The folder belongs to the account that chose it ([backupAccount]). A login that ran out (or a log
+ *   out) only pauses it; the same account logging in again carries on, another one switches it off.
  * - A game whose clock runs ahead (dev mode time travel) gets no backup: its future days in the names
  *   would count as the newest and push the real ones out.
  */
@@ -40,15 +44,26 @@ fun renamesForNewGame(names: List<String>): Map<String, String> {
     }
 }
 
-/** Has the game changed since the last backup? Not known on either side (first backup, older server): no. */
-fun gameChanged(before: String?, now: String?): Boolean = before != null && now != null && before != now
+/**
+ * Does today's backup start a new game in this folder? [known]: the game of the last backup written
+ * into this same folder (null = none the app knows of), [now] the server's game, [names] the folder's
+ * files. An older server says no game: then never (it can't be told).
+ */
+fun isNewGame(known: String?, now: String?, names: Collection<String>): Boolean = when {
+    now == null -> false
+    known != null -> known != now
+    else -> names.any { AUTO_NAME.matches(it) }
+}
+
+/** Who a backup folder belongs to: the server and the account name (as typed at the login). */
+fun backupAccount(origin: String, name: String): String = "$origin\n$name"
 
 /**
  * Of the names in the folder, the app's own backups that go: all but the [keep] newest.
  * The day is in the name as YYYY-MM-DD, so sorting the names sorts the days.
  */
-fun backupsToDelete(names: List<String>, keep: Int = BACKUP_KEEP): List<String> =
-    names.filter { AUTO_NAME.matches(it) }.sortedDescending().drop(keep)
+fun backupsToDelete(names: Collection<String>, keep: Int = BACKUP_KEEP): List<String> =
+    names.filter { AUTO_NAME.matches(it) }.distinct().sortedDescending().drop(keep)
 
 /**
  * The server's export (`POST /api/export`): the file's [text] and the game [day] it belongs to, [game]

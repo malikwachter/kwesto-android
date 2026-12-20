@@ -57,6 +57,8 @@ class Settings(private val context: Context) {
     private val backupLastKey = stringPreferencesKey("backup_last")
     private val backupProblemKey = stringPreferencesKey("backup_problem")
     private val backupGameKey = stringPreferencesKey("backup_game")
+    private val backupGameFolderKey = stringPreferencesKey("backup_game_folder")
+    private val backupAccountKey = stringPreferencesKey("backup_account")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -158,8 +160,16 @@ class Settings(private val context: Context) {
     /** The folder of the daily backup (backup/FolderBackups.kt): its address (a SAF tree URI), null = off. */
     suspend fun backupFolder(): String? = context.dataStore.data.first()[backupFolderKey]
 
-    /** The server's `game` of the last backup written (data/FolderBackup.kt gameChanged), null = not known. */
-    suspend fun backupGame(): String? = context.dataStore.data.first()[backupGameKey]
+    /**
+     * The server's `game` of the last backup written into [folder] (data/FolderBackup.kt isNewGame),
+     * null = none known there. Kept after "off": choosing the same folder again knows its game.
+     */
+    suspend fun backupGame(folder: String): String? = context.dataStore.data.first().let {
+        if (it[backupGameFolderKey] == folder) it[backupGameKey] else null
+    }
+
+    /** Who chose the backup folder (data/FolderBackup.kt backupAccount), null = off. */
+    suspend fun backupAccount(): String? = context.dataStore.data.first()[backupAccountKey]
 
     /** What the page shows about the backup: folder name, newest backup's day, the last try's problem. */
     suspend fun backupState(): BackupState = context.dataStore.data.first().let {
@@ -167,25 +177,28 @@ class Settings(private val context: Context) {
         else BackupState(it[backupNameKey].orEmpty(), it[backupLastKey], BackupProblem.of(it[backupProblemKey]))
     }
 
-    /** A new folder: nothing written there yet, no problem. null = backup off. */
-    suspend fun saveBackupFolder(uri: String?, name: String?) {
+    /** A new folder of [account]: nothing written there yet, no problem. null = backup off. */
+    suspend fun saveBackupFolder(uri: String?, name: String?, account: String? = null) {
         context.dataStore.edit {
             if (uri == null) it.remove(backupFolderKey) else it[backupFolderKey] = uri
             if (name == null) it.remove(backupNameKey) else it[backupNameKey] = name
+            if (uri == null || account == null) it.remove(backupAccountKey) else it[backupAccountKey] = account
             it.remove(backupLastKey)
             it.remove(backupProblemKey)
-            if (uri == null) it.remove(backupGameKey)   // off (or logged out): the next one may be another account
         }
     }
 
     /**
      * After a try: [last] the day just written (null = nothing written, the old day stays), [problem] or
-     * none, [game] the written backup's game (null = the old one stays).
+     * none, [game] the game just written into [folder] (null = the old one stays).
      */
-    suspend fun saveBackupResult(last: String?, problem: BackupProblem?, game: String? = null) {
+    suspend fun saveBackupResult(last: String?, problem: BackupProblem?, game: String? = null, folder: String? = null) {
         context.dataStore.edit {
             if (last != null) it[backupLastKey] = last
-            if (game != null) it[backupGameKey] = game
+            if (game != null && folder != null) {
+                it[backupGameKey] = game
+                it[backupGameFolderKey] = folder
+            }
             if (problem == null) it.remove(backupProblemKey) else it[backupProblemKey] = problem.key
         }
     }

@@ -330,7 +330,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             SessionCookie.clear(origin)
             Reminding.stop(getApplication())   // logged out: no reminders, nothing of the account kept
-            FolderBackups.stop(getApplication())   // nor backups: the next login may be another account
+            // Backups stay: they wait for a login, the same account carries on, another stops them (enterGame).
             settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
             settings.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
             // The page's stored game state too (its service worker keeps it for offline starts): the page
@@ -346,6 +346,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Logged in (or signed up): the cookie into the WebView's store, nothing secret kept, the game. */
     private suspend fun enterGame(origin: String, name: String, cookie: String) {
+        FolderBackups.onLogin(getApplication(), origin, name)   // before the cookie: no backup of the wrong game
         SessionCookie.store(origin, cookie)
         settings.saveName(name)
         _login.update { it.withoutSecrets().copy(busy = false, mode = LoginState.Mode.LOGIN) }

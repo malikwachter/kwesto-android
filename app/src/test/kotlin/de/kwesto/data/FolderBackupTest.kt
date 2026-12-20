@@ -98,11 +98,31 @@ class FolderBackupTest {
     }
 
     @Test
-    fun onlyAKnownChangeIsANewGame() {
-        assertTrue(gameChanged("a", "b"))
-        assertFalse(gameChanged("a", "a"))
-        assertFalse(gameChanged(null, "a"))   // the first backup
-        assertFalse(gameChanged("a", null))   // an older server says nothing
+    fun aNewGameIsKnownPerFolder() {
+        val auto = listOf("kwesto-2026-12-19-auto.json", "notes.txt")
+        assertTrue(isNewGame("a", "b", auto))
+        assertFalse(isNewGame("a", "a", auto))
+        assertFalse(isNewGame("a", null, auto))   // an older server says nothing
+        assertFalse(isNewGame(null, null, auto))
+        // nothing known in this folder (new, or chosen again after "off"): its auto files are another game's
+        assertTrue(isNewGame(null, "a", auto))
+        assertFalse(isNewGame(null, "a", listOf("notes.txt", "kwesto-2026-12-19-earlier-game.json")))   // nothing to keep apart
+    }
+
+    @Test
+    fun todaysNameTwiceStillKeepsSevenDays() {
+        // a second run on one game day: today's file is already in the folder and is added again
+        val days = (14..20).map { autoBackupName("2026-12-$it") }
+        assertEquals(emptyList<String>(), backupsToDelete(days + autoBackupName("2026-12-20")))
+        assertEquals(listOf(autoBackupName("2026-12-13")), backupsToDelete(listOf(autoBackupName("2026-12-13")) + days + days.last()))
+    }
+
+    @Test
+    fun theFolderBelongsToServerAndName() {
+        val mine = backupAccount("https://kwesto.example.org", "hero")
+        assertEquals(mine, backupAccount("https://kwesto.example.org", "hero"))
+        assertFalse(mine == backupAccount("https://kwesto.example.org", "other"))
+        assertFalse(mine == backupAccount("https://other.example.org", "hero"))
     }
 
     @Test

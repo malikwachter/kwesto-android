@@ -21,8 +21,9 @@ import de.kwesto.data.ExportFile
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.Settings
 import de.kwesto.data.autoBackupName
+import de.kwesto.data.backupAccount
 import de.kwesto.data.backupsToDelete
-import de.kwesto.data.gameChanged
+import de.kwesto.data.isNewGame
 import de.kwesto.data.renamesForNewGame
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
@@ -41,7 +42,8 @@ import java.util.concurrent.TimeUnit
  *
  * - [choose]: a folder was picked: keep it, one backup right away, then once a day.
  * - [run]: one backup (WorkManager, only with a network). Logged out or no answer: nothing happens.
- * - [stop]: off (or logged out): no more backups, the files stay where they are.
+ * - [stop]: off (or another account logged in, [onLogin]): no more backups, the files stay where they are.
+ *   A log out alone stops nothing: [run] finds no login and waits, the same account carries on.
  */
 object FolderBackups {
     private const val WORK = "folder-backup"
@@ -54,7 +56,9 @@ object FolderBackups {
         runCatching { context.contentResolver.takePersistableUriPermission(folder, flags) }
             .onFailure { debug("folder: no lasting permission"); return }
         if (old != null && old != folder.toString()) release(context, old)
-        Settings(context).saveBackupFolder(folder.toString(), withContext(Dispatchers.IO) { folderName(context, folder) })
+        val saved = Settings(context).load()
+        val account = if (saved.origin != null && saved.name != null) backupAccount(saved.origin, saved.name) else null
+        Settings(context).saveBackupFolder(folder.toString(), withContext(Dispatchers.IO) { folderName(context, folder) }, account)
         val request = PeriodicWorkRequestBuilder<FolderBackupWorker>(HOURS_BETWEEN, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
@@ -68,6 +72,12 @@ object FolderBackups {
         val settings = Settings(context)
         settings.backupFolder()?.let { release(context, it) }
         settings.saveBackupFolder(null, null)
+    }
+
+    /** A login: another account than the folder's switches the backup off (its game is not this folder's). */
+    suspend fun onLogin(context: Context, origin: String, name: String) {
+        val settings = Settings(context)
+        if (settings.backupFolder() != null && settings.backupAccount() != backupAccount(origin, name)) stop(context)
     }
 
     suspend fun run(context: Context) = running.withLock {
@@ -87,28 +97,29 @@ object FolderBackups {
             is ExportFetch.Ok -> {
                 val file = fetched.file
                 if (file.ahead) return@withLock settings.saveBackupResult(null, BackupProblem.TEST_TIME).also { debug("clock ahead: skipped") }
-                val newGame = gameChanged(settings.backupGame(), file.game)
-                val problem = withContext(Dispatchers.IO) { write(context, folder, file, newGame) }
-                settings.saveBackupResult(if (problem == null) file.day else null, problem, if (problem == null) file.game else null)
+                val known = settings.backupGame(folder.toString())
+                val problem = withContext(Dispatchers.IO) { write(context, folder, file, known) }
+                settings.saveBackupResult(if (problem == null) file.day else null, problem, if (problem == null) file.game else null, folder.toString())
                 debug(if (problem == null) "written for ${fetched.file.day}" else "not written: ${problem.key}")
             }
             ExportFetch.Failed -> settings.saveBackupResult(null, BackupProblem.FAILED).also { debug("server: no usable file") }
-            // Logged out (the next login stops it anyway) or no answer: quiet, tomorrow is the next try.
+            // Logged out (the same account's next login carries on, another's stops it) or no answer: quiet, tomorrow is the next try.
             ExportFetch.LoggedOut, ExportFetch.NoAnswer -> debug("server: $fetched")
         }
     }
 
     /**
      * Writes the day's file (over the same day's older one), then removes the oldest of the app's own files.
-     * [newGame]: first the old game's files get names the cleanup leaves alone (data/FolderBackup.kt).
+     * [known]: the game last written here. A new game: first the old game's files get names the cleanup
+     * leaves alone (data/FolderBackup.kt isNewGame).
      * A folder app that can't rename: nothing is written (the old game's files would go), the page shows "failed".
      */
-    private fun write(context: Context, tree: Uri, file: ExportFile, newGame: Boolean): BackupProblem? {
+    private fun write(context: Context, tree: Uri, file: ExportFile, known: String?): BackupProblem? {
         val resolver = context.contentResolver
         return try {
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             var children = children(context, tree) ?: return BackupProblem.FOLDER_GONE
-            if (newGame) {
+            if (isNewGame(known, file.game, children.keys)) {
                 for ((old, new) in renamesForNewGame(children.keys.toList())) {
                     DocumentsContract.renameDocument(resolver, children.getValue(old), new) ?: return BackupProblem.FAILED
                 }
@@ -121,7 +132,7 @@ object FolderBackups {
                 ?: return BackupProblem.FAILED
             // "wt": write over the whole file, a shorter text must not leave the old end behind.
             resolver.openOutputStream(target, "wt")?.use { it.write(file.text.toByteArray()) } ?: return BackupProblem.FAILED
-            for (old in backupsToDelete(children.keys.toList() + name)) {
+            for (old in backupsToDelete(children.keys + name)) {
                 val uri = children[old] ?: continue
                 try {
                     DocumentsContract.deleteDocument(resolver, uri)
