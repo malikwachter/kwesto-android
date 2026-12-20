@@ -131,6 +131,11 @@ class Settings(private val context: Context) {
         context.dataStore.edit { prefs -> newestDay(prefs[newestDayKey], day)?.let { prefs[newestDayKey] = it } }
     }
 
+    /** Logged out: the next login (another account, a server with another clock) starts its own days. */
+    suspend fun forgetNewestDay() {
+        context.dataStore.edit { it.remove(newestDayKey) }
+    }
+
     /** The goal reward the app last said "enough gold" for (data/GoalReward.kt), null = none. */
     suspend fun goalNotified(): Long? = context.dataStore.data.first()[goalKey]
 
