@@ -59,7 +59,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
 | `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
-| `…/ui/web/OfflineBar.kt` | the slim bar above the game while the server can't be reached | look of the bar |
+| `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), pause day (gold) | look of the bars |
 | `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
 | `…/reminders/CheckQueueing.kt` | offline ticks: keeping, sending (WorkManager once there is a network), the answers for the page | – |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
@@ -99,6 +99,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/BadgeNews.kt` | new badges not heard of yet: reading `badges`, the seal a summary shows | – |
 | `…/data/GoalReward.kt` | the reward saved for: reading `goal`, when "enough gold" is told | when it is told again |
 | `…/data/Encounter.kt` | the waiting random encounter: reading `encounter`, when it is told and removed | when it is told |
+| `…/data/PauseDay.kt` | is today a pause day: the gold bar and the hero widget's tag | – |
 | `…/data/Calendar.kt` | today's calendar: reading `calendar`, what the morning notification names | which calendar words show |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
@@ -378,6 +379,15 @@ While the game is in front (the page shows it) a new one counts as told without 
 page's switch "Encounter waiting" (`remind_encounter`) comes as `encounter_notify` (missing: on); off,
 the encounter still comes for the boss widget, but is never told and a shown one goes. The notification
 also goes by itself at `until` (`setTimeoutAfter`), so without a network it never points at someone who left.
+
+## Pause day (best with a server from v0.10)
+
+On a pause day a slim gold bar "PAUSED TODAY · no battle" shows above the game (draft P1,
+`planung/features/pausentag-entwuerfe.html`, private), below the offline bar if both show; the hero
+widget shows a grey "PAUSE" tag (draft H1: next to ↻, in the small looks instead of the gold), the boss
+widget "Paused today". `pausedNow` (`data/PauseDay.kt`) reads the kept answer: top-level `paused`
+(always sent by servers from v0.10), else `sticky`, `home` or `boss` if one of them came. Only for the
+answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer.
 
 ## Calendar in the morning notification (needs a server from v0.10)
 

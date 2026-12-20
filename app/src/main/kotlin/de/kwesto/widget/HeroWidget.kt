@@ -46,6 +46,7 @@ import de.kwesto.data.HeroLayout
 import de.kwesto.data.Settings
 import de.kwesto.data.heroCompactOf
 import de.kwesto.data.heroLayout
+import de.kwesto.data.pausedNow
 import de.kwesto.data.petSprite
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.reminders.Reminding
@@ -79,12 +80,13 @@ class HeroWidget : GlanceAppWidget() {
             val size = LocalSize.current
             val layout = heroLayout(size.width.value, size.height.value)
             val hero = kept.answer?.hero
+            val paused = pausedNow(kept, System.currentTimeMillis())   // the "PAUSE" tag (draft H1)
             Frame(colors, GlanceModifier.clickable(openGame(LocalContext.current, "today"))) {
                 when {
                     hero == null -> NoHero(layout, colors)
-                    layout == HeroLayout.FULL -> Full(hero, colors)
-                    layout == HeroLayout.WIDE -> Wide(hero, compact, colors)
-                    else -> Tile(hero, compact, colors)
+                    layout == HeroLayout.FULL -> Full(hero, paused, colors)
+                    layout == HeroLayout.WIDE -> Wide(hero, compact, paused, colors)
+                    else -> Tile(hero, compact, paused, colors)
                 }
             }
         }
@@ -132,13 +134,17 @@ class HeroWidgetReceiver : GlanceAppWidgetReceiver() {
 
 /** H2: "HERO · LV 12" with ↻, the stage with hero and pet, then HP, XP and gold. */
 @Composable
-private fun ColumnScope.Full(hero: HeroCard, c: KwestoColors) {
+private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, c: KwestoColors) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             context.getString(R.string.hero_widget_title, hero.level), GlanceModifier.defaultWeight(),
             style = text(c.gold, 13, bold = true), maxLines = 1,
         )
+        if (paused) {
+            PauseTag(c)
+            Spacer(GlanceModifier.width(6.dp))
+        }
         Box(GlanceModifier.background(c.border).padding(2.dp).clickable(actionRunCallback<ReloadAction>())) {
             Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
         }
@@ -164,13 +170,13 @@ private fun ColumnScope.Full(hero: HeroCard, c: KwestoColors) {
 
 /** H1: one picture, beside it level and gold, then HP and XP with numbers. */
 @Composable
-private fun Wide(hero: HeroCard, compact: HeroCompact, c: KwestoColors) {
+private fun Wide(hero: HeroCard, compact: HeroCompact, paused: Boolean, c: KwestoColors) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         CompactSprite(hero, compact, if (compact == HeroCompact.HERO) 2 else 3, c)   // the hero is taller than a pet
         Spacer(GlanceModifier.width(8.dp))
         Column(GlanceModifier.defaultWeight()) {
-            LevelAndGold(hero, c)
+            LevelAndGold(hero, paused, c)
             Bar(context.getString(R.string.hero_hp), hero.hp, hero.hpMax, c.red, c)
             Bar(context.getString(R.string.hero_xp), hero.xp, hero.xpNeeded, c.green, c)
         }
@@ -179,9 +185,9 @@ private fun Wide(hero: HeroCard, compact: HeroCompact, c: KwestoColors) {
 
 /** H3: level and gold on top, the picture as big as it fits, two thin bars without numbers. */
 @Composable
-private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, c: KwestoColors) {
+private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, paused: Boolean, c: KwestoColors) {
     val size = LocalSize.current
-    LevelAndGold(hero, c)
+    LevelAndGold(hero, paused, c)
     Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
         // The frame and the lines above and below take about 30 dp across and 60 dp down.
         val rows = SPRITES.getValue(compactName(hero, compact))
@@ -206,11 +212,23 @@ private fun ColumnScope.NoHero(layout: HeroLayout, c: KwestoColors) {
 }
 
 @Composable
-private fun LevelAndGold(hero: HeroCard, c: KwestoColors) {
+private fun LevelAndGold(hero: HeroCard, paused: Boolean, c: KwestoColors) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(context.getString(R.string.hero_level, hero.level), GlanceModifier.defaultWeight(), style = text(c.gold, 13, bold = true), maxLines = 1)
-        Gold(hero.gold, c)
+        if (paused) PauseTag(c) else Gold(hero.gold, c)   // small looks: the tag takes the gold's place
+    }
+}
+
+/** "PAUSE" on a pause day (draft H1, planung/features/pausentag-entwuerfe.html): grey, framed. */
+@Composable
+private fun PauseTag(c: KwestoColors) {
+    Box(GlanceModifier.background(c.border).padding(2.dp)) {
+        Text(
+            LocalContext.current.getString(R.string.hero_pause_tag),
+            GlanceModifier.background(c.muted).padding(horizontal = 4.dp),
+            style = text(c.night, 9, bold = true), maxLines = 1,
+        )
     }
 }
 

@@ -27,9 +27,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -89,6 +89,8 @@ import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.notifyChange
 import de.kwesto.data.offlineRetryDelay
 import de.kwesto.data.pageInfo
+import de.kwesto.data.pauseEnds
+import de.kwesto.data.pausedNow
 import de.kwesto.data.queueDoneScript
 import de.kwesto.data.reach
 import de.kwesto.reminders.CheckQueueing
@@ -159,6 +161,16 @@ fun GameScreen(
     var rendererStopped by remember { mutableStateOf(false) }
     // Can the server be reached ("reach" from the page)? Not: the offline bar shows (data/Offline.kt).
     var reachState by remember { mutableStateOf(Reach(ok = true)) }
+    // A pause day: the gold bar shows (data/PauseDay.kt), from the kept /api/widget answer. It goes at
+    // the day change by itself (pauseTick), even before the next answer comes.
+    val kept by remember { Settings(context).remindersFlow() }.collectAsState(initial = null)
+    var pauseTick by remember { mutableLongStateOf(0L) }
+    val paused = kept?.let { pausedNow(it, maxOf(pauseTick, System.currentTimeMillis())) } ?: false
+    LaunchedEffect(kept) {
+        val end = kept?.let(::pauseEnds) ?: return@LaunchedEffect
+        delay(maxOf(0L, end - System.currentTimeMillis()))
+        pauseTick = System.currentTimeMillis()
+    }
     val pullGate = remember { PullGate() }
     // No game to show: the page didn't load, or it did (the service worker's copy) but never got an
     // answer from the server, so it is an empty frame. Then the app's card shows instead.
@@ -489,6 +501,7 @@ fun GameScreen(
     Box(Modifier.fillMaxSize().background(pageColor)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             if (!reachState.ok) OfflineBar(reachState.since, System.currentTimeMillis())
+            if (paused) PauseBar()
             if (!rendererStopped) {
                 // A new WebView (after its process died) needs a new view here too.
                 key(swipe) {
