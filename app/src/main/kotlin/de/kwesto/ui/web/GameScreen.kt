@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
-import android.util.Log
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -262,7 +261,7 @@ fun GameScreen(
                     "scheme" -> currentOnScheme(message.optString("scheme"))
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
-                    "reach" -> connection.reach = reach(message).also { debugGame("reach ok=${it.ok} since=${it.since != null}") }
+                    "reach" -> connection.reach = reach(message)
                     // A tick in the page found no server (server 0.10+): it waits in the app, or the page hears why not.
                     "queue-check" -> {
                         val check = QueuedCheck(message.optLong("id"), message.optString("day"))
@@ -530,13 +529,11 @@ private fun createWebView(
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
-            debugGame("page finished, bridge=$bridge")
             onPageDone()
             if (bridge && url != null && sameOrigin(url.toUri(), origin)) {
                 view.evaluateJavascript(PAGE_SCRIPT, null)
                 onGamePage(view)
             }
-            if (BuildConfig.DEBUG) view.evaluateJavascript(CACHE_DEBUG_SCRIPT, null)
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
@@ -545,7 +542,6 @@ private fun createWebView(
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             // Only when the page itself fails (offline the service worker usually still has it).
-            debugGame("load error main=${request.isForMainFrame} code=${error.errorCode} ${error.description} path=${request.url.path}")
             if (request.isForMainFrame) onLoadFailed(view)
         }
 
@@ -593,29 +589,6 @@ internal fun openOutside(context: Context, url: Uri) {
     } catch (_: ActivityNotFoundException) {
         toast(context, R.string.no_app_for_link)
     }
-}
-
-/**
- * Debug app only: writes into the WebView's console (logcat tag chromium, "KWDEBUG") which service
- * worker controls the page and which answers the offline store (kw-api) holds, at load, after 5 s
- * and when a new worker takes over. Only addresses, no content.
- */
-private const val CACHE_DEBUG_SCRIPT = """(() => {
-  const show = async (when) => {
-    try {
-      const names = await caches.keys();
-      const api = names.includes("kw-api") ? (await (await caches.open("kw-api")).keys()).map((r) => new URL(r.url).pathname) : [];
-      console.info("KWDEBUG " + when + " sw=" + (navigator.serviceWorker?.controller?.scriptURL || "none") + " caches=" + names.join(",") + " kw-api=" + api.join(","));
-    } catch (e) { console.info("KWDEBUG " + when + " error " + e); }
-  };
-  show("load");
-  setTimeout(() => show("5s"), 5000);
-  navigator.serviceWorker?.addEventListener("controllerchange", () => { show("takeover"); setTimeout(() => show("takeover+3s"), 3000); });
-})();"""
-
-/** A line in logcat (tag KwestoGame), only in the debug app: how the page loaded offline. No content, no cookie. */
-private fun debugGame(text: String) {
-    if (BuildConfig.DEBUG) Log.i("KwestoGame", text)
 }
 
 internal fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
