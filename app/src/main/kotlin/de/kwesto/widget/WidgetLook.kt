@@ -6,30 +6,45 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
+import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ColumnScope
+import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.FontFamily
-import androidx.glance.text.Text
 import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import de.kwesto.AppShortcuts
+import de.kwesto.R
+import de.kwesto.data.Settings
+import de.kwesto.data.barFill
+import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.SchemeShape
+import de.kwesto.ui.theme.pixelBitmap
+import de.kwesto.ui.theme.spriteColors
+import de.kwesto.ui.web.SessionCookie
 
 /*
- * The look both home screen widgets share ("right now" and "hero"): the window in the scheme's
- * shape, the text style, and a tap that opens the game.
+ * The look the home screen widgets share ("right now", "hero", "Boss & Begegnung"): the window in the
+ * scheme's shape, the text style, a tap that opens the game, the bars and the pixel pictures.
  */
 
 /** Glance takes colors as providers (day and night): the scheme is the account's, so both the same. */
@@ -41,6 +56,26 @@ internal fun text(color: Color, size: Int = 13, bold: Boolean = false, align: Te
 )
 
 internal fun openGame(context: Context, go: String): Action = actionStartActivity(AppShortcuts.innerJumpIntent(context, go))
+
+/**
+ * Is the app logged out (no server chosen, or no login cookie)? Then the widgets ask for a login
+ * instead of an empty frame (draft L1). Asked each time a widget draws: Reminding redraws them all
+ * after logging in and out.
+ */
+internal suspend fun loggedOut(context: Context): Boolean {
+    val origin = Settings(context).load().origin ?: return true
+    return runCatching { SessionCookie.header(origin) }.getOrNull() == null
+}
+
+/** Logged out (draft L1): "Not logged in" in the middle, the button "Log in" (the app opens its login). */
+@Composable
+internal fun ColumnScope.LoggedOut(c: KwestoColors) {
+    val context = LocalContext.current
+    Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+        Text(context.getString(R.string.widget_logged_out), style = text(c.muted, 13, align = TextAlign.Center))
+    }
+    GameButton(context.getString(R.string.widget_log_in), "today", c)
+}
 
 /** A gold button that opens the game at the jump [go]. */
 @Composable
@@ -91,4 +126,41 @@ internal fun Frame(c: KwestoColors, modifier: GlanceModifier = GlanceModifier, c
             }
         }
     }
+}
+
+/**
+ * One bar: [label] in front ("HP"), the numbers behind it. Without a label (the tile) it is thin and
+ * has no numbers. Glance has no boxes of any width, so the bar is Android's progress bar in a frame.
+ */
+@Composable
+internal fun Bar(label: String?, value: Int, max: Int, color: Color, c: KwestoColors) {
+    Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (label != null) Text(label, GlanceModifier.width(24.dp), style = text(c.muted, 10, bold = true))
+        Box(GlanceModifier.defaultWeight().background(c.border).padding(2.dp)) {
+            LinearProgressIndicator(
+                progress = barFill(value, max),
+                modifier = GlanceModifier.fillMaxWidth().height(if (label != null) 7.dp else 5.dp),
+                color = color.provider(), backgroundColor = c.night.provider(),
+            )
+        }
+        if (label != null) {
+            Text("$value/$max", GlanceModifier.padding(start = 4.dp), style = text(c.text, 10), maxLines = 1)
+        }
+    }
+}
+
+/**
+ * A pixel picture from sprites.js. Glance can't draw by itself (no Canvas in a widget), so the app
+ * paints the picture into a small bitmap first: exactly [dot] dp per pixel on this screen, so the
+ * launcher never has to stretch it (stretching would blur the hard pixel edges).
+ */
+@Composable
+internal fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false) {
+    val rows = ALL_SPRITES.getValue(name)
+    val density = LocalContext.current.resources.displayMetrics.density
+    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim, name), maxOf(1, (dot * density).toInt()))
+    Image(
+        ImageProvider(bitmap), contentDescription = null,
+        modifier = GlanceModifier.size((rows[0].length * dot).dp, (rows.size * dot).dp),
+    )
 }

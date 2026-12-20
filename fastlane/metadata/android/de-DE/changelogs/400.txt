@@ -1,0 +1,9 @@
+Boss, Begegnungen und offline.
+- Widget „Boss & Begegnung“: Boss von heute, drohende Treffer, Zeit bis zum Kampf
+- Benachrichtigungen für Begegnungen und eine bezahlbare Belohnung
+- Kalender in der Morgenübersicht
+- Quests offline abhaken: später gesendet, zählen für ihren Tag
+- Ziehen zum Aktualisieren, Offline-Balken, Zurück schließt Fenster des Spiels
+- Pausentag im Spiel und im Widget „Held“
+- Widgets zeigen, wenn du abgemeldet bist
+Die neuen Teile brauchen Server 0.10.

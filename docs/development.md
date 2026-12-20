@@ -57,7 +57,12 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/theme/Pixel.kt` | pixel parts: card (`pixelFrame`) and button drawn in the scheme's shape like the page's `html[data-theme]` rules, link, hero, eye; pixel art in four tones for Handheld (`toTones`, like `sprites.js`) | new pixel parts |
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
+| `…/ui/web/Reconnect.kt` | pull to refresh around the WebView, finding the server again while offline | when the page reloads |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
+| `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
+| `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), pause day (gold) | look of the bars |
+| `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
+| `…/reminders/CheckQueueing.kt` | offline ticks: keeping, sending (WorkManager once there is a network), the answers for the page | – |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
 | `…/LocalNetwork.kt` | Android 17's local network permission | – |
 | `…/CrashCatcher.kt` | catches crashes (app and WebView), writes the report | – |
@@ -80,15 +85,23 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/HomeWidget.kt` | the home screen widget "right now": what it shows (`homeState`), its lines, the header's count | when it shows what |
 | `…/widget/RightNowWidget.kt` | the home screen widget (Glance): list to check off, celebration, its receiver and tap actions | look of the widget |
 | `res/xml/right_now_widget.xml` | the widget's size and description for the launcher | first size |
-| `…/widget/WidgetLook.kt` | what both widgets share: the window in the scheme's shape, text style, "open the game" | – |
+| `…/widget/WidgetLook.kt` | what the widgets share: the window in the scheme's shape, text style, "open the game", bars, pixel pictures, the logged-out state | – |
 | `…/data/HeroWidget.kt` | the home screen widget "hero": reading `hero`, which look for which size, its setting, bars | sizes (`HERO_*`) |
 | `…/widget/HeroWidget.kt` | the widget "hero" (Glance): its three looks, pixel pictures as bitmaps, its receiver | look of the widget |
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
 | `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg), colors of a sad pet | a new pet |
+| `…/ui/theme/GameSprites.kt` | the bosses and the encounters, copied from `sprites.js`, with the visiting people's colors | a new boss or encounter |
+| `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
+| `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
+| `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
 | `…/ui/theme/Seals.kt` | the badges' wax seals copied from `sprites.js` (frame, crown, ribbons, tier colors, a symbol per badge) | a new badge |
 | `…/ui/theme/PixelBitmap.kt` | a pixel picture painted into a bitmap (widget, notification, shared picture) | – |
 | `…/data/BadgeNews.kt` | new badges not heard of yet: reading `badges`, the seal a summary shows | – |
+| `…/data/GoalReward.kt` | the reward saved for: reading `goal`, when "enough gold" is told | when it is told again |
+| `…/data/Encounter.kt` | the waiting random encounter: reading `encounter`, when it is told and removed | when it is told |
+| `…/data/PauseDay.kt` | is today a pause day: the gold bar and the hero widget's tag | – |
+| `…/data/Calendar.kt` | today's calendar: reading `calendar`, what the morning notification names | which calendar words show |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
@@ -106,7 +119,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 
 | Message | When | The app … |
 |---|---|---|
-| `logged-out` | the page's own login form shows | clears the cookie, shows the native login |
+| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, shows the native login |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
 | `scheme` | the page shows or changes its color scheme (`html[data-theme]`, e.g. `glut`; also on older servers, nothing without the attribute) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
 | `download` | the page saves a file (the game export) | asks where to save it |
@@ -119,6 +132,10 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
 | `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now` or `hero` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait |
+| `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
+| `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and sends it later with `"queued": true`; answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
+| `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`) | back calls `kwestoBack()` first (closes the topmost), with nothing open Android's own back with its preview |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
@@ -130,6 +147,7 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 `reminders: true` says the app sends reminders: the page then shows "Advanced" in its ⚙.
 `promote: true` (Android 16+ only) shows the switch "highlight in the status bar" there.
 `share_badge: true` shows "Share" under a badge (server 0.9+).
+`offline_queue: true` lets the page hand ticks without network to the app (`queue-check`, server 0.10+).
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
@@ -241,6 +259,13 @@ the switches per kind in its ⚙); the app knows no game rule.
   proof only the app's own process knows, so another app can't start it), after closing only "Close".
 - `LaterActivity` and `RightNowActivity` read the kept scheme (`Settings.loadScheme`) before they draw, so they look like the game.
 
+## Logged out: all widgets
+
+With no login (no server chosen or no session cookie, `loggedOut` in `widget/WidgetLook.kt`) every
+widget shows "Not logged in" and a button "Log in" that opens the app's login (draft L1,
+decided 2026-12-20), not the empty "Open the game" frame. Checked at each drawing; Reminding redraws all
+widgets after logging in and out.
+
 ## Home screen widget "right now" (needs a server from v0.9)
 
 The window "right now" on the home screen, also for players without the lasting notification.
@@ -286,6 +311,32 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
   screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
   Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`).
 
+## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
+
+Today's boss, the hits tonight's battle would bring, the time to it and the waiting encounter, only to
+read (`widget/BossWidget.kt`, rules in `data/BossWidget.kt`). Look: draft B1 "Arena",
+without the moon (decided 2026-12-20).
+
+- **Its values:** while one is placed (`BossWidget.placed`), `Reminding` adds `boss=1` (`widgetQuery`);
+  the server adds `boss` (`key`, `hp`, `hp_max`, `threatened_hits`, `battle_until`). The encounter is the
+  answer's `encounter` (always sent). Older servers, logged out, before the first boss: "Open the game".
+- **Its looks** use the sizes of the widget "hero" (`heroLayout`): tall = the boss's name with ↻, the
+  boss on a stage, HP, "3 hits threaten" (red) or "No hits" (green) with "in 4 h" on the right, and the
+  waiting encounter as a strip below ("Robber is waiting", "2 more days"); low = one line with the
+  encounter as a small picture; small = a tile with the encounter in the corner.
+- **No battle tonight** (a pause day, or today closed): `battle_until` is null, the line is grey. On a
+  pause day (`paused: true`) it says "Paused today" like the widget "right now", once today is closed
+  "No battle tonight". A server without `paused` gets "No battle tonight" for both.
+- **The countdown** ("in 4 h", whole hours rounded down, "in 40 min" below an hour) is worked out at each
+  redraw from the kept answer; the widget redraws with every new answer (background check, alarms, ↻)
+  and at its own wake-ups (`bossWakeUps`, part of `nextAlarm`): every whole hour before the battle, half
+  an hour before and at it. Without them "in 4 h" stayed up to 3 hours (the background check) too long.
+- **Taps:** the widget opens the battle (`#go=battle`), the encounter part its card (`#go=encounter`).
+- **Pictures:** `ui/theme/GameSprites.kt`. A boss the app doesn't know yet gets the slime and the name
+  "Boss"; an unknown encounter shows only "Someone is waiting".
+- **⚙ "App" in the page** lists it as `boss` (`Capabilities.widgets`); a page that doesn't know the key
+  leaves it out.
+
 ## New badges and sharing (needs a server from v0.9)
 
 The server keeps a marker per account: which badges the player has heard of. Each new badge comes
@@ -308,6 +359,52 @@ The server keeps a marker per account: which badges the player has heard of. Eac
   nothing in the game.
 - The seals and names are copies (`ui/theme/Seals.kt`, `badge_*` in `strings.xml`): a newer server's
   badge shows a plain seal of the right color and "A new badge" until the app copies it too.
+
+## Enough gold for the goal reward (needs a server from v0.10)
+
+`goal` in `/api/widget` is the reward the player saves for ("Save for this" in the shop), null
+without one. After every answer (`Reminding.refresh` and `alarm`) `goalStep` (`data/GoalReward.kt`)
+decides: gold at or above the price and not told for this goal yet → a notification (channel
+"Reward affordable" in the group "Deadlines and goals"), the goal's id is kept (`goal_notified`).
+Gold below the price again, no goal or another goal → the kept id goes, so it is told again the next
+time. Without the permission nothing is kept. Tapping opens the shop (`#go=shop`, an inner jump; an
+older page ignores it and just opens). The hero widget shows nothing of the goal (decided 2026-12-20).
+While the game is in front (its shop shows the gold) it counts as told without a notification, like
+new badges. The page's switch "Savings goal reached" (`remind_goal`) off: the server sends no `goal`.
+Logging out forgets the kept id.
+
+## A random encounter waits (needs a server from v0.10)
+
+`encounter` in `/api/widget` is the random encounter waiting for an answer (`id`, `key`, `kind`,
+`until`), null when nobody waits. After every answer `encounterStep` (`data/Encounter.kt`) decides: a
+new id → a notification "<name> is waiting" (channel "Random encounter" in the group "Battle"), the id
+is kept (`encounter_notified`); the same id → nothing; none → the notification goes and the kept id
+too. Told once only, no second warning before it moves on (decided 2026-12-20). The names are the
+page's `encounter.<key>` texts, copied into `strings.xml` (`encounter_<key>`); a key the app doesn't
+know yet says "Someone is waiting". Tapping opens its card (`#go=encounter`, an inner jump; the quest
+list if it is gone). Without the permission nothing is kept. Logging out removes it and the kept id.
+While the game is in front (the page shows it) a new one counts as told without a notification. The
+page's switch "Encounter waiting" (`remind_encounter`) comes as `encounter_notify` (missing: on); off,
+the encounter still comes for the boss widget, but is never told and a shown one goes. The notification
+also goes by itself at `until` (`setTimeoutAfter`), so without a network it never points at someone who left.
+
+## Pause day (best with a server from v0.10)
+
+On a pause day a slim gold bar "PAUSED TODAY · no battle" shows above the game (draft P1,
+`planung/features/pausentag-entwuerfe.html`, private), below the offline bar if both show; the hero
+widget shows a grey "PAUSE" tag (draft H1: next to ↻, in the small looks instead of the gold), the boss
+widget "Paused today". `pausedNow` (`data/PauseDay.kt`) reads the kept answer: top-level `paused`
+(always sent by servers from v0.10), else `sticky`, `home` or `boss` if one of them came. Only for the
+answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer. Its end is also an alarm (`pauseUntil` in `nextAlarm`), so the hero widget's tag goes on time.
+
+## Calendar in the morning notification (needs a server from v0.10)
+
+`calendar` in `/api/widget` is today's calendar (`day`, `moon`, `events`, `season`). The server sends
+`moon` only on days it changes the game ("full", "new"), so the app never decides that. The morning
+notification adds one line of short names, e.g. "Full moon · Weekend market" (`calendarLine` in
+`data/Calendar.kt`, words `cal_*` in `strings.xml`), only when the calendar's `day` is the morning's day
+and something is on. The season is never shown: it is there every day and changes nothing by itself
+(decided 2026-12-20). Unknown keys are left out. The line holds nothing private, so the lock screen shows it too.
 
 ## Sign-up (needs a server that offers it)
 

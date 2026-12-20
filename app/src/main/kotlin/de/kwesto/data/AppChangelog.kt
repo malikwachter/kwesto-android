@@ -51,5 +51,7 @@ fun pageInfo(version: String, news: List<AppRelease>, all: List<AppRelease>, pro
         // The switch "highlight in the status bar" only where Android can (16+: live updates).
         .put("promote", promote)
         // "Share" under a badge (server 0.9+): the app draws the picture (share/BadgeShare.kt).
-        .put("share_badge", true).toString()
+        .put("share_badge", true)
+        // Ticks without network wait in the app (server 0.10+, data/CheckQueue.kt): the page hands them over.
+        .put("offline_queue", true).toString()
 }

@@ -61,6 +61,9 @@ val BADGE_SYMBOLS: Map<String, List<String>> = mapOf(
     "weekend_warrior" to listOf("x...x", ".x.x.", "..x..", ".x.x.", "x...x"),
     "pet_birthday" to listOf("..x..", "..x..", "xxxxx", "x...x", "xxxxx"),
     "archivist" to listOf("xx.xx", "x.x.x", "x.x.x", "xxxxx", "....."),
+    "travellers" to listOf("xxxx.", "xxxxx", "xxxx.", "..x..", "..x.."),       // signpost
+    "wheel_of_year" to listOf(".xxx.", "x.x.x", "xxxxx", "x.x.x", ".xxx."),    // wheel with spokes
+    "good_intentions" to listOf("xxxx.", "x..x.", "x.xx.", "x..x.", ".xxxx"),  // scroll
 )
 
 /** The tier as a number the seal knows: anything else (a newer server's tier) becomes bronze, like sprites.js. */
