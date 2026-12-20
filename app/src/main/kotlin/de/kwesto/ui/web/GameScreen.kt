@@ -72,6 +72,7 @@ import de.kwesto.AppShortcuts
 import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
 import de.kwesto.R
+import de.kwesto.backup.FolderBackups
 import de.kwesto.data.Jump
 import de.kwesto.data.NewBadge
 import de.kwesto.data.NotifyChange
@@ -208,6 +209,13 @@ fun GameScreen(
         tellCapabilities()
         if (granted) scope.launch { maybeAskExact() }
     }
+    // ⚙ → App "Backup to folder" (server 0.11+): Android's folder picker, then the first backup at once.
+    val pickBackupFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch {
+            FolderBackups.choose(context, uri)
+            tellCapabilities()
+        }
+    }
     LaunchedEffect(origin) {
         Reminding.start(context)
         val settings = Settings(context)
@@ -255,6 +263,13 @@ fun GameScreen(
                         "exact" -> openExactAlarmSettings(context)
                     }
                     "app-widget" -> AppCapabilities.pinWidget(context, message.optString("key"))
+                    "app-backup" -> when (message.optString("do")) {
+                        "folder" -> runCatching { pickBackupFolder.launch(null) }   // a phone without a folder picker: nothing
+                        "off" -> scope.launch {
+                            FolderBackups.stop(context)
+                            tellCapabilities()
+                        }
+                    }
                     // Something was saved in the page: a reminder may have a new time.
                     "changed" -> Reminding.soon(context)
                     // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.

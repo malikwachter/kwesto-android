@@ -63,6 +63,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), pause day (gold) | look of the bars |
 | `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
 | `…/reminders/CheckQueueing.kt` | offline ticks: keeping, sending (WorkManager once there is a network), the answers for the page | – |
+| `…/data/FolderBackup.kt` | folder backup rules: file name per game day, which of the app's own files go (7 newest stay), reading the export answer, what the page gets | the backup rules |
+| `…/backup/FolderBackups.kt` | folder backup: the picked folder (SAF, lasting permission), one backup (export, write, clean up), once a day (WorkManager) | – |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
 | `…/LocalNetwork.kt` | Android 17's local network permission | – |
 | `…/CrashCatcher.kt` | catches crashes (app and WebView), writes the report | – |
@@ -129,9 +131,10 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
 | `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
-| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
+| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
 | `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now` or `hero` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
 | `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
@@ -405,6 +408,16 @@ notification adds one line of short names, e.g. "Full moon · Weekend market" (`
 `data/Calendar.kt`, words `cal_*` in `strings.xml`), only when the calendar's `day` is the morning's day
 and something is on. The season is never shown: it is there every day and changes nothing by itself
 (decided 2026-12-20). Unknown keys are left out. The line holds nothing private, so the lock screen shows it too.
+
+## Backup to a folder (switch needs a server from v0.11)
+
+Once a day the app saves the game with its settings (`POST /api/export` with `"settings": true`, the "all" kind) into a folder the player picks in ⚙ "App", e.g. one Syncthing shares. Android's folder picker (Storage Access Framework) gives a lasting permission for that one folder; the app needs no storage permission.
+
+- One file per game day, `kwesto-<day>-auto.json`; a second run on the same day writes over it. The 7 newest of these stay, older ones are deleted. Any other file in the folder (a manual export) is never touched.
+- WorkManager, every 24 hours, only with a network. No answer from the server or logged out: nothing happens, no problem shown. An answer without a usable file, or writing fails: `problem: "failed"`. Folder deleted or permission gone: `problem: "folder_gone"`.
+- What the page gets in `capabilities`: `backup: {folder, last, problem}`. `folder` null = off, `last` = the game day of the newest file written.
+- Logging out turns it off (the next login may be another account); the files stay.
+- The export can be large: its own limit `EXPORT_MAX` (6 million characters, the server takes up to 5 MB on import) instead of the 100 000 of all other answers.
 
 ## Sign-up (needs a server that offers it)
 

@@ -83,6 +83,16 @@ enum class CheckOff { DONE, DAY_OVER, FAILED, OFFLINE, QUEUED }
 /** A check-off and the XP it brought (data/RightNow.kt earnedXp), for the window's badge. */
 data class CheckOffAnswer(val result: CheckOff, val xp: Int = 0)
 
+/** The answer of [KwestoServer.export], for the folder backup (data/FolderBackup.kt). */
+sealed interface ExportFetch {
+    data class Ok(val file: ExportFile) : ExportFetch
+    data object LoggedOut : ExportFetch
+    /** No answer at all (offline, server down): nothing to show, the next day tries again. */
+    data object NoAnswer : ExportFetch
+    /** An answer, but no usable file (an error, too big, not Kwesto). */
+    data object Failed : ExportFetch
+}
+
 /** Why a server couldn't be reached, as far as the app can tell. */
 sealed interface Unreachability {
     /** The name isn't known to this phone's DNS (a home server's name only resolves at home). */
@@ -266,6 +276,24 @@ class KwestoServer(private val userAgent: String) {
     }
 
     /**
+     * The game as a file with the settings (`POST /api/export`, the "all" kind of ⚙ → Backup), for
+     * the daily backup into a folder. Long timeouts: a year of playing is a few hundred KB.
+     */
+    suspend fun export(origin: String, cookie: String): ExportFetch = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().put("settings", true).toString()
+            val response = request("$origin/api/export", body = body, cookie = cookie, limit = EXPORT_MAX)
+            when {
+                response.status == 401 -> ExportFetch.LoggedOut
+                response.status != 200 || response.text.length >= EXPORT_MAX -> ExportFetch.Failed
+                else -> parseExport(response.text)?.let { ExportFetch.Ok(it) } ?: ExportFetch.Failed
+            }
+        } catch (_: IOException) {
+            ExportFetch.NoAnswer
+        }
+    }
+
+    /**
      * Does the server's name lead into the local network (home network, VPN to it)? Then Android 17+
      * asks for the "local network" permission first. Unknown names count as not local.
      */
@@ -301,8 +329,11 @@ class KwestoServer(private val userAgent: String) {
     /**
      * One request: GET without [body], POST with it (as JSON, the only type the server takes).
      * [cookie]: the login, for the few calls made as the player. [quick]: shorter timeouts.
+     * [limit]: the most characters read (see [readLimited]).
      */
-    private fun request(url: String, body: String?, cookie: String? = null, quick: Boolean = false): Response {
+    private fun request(
+        url: String, body: String?, cookie: String? = null, quick: Boolean = false, limit: Int = MAX_ANSWER,
+    ): Response {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = if (quick) 4_000 else 10_000
@@ -320,7 +351,7 @@ class KwestoServer(private val userAgent: String) {
             }
             val status = connection.responseCode
             val stream = if (status >= 400) connection.errorStream else connection.inputStream
-            val text = stream?.bufferedReader()?.use(::readLimited).orEmpty()
+            val text = stream?.bufferedReader()?.use { readLimited(it, limit) }.orEmpty()
             val cookies = connection.headerFields.entries
                 .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
                 .flatMap { it.value }
@@ -336,14 +367,14 @@ class KwestoServer(private val userAgent: String) {
     }
 
     private companion object {
-        const val MAX_ANSWER = 100_000   // these answers are tiny; anything bigger isn't Kwesto
+        const val MAX_ANSWER = 100_000   // these answers are tiny (the export has its own EXPORT_MAX); anything bigger isn't Kwesto
 
-        /** At most MAX_ANSWER characters: something else at that address can't fill the phone's memory. */
-        fun readLimited(reader: java.io.Reader): String {
-            val buffer = CharArray(MAX_ANSWER)
+        /** At most [limit] characters: something else at that address can't fill the phone's memory. */
+        fun readLimited(reader: java.io.Reader, limit: Int): String {
+            val buffer = CharArray(limit)
             var length = 0
-            while (length < MAX_ANSWER) {
-                val read = reader.read(buffer, length, MAX_ANSWER - length)
+            while (length < limit) {
+                val read = reader.read(buffer, length, limit - length)
                 if (read < 0) break
                 length += read
             }

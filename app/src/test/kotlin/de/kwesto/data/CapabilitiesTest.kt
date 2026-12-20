@@ -22,6 +22,15 @@ class CapabilitiesTest {
     }
 
     @Test
+    fun theBackupGoesAlong() {
+        // A page from server 0.11 shows "Backup to folder" only if this is an object.
+        val backup = BackupState("Kwesto", "2026-12-20", null)
+        val json = JSONObject(Capabilities(notify = true, exact = null, widgets = emptyList(), backup = backup).json())
+        assertEquals("Kwesto", json.getJSONObject("backup").getString("folder"))
+        assertTrue(json.getJSONObject("backup").isNull("problem"))
+    }
+
+    @Test
     fun belowAndroid12ExactIsNull() {
         // The page shows a line only for a boolean: null hides "Alarms & reminders".
         val json = JSONObject(Capabilities(notify = true, exact = null, widgets = emptyList()).json())

@@ -52,6 +52,10 @@ class Settings(private val context: Context) {
     private val newestDayKey = stringPreferencesKey("newest_day")
     private val goalKey = longPreferencesKey("goal_notified")
     private val encounterKey = longPreferencesKey("encounter_notified")
+    private val backupFolderKey = stringPreferencesKey("backup_folder")
+    private val backupNameKey = stringPreferencesKey("backup_name")
+    private val backupLastKey = stringPreferencesKey("backup_last")
+    private val backupProblemKey = stringPreferencesKey("backup_problem")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -148,6 +152,33 @@ class Settings(private val context: Context) {
 
     suspend fun saveEncounterNotified(id: Long?) {
         context.dataStore.edit { if (id == null) it.remove(encounterKey) else it[encounterKey] = id }
+    }
+
+    /** The folder of the daily backup (backup/FolderBackups.kt): its address (a SAF tree URI), null = off. */
+    suspend fun backupFolder(): String? = context.dataStore.data.first()[backupFolderKey]
+
+    /** What the page shows about the backup: folder name, newest backup's day, the last try's problem. */
+    suspend fun backupState(): BackupState = context.dataStore.data.first().let {
+        if (it[backupFolderKey] == null) BackupState.OFF
+        else BackupState(it[backupNameKey].orEmpty(), it[backupLastKey], BackupProblem.of(it[backupProblemKey]))
+    }
+
+    /** A new folder: nothing written there yet, no problem. null = backup off. */
+    suspend fun saveBackupFolder(uri: String?, name: String?) {
+        context.dataStore.edit {
+            if (uri == null) it.remove(backupFolderKey) else it[backupFolderKey] = uri
+            if (name == null) it.remove(backupNameKey) else it[backupNameKey] = name
+            it.remove(backupLastKey)
+            it.remove(backupProblemKey)
+        }
+    }
+
+    /** After a try: [last] the day just written (null = nothing written, the old day stays), [problem] or none. */
+    suspend fun saveBackupResult(last: String?, problem: BackupProblem?) {
+        context.dataStore.edit {
+            if (last != null) it[backupLastKey] = last
+            if (problem == null) it.remove(backupProblemKey) else it[backupProblemKey] = problem.key
+        }
     }
 
     suspend fun saveNewsSeen(code: Int) {
