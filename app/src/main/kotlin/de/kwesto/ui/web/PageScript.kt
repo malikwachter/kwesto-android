@@ -4,8 +4,8 @@ package de.kwesto.ui.web
  * Put into the server's page after it has loaded. It talks to the app through `KwestoApp`
  * (WebViewCompat.addWebMessageListener, only for the server's own origin) and sends these things:
  *
- * - "logged-out": the page's own login form shows (logged out in its settings, or the login ran out).
- *   The app then shows its native login instead.
+ * - "logged-out": the page's own login form shows (logged out in its settings, or the login ran out),
+ *   or "Log out" found no server. The app then forgets the login and shows its native login instead.
  * - "theme-color": the page's color scheme changed; the app colors the area behind the status bar.
  * - "scheme": which color scheme the page shows (`html[data-theme]`, e.g. "glut"); the app draws its
  *   own screens in it (data/Scheme.kt). Read from the page itself, so older servers work too
@@ -84,7 +84,12 @@ internal const val PAGE_SCRIPT = """
         if (!post || !response.ok) return;
         clearTimeout(changed);
         changed = setTimeout(() => send({ type: "changed" }), 2000);
-      }, (error) => { if (error?.name !== "AbortError") reach(false); });
+      }, (error) => {
+        if (error?.name === "AbortError") return;
+        reach(false);
+        // Logging out must work without the server too (a server gone for good): the app forgets the login.
+        if (post && url.pathname === "/api/logout") send({ type: "logged-out" });
+      });
     }
     return result;
   };

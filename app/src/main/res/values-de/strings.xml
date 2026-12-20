@@ -41,6 +41,8 @@
     <string name="file_not_saved">Die Datei konnte nicht gespeichert werden.</string>
     <string name="page_error">Die Seite konnte nicht geladen werden.</string>
     <string name="retry">Nochmal versuchen</string>
+    <!-- Under "Try again" when the page can't load: forgets the login on this phone, also without a server. -->
+    <string name="log_out">Abmelden</string>
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
     <string name="offline_since">Stand %1$s</string>

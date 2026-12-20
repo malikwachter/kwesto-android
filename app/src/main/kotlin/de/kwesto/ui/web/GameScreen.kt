@@ -16,6 +16,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -99,6 +100,7 @@ import de.kwesto.ui.about.AboutDialog
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
+import de.kwesto.ui.theme.PixelLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -290,10 +292,17 @@ fun GameScreen(
             onHistoryChange = { canGoBack = it },
             onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
             onPageDone = { refreshDone.call() },
-            onLoadFailed = {
-                loadFailed = true
+            onLoadFailed = { view ->
                 // Also on a cold start without network, before the page could say so itself.
                 if (reachState.ok) reachState = Reach(ok = false)
+                // Once: the page as this phone last loaded it, from the WebView's cache (the server marks
+                // it "no-cache": without a server it isn't used by itself). Its game data needs the server.
+                if (view.settings.cacheMode != WebSettings.LOAD_CACHE_ELSE_NETWORK) {
+                    view.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                    view.post { view.reload() }
+                } else {
+                    loadFailed = true
+                }
             },
             onRendererGone = { crashed ->
                 if (crashed) CrashCatcher.webViewCrashed(context)
@@ -429,6 +438,7 @@ fun GameScreen(
     val server = remember { KwestoServer(appUserAgent(context)) }
     suspend fun backOnline(): Boolean {
         if (server.check(origin) is CheckResult.Unreachable || rendererStopped) return false
+        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT   // fresh from the server again
         // Waiting ticks first. Their answers reach the page (kwestoQueueDone), which then loads the game
         // itself: a reload now would lose the messages it shows for them.
         if (!loadFailed && CheckQueueing.send(context) > 0) {
@@ -472,6 +482,10 @@ fun GameScreen(
             if (backOnline()) return@LaunchedEffect
         }
     }
+    // The server answers again: the page fresh from it, not from the cache (see onLoadFailed).
+    LaunchedEffect(webView, reachState.ok) {
+        if (reachState.ok) webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+    }
     // What came of the waiting ticks, into the shown page (its "waiting for sync" marks go).
     LaunchedEffect(webView) {
         CheckQueueing.results.collect { (check, result) ->
@@ -497,6 +511,8 @@ fun GameScreen(
         if (loadFailed || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                // The page's own "Log out" isn't there: without a server the app forgets the login itself.
+                onLogOut = { currentOnLoggedOut() },
                 onRetry = {
                     if (rendererStopped) {
                         // A fresh WebView; the old one is destroyed by its DisposableEffect.
@@ -513,7 +529,7 @@ fun GameScreen(
 }
 
 @Composable
-private fun LoadError(modifier: Modifier, onRetry: () -> Unit) {
+private fun LoadError(modifier: Modifier, onLogOut: () -> Unit, onRetry: () -> Unit) {
     PixelCard(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -523,6 +539,7 @@ private fun LoadError(modifier: Modifier, onRetry: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             PixelButton(stringResource(R.string.retry), onRetry)
+            PixelLink(stringResource(R.string.log_out), onLogOut)
         }
     }
 }
@@ -535,7 +552,7 @@ private fun createWebView(
     onHistoryChange: (Boolean) -> Unit,
     onPageStarting: () -> Unit,
     onPageDone: () -> Unit,
-    onLoadFailed: () -> Unit,
+    onLoadFailed: (WebView) -> Unit,
     onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
 ): WebView = WebView(context).apply {
@@ -592,7 +609,7 @@ private fun createWebView(
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             // Only when the page itself fails (offline the service worker usually still has it).
-            if (request.isForMainFrame) onLoadFailed()
+            if (request.isForMainFrame) onLoadFailed(view)
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
