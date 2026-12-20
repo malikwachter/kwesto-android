@@ -13,8 +13,8 @@ import de.kwesto.data.sharedJump
 import de.kwesto.data.shortcutJump
 
 /**
- * The shortcuts on the app icon (long press) and "share to Kwesto". Both only exist when the
- * server's page can do the jump (see data/Jump.kt): an older server has neither, without a word.
+ * The shortcuts on the app icon (long press), "share to Kwesto" and the Quick Settings tile. All only exist when the
+ * server's page can do the jump (see data/Jump.kt): an older server has none of them, without a word.
  */
 object AppShortcuts {
     /** The action of the shortcuts' intents; the jump is in [EXTRA_GO]. */
@@ -65,9 +65,11 @@ object AppShortcuts {
         // switched off there; on here only when the page can fill in a new quest.
         val state = if ("new" in jumps) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                     else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-        val share = ComponentName(context, "de.kwesto.ShareTarget")
-        if (context.packageManager.getComponentEnabledSetting(share) != state) {
-            context.packageManager.setComponentEnabledSetting(share, state, PackageManager.DONT_KILL_APP)
+        // The same for the Quick Settings tile "New quest" (NewQuestTile.kt).
+        for (part in listOf(ComponentName(context, "de.kwesto.ShareTarget"), ComponentName(context, NewQuestTile::class.java))) {
+            if (context.packageManager.getComponentEnabledSetting(part) != state) {
+                context.packageManager.setComponentEnabledSetting(part, state, PackageManager.DONT_KILL_APP)
+            }
         }
     }
 

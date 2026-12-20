@@ -74,7 +74,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/Jump.kt` | shortcuts and shared text as a jump into the page (`/#go=…`) | how shared text is split |
 | `…/data/Capabilities.kt` | the answer to the page's `capabilities` (permissions, widgets), when "Change" shows Android's dialog | what ⚙ "App" gets |
 | `…/AppCapabilities.kt` | reads the permissions and placed widgets, asks the launcher to pin a widget | a new widget |
-| `…/AppShortcuts.kt` | the icon's shortcuts, the share target on/off, which intent asks for which jump | new shortcuts |
+| `…/AppShortcuts.kt` | the icon's shortcuts, the share target and the tile on/off, which intent asks for which jump | new shortcuts |
+| `…/NewQuestTile.kt` | the Quick Settings tile "New quest" | – |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off | when a reminder shows |
@@ -164,6 +165,9 @@ the server, so shared text isn't in its log. The app:
 - makes dynamic shortcuts on the icon (long press) for the jumps the page reported (`jumps`). An
   older server reports none: no shortcuts, and the share target (`.ShareTarget`, an
   `activity-alias` of `MainActivity`, off in the manifest) stays off.
+- offers a Quick Settings tile "New quest" (`NewQuestTile.kt`, a `TileService`, off in the manifest
+  like the share target and switched with it): a tap opens `/#go=new`, on the lock screen only after
+  unlocking. Android 14+ needs a `PendingIntent` for that. Its icon is the themed (monochrome) app icon.
 - turns text shared from another app (`ACTION_SEND`, `text/plain`) into a new quest: the subject
   is the title and the text the note; without a subject the first line is the title
   (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
