@@ -72,7 +72,11 @@ sealed interface ReminderFetch {
 }
 
 /** What became of the notification's "done" button. */
-enum class CheckOff { DONE, DAY_OVER, FAILED }
+/**
+ * DONE, DAY_OVER (the notification's day is over), FAILED (the server said no, or logged out).
+ * OFFLINE: no answer at all, the tick may wait (data/CheckQueue.kt). QUEUED: it waits now.
+ */
+enum class CheckOff { DONE, DAY_OVER, FAILED, OFFLINE, QUEUED }
 
 /** A check-off and the XP it brought (data/RightNow.kt earnedXp), for the window's badge. */
 data class CheckOffAnswer(val result: CheckOff, val xp: Int = 0)
@@ -220,7 +224,25 @@ class KwestoServer(private val userAgent: String) {
                 else -> CheckOffAnswer(CheckOff.FAILED)   // logged out, day closed, quest gone: the page shows why
             }
         } catch (_: IOException) {
-            CheckOffAnswer(CheckOff.FAILED)
+            CheckOffAnswer(CheckOff.OFFLINE)
+        }
+    }
+
+    /**
+     * Sends a tick that waited offline (server 0.10+): it counts for its own [day]. The server's no
+     * (day too old, a kind that can't wait, …) comes back as its key; no answer or no login: try later.
+     */
+    suspend fun queuedCheck(origin: String, cookie: String, check: QueuedCheck): QueueSend = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().put("done", true).put("day", check.day).put("queued", true).toString()
+            val response = request("$origin/api/quests/${check.quest}/check", body = body, cookie = cookie, quick = true)
+            when {
+                response.status == 200 -> QueueSend.Counted
+                response.status == 400 && response.error.isNotEmpty() -> QueueSend.Refused(response.error)
+                else -> QueueSend.NoServer
+            }
+        } catch (_: IOException) {
+            QueueSend.NoServer
         }
     }
 

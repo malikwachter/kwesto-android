@@ -80,6 +80,7 @@ import de.kwesto.data.Jump
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.NewBadge
 import de.kwesto.data.NotifyChange
+import de.kwesto.data.QueuedCheck
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
@@ -88,7 +89,9 @@ import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.notifyChange
 import de.kwesto.data.offlineRetryDelay
 import de.kwesto.data.pageInfo
+import de.kwesto.data.queueDoneScript
 import de.kwesto.data.reach
+import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
 import de.kwesto.share.BadgeShare
@@ -143,6 +146,7 @@ fun GameScreen(
     val night = Kwesto.colors.night
     var pageColor by remember { mutableStateOf(night) }
     var canGoBack by remember { mutableStateOf(false) }
+    var pageOpen by remember { mutableStateOf(false) }   // a popup, menu or the battle the page closes on back
     var loadFailed by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
     // During a battle the screen stays on until this time (elapsedRealtime), see data/KeepAwake.kt.
@@ -256,6 +260,12 @@ fun GameScreen(
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
                     "reach" -> reachState = reach(message)
+                    // A tick in the page found no server (server 0.10+): it waits in the app, or the page hears why not.
+                    "queue-check" -> {
+                        val check = QueuedCheck(message.optLong("id"), message.optString("day"))
+                        scope.launch { CheckQueueing.add(context, check.quest, check.day) }
+                    }
+                    "open" -> pageOpen = message.optBoolean("open")
                     "pull" -> pullGate.ok = message.optBoolean("ok", true)
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
                     // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.
@@ -278,6 +288,7 @@ fun GameScreen(
                 }
             },
             onHistoryChange = { canGoBack = it },
+            onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
             onPageDone = { refreshDone.call() },
             onLoadFailed = {
                 loadFailed = true
@@ -385,7 +396,17 @@ fun GameScreen(
         }
     }
 
-    BackHandler(enabled = canGoBack) { webView.goBack() }
+    // Back closes what is open in the page first (server 0.10+), then goes back in the page. Only taken
+    // when one of them applies: otherwise Android's own back (with its preview) leaves the app.
+    BackHandler(enabled = pageOpen || canGoBack) {
+        if (pageOpen) {
+            webView.evaluateJavascript("globalThis.kwestoBack?.() === true") { closed ->
+                if (closed != "true" && webView.canGoBack()) webView.goBack()
+            }
+        } else {
+            webView.goBack()
+        }
+    }
 
     // Pull to refresh: the page loads again. Not where pulling down means something else in the page
     // (a popup, the battle, a box that scrolls itself: PullGate) or while the page isn't at its top.
@@ -408,6 +429,14 @@ fun GameScreen(
     val server = remember { KwestoServer(appUserAgent(context)) }
     suspend fun backOnline(): Boolean {
         if (server.check(origin) is CheckResult.Unreachable || rendererStopped) return false
+        // Waiting ticks first. Their answers reach the page (kwestoQueueDone), which then loads the game
+        // itself: a reload now would lose the messages it shows for them.
+        if (!loadFailed && CheckQueueing.send(context) > 0) {
+            webView.evaluateJavascript(PROBE_SCRIPT, null)
+            swipe.isRefreshing = false
+            reachState = Reach(ok = true)
+            return true
+        }
         if (loadFailed) {
             loadFailed = false
             webView.reload()
@@ -441,6 +470,12 @@ fun GameScreen(
             delay(offlineRetryDelay(attempt++))
             lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
             if (backOnline()) return@LaunchedEffect
+        }
+    }
+    // What came of the waiting ticks, into the shown page (its "waiting for sync" marks go).
+    LaunchedEffect(webView) {
+        CheckQueueing.results.collect { (check, result) ->
+            if (!rendererStopped) webView.evaluateJavascript(queueDoneScript(check, result), null)
         }
     }
     // The WebView's own error page ("Webpage not available") stays hidden behind the app's card.
@@ -498,6 +533,7 @@ private fun createWebView(
     origin: String,
     onMessage: (JSONObject) -> Unit,
     onHistoryChange: (Boolean) -> Unit,
+    onPageStarting: () -> Unit,
     onPageDone: () -> Unit,
     onLoadFailed: () -> Unit,
     onRendererGone: (crashed: Boolean) -> Unit,
@@ -541,6 +577,7 @@ private fun createWebView(
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            onPageStarting()
             onHistoryChange(view.canGoBack())
         }
 

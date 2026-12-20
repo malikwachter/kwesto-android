@@ -48,6 +48,8 @@ class Settings(private val context: Context) {
     private val laterKey = stringSetPreferencesKey("reminders_later")
     private val askedKey = booleanPreferencesKey("notify_asked")
     private val exactKey = booleanPreferencesKey("exact_asked")
+    private val queueKey = stringPreferencesKey("check_queue")
+    private val newestDayKey = stringPreferencesKey("newest_day")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -107,6 +109,24 @@ class Settings(private val context: Context) {
 
     suspend fun saveExactAsked() {
         context.dataStore.edit { it[exactKey] = true }
+    }
+
+    /** Ticks waiting for the server (data/CheckQueue.kt). Only on this phone, like the reminders. */
+    suspend fun loadQueue(): List<QueuedCheck> = queueFromJson(context.dataStore.data.first()[queueKey])
+
+    /** Changes the waiting ticks in one step: a tap and the sending at the same moment keep both. */
+    suspend fun editQueue(change: (List<QueuedCheck>) -> List<QueuedCheck>) {
+        context.dataStore.edit {
+            val queue = change(queueFromJson(it[queueKey]))
+            if (queue.isEmpty()) it.remove(queueKey) else it[queueKey] = queueToJson(queue)
+        }
+    }
+
+    /** The latest game day the app has seen (a clock set back never goes before it). */
+    suspend fun newestDay(): String? = context.dataStore.data.first()[newestDayKey]
+
+    suspend fun saveNewestDay(day: String) {
+        context.dataStore.edit { prefs -> newestDay(prefs[newestDayKey], day)?.let { prefs[newestDayKey] = it } }
     }
 
     suspend fun saveNewsSeen(code: Int) {

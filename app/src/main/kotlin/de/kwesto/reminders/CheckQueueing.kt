@@ -1,0 +1,101 @@
+package de.kwesto.reminders
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import de.kwesto.data.KwestoServer
+import de.kwesto.data.QueueSend
+import de.kwesto.data.QueuedCheck
+import de.kwesto.data.Settings
+import de.kwesto.data.dayClock
+import de.kwesto.data.queueRefusal
+import de.kwesto.data.queueWith
+import de.kwesto.ui.web.SessionCookie
+import de.kwesto.ui.web.appUserAgent
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.TimeUnit
+
+/**
+ * Offline check-offs, the moving parts (the rules are in data/CheckQueue.kt): [add] keeps a tick that
+ * found no server, [send] hands the waiting ones to the server, WorkManager starts it once there is a
+ * network again (also with the app closed). What came of each one goes to the page ([results]).
+ */
+object CheckQueueing {
+    private const val WORK = "check-queue"
+    private val sending = Mutex()   // the worker and the game's "server is back" never send the same tick twice
+
+    private val sent = MutableSharedFlow<Pair<QueuedCheck, QueueSend>>(extraBufferCapacity = 64)
+
+    /**
+     * Each tick that got the server's answer, or couldn't wait at all, for the page shown right now
+     * (its "waiting for sync" mark goes, an error shows).
+     */
+    val results: SharedFlow<Pair<QueuedCheck, QueueSend>> = sent
+
+    /**
+     * A tick on game [day] found no server: it waits, if that day is the game day now (the app counts
+     * the day change on by itself). Null: waits. Else the error key why not (the page shows its text).
+     */
+    suspend fun add(context: Context, quest: Long, day: String): String? {
+        val settings = Settings(context)
+        val kept = settings.loadReminders()
+        val refusal = queueRefusal(day, dayClock(kept.text, kept.receivedAt), System.currentTimeMillis(), settings.newestDay())
+        if (refusal != null) {
+            sent.tryEmit(QueuedCheck(quest, day) to QueueSend.Refused(refusal))
+            return refusal
+        }
+        settings.editQueue { queueWith(it, QueuedCheck(quest, day)) }
+        settings.saveNewestDay(day)
+        schedule(context)
+        return null
+    }
+
+    /** Sends what waits, oldest first. Returns how many got an answer; stops at the first that got none. */
+    suspend fun send(context: Context): Int = sending.withLock {
+        val settings = Settings(context)
+        val queue = settings.loadQueue()
+        if (queue.isEmpty()) return 0
+        val origin = settings.load().origin ?: return 0
+        val cookie = runCatching { SessionCookie.header(origin) }.getOrNull() ?: return 0
+        val server = KwestoServer(appUserAgent(context))
+        var answered = 0
+        for (check in queue) {
+            val result = server.queuedCheck(origin, cookie, check)
+            if (result == QueueSend.NoServer) break
+            settings.editQueue { list -> list - check }
+            sent.tryEmit(check to result)
+            answered++
+        }
+        if (answered > 0) Reminding.soon(context)   // the lists and the lasting notification change
+        answered
+    }
+
+    /** Anything waiting? Then WorkManager sends it as soon as there is a network. */
+    suspend fun waiting(context: Context): Boolean = Settings(context).loadQueue().isNotEmpty()
+
+    private fun schedule(context: Context) {
+        val request = OneTimeWorkRequestBuilder<CheckQueueWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            // A network, but the server is down: try again, less and less often.
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request)
+    }
+}
+
+/** Started by WorkManager once there is a network: sends the waiting ticks, tries again if the server didn't answer. */
+class CheckQueueWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        CheckQueueing.send(applicationContext)
+        return if (CheckQueueing.waiting(applicationContext)) Result.retry() else Result.success()
+    }
+}

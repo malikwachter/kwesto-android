@@ -60,6 +60,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
 | `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
 | `…/ui/web/OfflineBar.kt` | the slim bar above the game while the server can't be reached | look of the bar |
+| `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
+| `…/reminders/CheckQueueing.kt` | offline ticks: keeping, sending (WorkManager once there is a network), the answers for the page | – |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
 | `…/LocalNetwork.kt` | Android 17's local network permission | – |
 | `…/CrashCatcher.kt` | catches crashes (app and WebView), writes the report | – |
@@ -123,6 +125,8 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now` or `hero` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `reach` | a call to `/api/…` failed without an answer (`ok: false`, `since` = last answer) or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
+| `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and sends it later with `"queued": true`; answers `globalThis.kwestoQueueDone({id, day, ok, error})` once sent, or at once if it can't wait |
+| `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`) | back calls `kwestoBack()` first (closes the topmost), with nothing open Android's own back with its preview |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
@@ -134,6 +138,7 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 `reminders: true` says the app sends reminders: the page then shows "Advanced" in its ⚙.
 `promote: true` (Android 16+ only) shows the switch "highlight in the status bar" there.
 `share_badge: true` shows "Share" under a badge (server 0.9+).
+`offline_queue: true` lets the page hand ticks without network to the app (`queue-check`, server 0.10+).
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
