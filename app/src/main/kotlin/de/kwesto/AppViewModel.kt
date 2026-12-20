@@ -1,6 +1,7 @@
 package de.kwesto
 
 import android.app.Application
+import android.webkit.WebStorage
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -329,6 +330,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             SessionCookie.clear(origin)
             Reminding.stop(getApplication())   // logged out: no reminders, nothing of the account kept
             settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
+            // The page's stored game state too (its service worker keeps it for offline starts): the page
+            // clears it on its own log out, the app's log out (error card, no server) may come without the page.
+            runCatching { WebStorage.getInstance().deleteOrigin(origin) }
             _login.update {
                 credentials(origin, it.name).copy(info = it.info, notice = Message(R.string.logged_out))
             }

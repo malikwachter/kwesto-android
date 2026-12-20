@@ -18,7 +18,8 @@ package de.kwesto.ui.web
  * - "changed": the page saved something (a successful POST to `/api/…`, at most one message per
  *   2 seconds). The app asks for the reminders again (reminders/Reminding.kt).
  * - "reach": the page's calls to /api/… got an answer (`ok: true`) or failed without one (`ok: false`,
- *   `since` = the time of the last answer). Only changes. The app shows its offline bar (data/Offline.kt).
+ *   `since` = the time of the last answer). An answer the service worker kept (X-Kwesto-Stored) counts
+ *   as none, `since` is then when it was stored. Only changes. The app shows its offline bar (data/Offline.kt).
  * - "pull": at each touch, whether pulling down there may reload the page (`ok`): not in an open
  *   popup or menu, the battle, or a box that is scrolled. Only changes.
  *
@@ -61,12 +62,17 @@ internal const val PAGE_SCRIPT = """
 
   // Can the server be reached? Every answer to /api/… says yes (any status: 401 is an answer too),
   // a call that fails without one says no. Only changes are sent; "since" = the last answer.
+  // An answer the service worker kept (server 0.10+, header X-Kwesto-Stored = when it was stored)
+  // is no answer from the server: it says no, and "since" is the time it was stored.
   let reachable = null;
   let lastAnswer = 0;
-  const reach = (ok) => {
+  let sentSince = 0;
+  const reach = (ok, stored = 0) => {
     if (ok) lastAnswer = Date.now();
-    if (ok === reachable) return;
+    else if (stored > lastAnswer) lastAnswer = stored;
+    if (ok === reachable && (ok || lastAnswer === sentSince)) return;
     reachable = ok;
+    sentSince = lastAnswer;
     send({ type: "reach", ok, since: lastAnswer });
   };
 
@@ -80,7 +86,8 @@ internal const val PAGE_SCRIPT = """
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
     if (url.origin === location.origin && url.pathname.startsWith("/api/")) {
       result.then((response) => {
-        reach(true);
+        const stored = Number(response.headers.get("X-Kwesto-Stored")) || 0;
+        reach(!stored, stored);
         if (!post || !response.ok) return;
         clearTimeout(changed);
         changed = setTimeout(() => send({ type: "changed" }), 2000);
