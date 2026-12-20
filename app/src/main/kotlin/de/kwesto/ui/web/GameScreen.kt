@@ -16,7 +16,6 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -161,6 +160,9 @@ fun GameScreen(
     // Can the server be reached ("reach" from the page)? Not: the offline bar shows (data/Offline.kt).
     var reachState by remember { mutableStateOf(Reach(ok = true)) }
     val pullGate = remember { PullGate() }
+    // No game to show: the page didn't load, or it did (the service worker's copy) but never got an
+    // answer from the server, so it is an empty frame. Then the app's card shows instead.
+    val noGame = loadFailed || (!reachState.ok && reachState.since == null)
     // Set below with the pull-to-refresh layout: stops its circle once the page has loaded again.
     val refreshDone = remember { PageCall() }
 
@@ -292,17 +294,10 @@ fun GameScreen(
             onHistoryChange = { canGoBack = it },
             onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
             onPageDone = { refreshDone.call() },
-            onLoadFailed = { view ->
+            onLoadFailed = {
+                loadFailed = true
                 // Also on a cold start without network, before the page could say so itself.
                 if (reachState.ok) reachState = Reach(ok = false)
-                // Once: the page as this phone last loaded it, from the WebView's cache (the server marks
-                // it "no-cache": without a server it isn't used by itself). Its game data needs the server.
-                if (view.settings.cacheMode != WebSettings.LOAD_CACHE_ELSE_NETWORK) {
-                    view.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
-                    view.post { view.reload() }
-                } else {
-                    loadFailed = true
-                }
             },
             onRendererGone = { crashed ->
                 if (crashed) CrashCatcher.webViewCrashed(context)
@@ -438,16 +433,15 @@ fun GameScreen(
     val server = remember { KwestoServer(appUserAgent(context)) }
     suspend fun backOnline(): Boolean {
         if (server.check(origin) is CheckResult.Unreachable || rendererStopped) return false
-        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT   // fresh from the server again
         // Waiting ticks first. Their answers reach the page (kwestoQueueDone), which then loads the game
         // itself: a reload now would lose the messages it shows for them.
-        if (!loadFailed && CheckQueueing.send(context) > 0) {
+        if (!noGame && CheckQueueing.send(context) > 0) {
             webView.evaluateJavascript(PROBE_SCRIPT, null)
             swipe.isRefreshing = false
             reachState = Reach(ok = true)
             return true
         }
-        if (loadFailed) {
+        if (noGame) {
             loadFailed = false
             webView.reload()
         } else {
@@ -470,7 +464,7 @@ fun GameScreen(
             toast(context, R.string.still_offline)
         }
     }
-    swipe.setOnRefreshListener { if (reachState.ok && !loadFailed) webView.reload() else tryAgain() }
+    swipe.setOnRefreshListener { if (reachState.ok && !noGame) webView.reload() else tryAgain() }
     // By itself now and then, while the game is in front.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(webView, reachState.ok, loadFailed) {
@@ -482,10 +476,6 @@ fun GameScreen(
             if (backOnline()) return@LaunchedEffect
         }
     }
-    // The server answers again: the page fresh from it, not from the cache (see onLoadFailed).
-    LaunchedEffect(webView, reachState.ok) {
-        if (reachState.ok) webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
-    }
     // What came of the waiting ticks, into the shown page (its "waiting for sync" marks go).
     LaunchedEffect(webView) {
         CheckQueueing.results.collect { (check, result) ->
@@ -494,7 +484,7 @@ fun GameScreen(
     }
     // The WebView's own error page ("Webpage not available") stays hidden behind the app's card.
     // Not removed: pulling down on it still works.
-    LaunchedEffect(webView, loadFailed) { webView.alpha = if (loadFailed) 0f else 1f }
+    LaunchedEffect(webView, noGame) { webView.alpha = if (noGame) 0f else 1f }
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -508,7 +498,7 @@ fun GameScreen(
         }
         if (about) AboutDialog(onDismiss = { about = false })
         if (askExact) ExactAlarmDialog(onDone = { askExact = false })
-        if (loadFailed || rendererStopped) {
+        if (noGame || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 // The page's own "Log out" isn't there: without a server the app forgets the login itself.
