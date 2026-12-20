@@ -9,12 +9,19 @@ data class WidgetState(val key: String, val placed: Boolean, val add: Boolean)
 /**
  * What the app can do on this phone right now, for the page's ⚙ group "App" (server 0.9+).
  * [exact] is null below Android 12: there is no such permission, so the page shows no line for it.
+ * [backup]: the daily backup into a folder (data/FolderBackup.kt); a page before server 0.11 ignores it.
  */
-data class Capabilities(val notify: Boolean, val exact: Boolean?, val widgets: List<WidgetState>) {
+data class Capabilities(
+    val notify: Boolean,
+    val exact: Boolean?,
+    val widgets: List<WidgetState>,
+    val backup: BackupState = BackupState.OFF,
+) {
     fun json(): String = JSONObject()
         .put("notify", notify)
         .put("exact", exact ?: JSONObject.NULL)
         .put("widgets", JSONArray(widgets.map { JSONObject().put("key", it.key).put("placed", it.placed).put("add", it.add) }))
+        .put("backup", backup.json())
         .toString()
 
     /**

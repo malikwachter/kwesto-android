@@ -131,6 +131,18 @@ class KwestoServerTest {
     }
 
     @Test
+    fun onlyTheServersOwnNoEndsTheReminders() = runBlocking {
+        assertEquals(ReminderFetch.Unsupported, server.reminders(origin, "kw_session=x"))   // 404 error.not_found
+        answers["/api/widget"] = Triple(401, error("error.login_required"), null)
+        assertEquals(ReminderFetch.LoggedOut, server.reminders(origin, "kw_session=x"))
+        // a proxy answering for a restarting server: try again later, keep the plan
+        answers["/api/widget"] = Triple(404, "<html>Not Found</html>", null)
+        assertEquals(ReminderFetch.Failed, server.reminders(origin, "kw_session=x"))
+        answers["/api/widget"] = Triple(401, "<html>Unauthorized</html>", null)
+        assertEquals(ReminderFetch.Failed, server.reminders(origin, "kw_session=x"))
+    }
+
+    @Test
     fun nobodyThereIsUnreachable() = runBlocking {
         http.stop(0)
         assertTrue(server.check(origin) is CheckResult.Unreachable)

@@ -1,0 +1,7 @@
+Backup, rest time and a quick tile.
+- Daily backup into a folder you pick (e.g. one Syncthing shares), the last 7 days stay
+- Rest and boost time in the Hero widget and the lasting notification
+- Quick Settings tile "New quest"
+- Reminders keep running when a proxy answers for a restarting server
+- Fixes for logging in with another account and for offline ticks
+Folder backup and rest/boost time need server 0.11.

@@ -20,6 +20,9 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
  * What the app remembers between starts. The login itself is the cookie in the WebView's cookie store.
  * [newsSeen]: the newest app version (code) whose release notes were shown; null on a fresh install.
  */
+/** One account: the server and the name as typed at the login (names are told apart by case there too). */
+fun accountId(origin: String, name: String): String = "$origin\n$name"
+
 data class Saved(val origin: String?, val name: String?, val newsSeen: Int?)
 
 /**
@@ -52,6 +55,14 @@ class Settings(private val context: Context) {
     private val newestDayKey = stringPreferencesKey("newest_day")
     private val goalKey = longPreferencesKey("goal_notified")
     private val encounterKey = longPreferencesKey("encounter_notified")
+    private val backupFolderKey = stringPreferencesKey("backup_folder")
+    private val backupNameKey = stringPreferencesKey("backup_name")
+    private val backupLastKey = stringPreferencesKey("backup_last")
+    private val backupProblemKey = stringPreferencesKey("backup_problem")
+    private val backupGameKey = stringPreferencesKey("backup_game")
+    private val backupGameFolderKey = stringPreferencesKey("backup_game_folder")
+    private val backupAccountKey = stringPreferencesKey("backup_account")
+    private val accountKey = stringPreferencesKey("account")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -131,6 +142,14 @@ class Settings(private val context: Context) {
         context.dataStore.edit { prefs -> newestDay(prefs[newestDayKey], day)?.let { prefs[newestDayKey] = it } }
     }
 
+    /**
+     * The game day at [now] as the app counts it on from the [kept] answer (data/CheckQueue.kt gameDayAt),
+     * also kept as the newest: a day the app counted on by itself (offline over the day change) is seen
+     * too, so a clock set back afterwards can't queue a tick for the day before. Null: not known.
+     */
+    suspend fun countDayNow(kept: KeptReminders, now: Long): String? =
+        gameDayAt(dayClock(kept.text, kept.receivedAt), now)?.also { saveNewestDay(it) }
+
     /** Logged out: the next login (another account, a server with another clock) starts its own days. */
     suspend fun forgetNewestDay() {
         context.dataStore.edit { it.remove(newestDayKey) }
@@ -150,12 +169,68 @@ class Settings(private val context: Context) {
         context.dataStore.edit { if (id == null) it.remove(encounterKey) else it[encounterKey] = id }
     }
 
+    /** The folder of the daily backup (backup/FolderBackups.kt): its address (a SAF tree URI), null = off. */
+    suspend fun backupFolder(): String? = context.dataStore.data.first()[backupFolderKey]
+
+    /**
+     * The server's `game` of the last backup written into [folder] (data/FolderBackup.kt isNewGame),
+     * null = none known there. Kept after "off": choosing the same folder again knows its game.
+     */
+    suspend fun backupGame(folder: String): String? = context.dataStore.data.first().let {
+        if (it[backupGameFolderKey] == folder) it[backupGameKey] else null
+    }
+
+    /** Who chose the backup folder ([accountId]), null = off. */
+    suspend fun backupAccount(): String? = context.dataStore.data.first()[backupAccountKey]
+
+    /** What the page shows about the backup: folder name, newest backup's day, the last try's problem. */
+    suspend fun backupState(): BackupState = context.dataStore.data.first().let {
+        if (it[backupFolderKey] == null) BackupState.OFF
+        else BackupState(it[backupNameKey]?.ifBlank { null } ?: "/", it[backupLastKey], BackupProblem.of(it[backupProblemKey]))
+    }
+
+    /** A new folder of [account]: nothing written there yet, no problem. null = backup off. */
+    suspend fun saveBackupFolder(uri: String?, name: String?, account: String? = null) {
+        context.dataStore.edit {
+            if (uri == null) it.remove(backupFolderKey) else it[backupFolderKey] = uri
+            if (name == null) it.remove(backupNameKey) else it[backupNameKey] = name
+            if (uri == null || account == null) it.remove(backupAccountKey) else it[backupAccountKey] = account
+            it.remove(backupLastKey)
+            it.remove(backupProblemKey)
+        }
+    }
+
+    /**
+     * After a try: [last] the day just written (null = nothing written, the old day stays), [problem] or
+     * none, [game] the game just written into [folder] (null = the old one stays).
+     */
+    suspend fun saveBackupResult(last: String?, problem: BackupProblem?, game: String? = null, folder: String? = null) {
+        context.dataStore.edit {
+            if (last != null) it[backupLastKey] = last
+            if (game != null && folder != null) {
+                it[backupGameKey] = game
+                it[backupGameFolderKey] = folder
+            }
+            if (problem == null) it.remove(backupProblemKey) else it[backupProblemKey] = problem.key
+        }
+    }
+
     suspend fun saveNewsSeen(code: Int) {
         context.dataStore.edit { it[newsKey] = code }
     }
 
     suspend fun saveServer(origin: String) {
         context.dataStore.edit { it[originKey] = origin }
+    }
+
+    /**
+     * The account whose things the phone keeps (waiting ticks, newest game day, reminders): [accountId]
+     * of the last login, null = none yet (or an app from before v0.5).
+     */
+    suspend fun account(): String? = context.dataStore.data.first()[accountKey]
+
+    suspend fun saveAccount(id: String) {
+        context.dataStore.edit { it[accountKey] = id }
     }
 
     /** The name only, never the password: next time the login form is half filled in already. */

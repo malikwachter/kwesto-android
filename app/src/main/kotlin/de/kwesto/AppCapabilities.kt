@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import de.kwesto.data.Capabilities
+import de.kwesto.data.Settings
 import de.kwesto.data.WidgetState
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
@@ -50,6 +51,7 @@ object AppCapabilities {
                 WidgetState("hero", HeroWidget.placed(context), add),
                 WidgetState("boss", BossWidget.placed(context), add),   // a page before 0.10 leaves it out
             ),
+            backup = Settings(context).backupState(),
         )
     }
 

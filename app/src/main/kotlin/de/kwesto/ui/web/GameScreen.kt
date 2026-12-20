@@ -72,6 +72,7 @@ import de.kwesto.AppShortcuts
 import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
 import de.kwesto.R
+import de.kwesto.backup.FolderBackups
 import de.kwesto.data.Jump
 import de.kwesto.data.NewBadge
 import de.kwesto.data.NotifyChange
@@ -79,8 +80,6 @@ import de.kwesto.data.QueuedCheck
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
-import de.kwesto.data.dayClock
-import de.kwesto.data.gameDayAt
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.notifyChange
@@ -208,6 +207,13 @@ fun GameScreen(
         tellCapabilities()
         if (granted) scope.launch { maybeAskExact() }
     }
+    // ⚙ → App "Backup to folder" (server 0.11+): Android's folder picker, then the first backup at once.
+    val pickBackupFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch {
+            FolderBackups.choose(context, uri)
+            tellCapabilities()
+        }
+    }
     LaunchedEffect(origin) {
         Reminding.start(context)
         val settings = Settings(context)
@@ -255,6 +261,13 @@ fun GameScreen(
                         "exact" -> openExactAlarmSettings(context)
                     }
                     "app-widget" -> AppCapabilities.pinWidget(context, message.optString("key"))
+                    "app-backup" -> when (message.optString("do")) {
+                        "folder" -> runCatching { pickBackupFolder.launch(null) }   // a phone without a folder picker: nothing
+                        "off" -> scope.launch {
+                            FolderBackups.stop(context)
+                            tellCapabilities()
+                        }
+                    }
                     // Something was saved in the page: a reminder may have a new time.
                     "changed" -> Reminding.soon(context)
                     // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
@@ -306,7 +319,7 @@ fun GameScreen(
                 scope.launch {
                     val settings = Settings(context)
                     val kept = settings.loadReminders()
-                    val today = gameDayAt(dayClock(kept.text, kept.receivedAt), System.currentTimeMillis())
+                    val today = settings.countDayNow(kept, System.currentTimeMillis())   // also kept as the newest day seen
                     queueWaitingScript(settings.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
                 }
             },

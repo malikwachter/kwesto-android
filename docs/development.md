@@ -63,6 +63,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), pause day (gold) | look of the bars |
 | `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
 | `…/reminders/CheckQueueing.kt` | offline ticks: keeping, sending (WorkManager once there is a network), the answers for the page | – |
+| `…/data/FolderBackup.kt` | folder backup rules: file name per game day, which of the app's own files go (7 newest stay), reading the export answer, what the page gets | the backup rules |
+| `…/backup/FolderBackups.kt` | folder backup: the picked folder (SAF, lasting permission), one backup (export, write, clean up), once a day (WorkManager) | – |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
 | `…/LocalNetwork.kt` | Android 17's local network permission | – |
 | `…/CrashCatcher.kt` | catches crashes (app and WebView), writes the report | – |
@@ -72,7 +74,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/Jump.kt` | shortcuts and shared text as a jump into the page (`/#go=…`) | how shared text is split |
 | `…/data/Capabilities.kt` | the answer to the page's `capabilities` (permissions, widgets), when "Change" shows Android's dialog | what ⚙ "App" gets |
 | `…/AppCapabilities.kt` | reads the permissions and placed widgets, asks the launcher to pin a widget | a new widget |
-| `…/AppShortcuts.kt` | the icon's shortcuts, the share target on/off, which intent asks for which jump | new shortcuts |
+| `…/AppShortcuts.kt` | the icon's shortcuts, the share target and the tile on/off, which intent asks for which jump | new shortcuts |
+| `…/NewQuestTile.kt` | the Quick Settings tile "New quest" | – |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off | when a reminder shows |
@@ -101,6 +104,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/GoalReward.kt` | the reward saved for: reading `goal`, when "enough gold" is told | when it is told again |
 | `…/data/Encounter.kt` | the waiting random encounter: reading `encounter`, when it is told and removed | when it is told |
 | `…/data/PauseDay.kt` | is today a pause day: the gold bar and the hero widget's tag | – |
+| `…/data/Phase.kt` | rest or boost time: reading `phase`, the days left | – |
 | `…/data/Calendar.kt` | today's calendar: reading `calendar`, what the morning notification names | which calendar words show |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
@@ -119,7 +123,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 
 | Message | When | The app … |
 |---|---|---|
-| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, shows the native login |
+| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, forgets the account's things on the phone (reminders, waiting ticks, newest game day, the page's stored state), shows the native login. A login with another account (`accountId`: server and name) than the last one forgets them too, for a cookie that simply ran out before the start |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
 | `scheme` | the page shows or changes its color scheme (`html[data-theme]`, e.g. `glut`; also on older servers, nothing without the attribute) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
 | `download` | the page saves a file (the game export) | asks where to save it |
@@ -129,12 +133,13 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
 | `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
-| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
+| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
-| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now` or `hero` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero` or `boss` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
-| `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
+| `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and not before the newest game day seen (the server's, a waiting tick's, or one the app counted on to itself at an alarm, a page load or a tick: `Settings.countDayNow`; a guard against a clock set back by mistake, the server takes late ticks up to 3 days) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
 | `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`) | back calls `kwestoBack()` first (closes the topmost), with nothing open Android's own back with its preview |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
@@ -161,6 +166,9 @@ the server, so shared text isn't in its log. The app:
 - makes dynamic shortcuts on the icon (long press) for the jumps the page reported (`jumps`). An
   older server reports none: no shortcuts, and the share target (`.ShareTarget`, an
   `activity-alias` of `MainActivity`, off in the manifest) stays off.
+- offers a Quick Settings tile "New quest" (`NewQuestTile.kt`, a `TileService`, off in the manifest
+  like the share target and switched with it): a tap opens `/#go=new`, on the lock screen only after
+  unlocking. Android 14+ needs a `PendingIntent` for that. Its icon is the themed (monochrome) app icon.
 - turns text shared from another app (`ACTION_SEND`, `text/plain`) into a new quest: the subject
   is the title and the text the note; without a subject the first line is the title
   (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
@@ -210,8 +218,9 @@ the switches per kind in its ⚙); the app knows no game rule.
 - **Permission** (Android 13+): asked once, when the game shows and the server has reminders. After
   a "no" only through ⚙ → "Advanced" (Android's settings). With notifications allowed, the app asks
   once more for exact alarms (`ExactAlarmDialog`: Android has no dialog for it, only a settings page).
-- **Logged out (401)** or a server without reminders (404): nothing kept, no alarm, no asking until
-  the next login.
+- **Logged out (401 `error.login_required`)** or a server without reminders (404 `error.not_found`): nothing kept,
+  no alarm, no asking until the next login. Only the server's own JSON counts: a 404 or 401 from a proxy
+  in front of it (while the server restarts) is "failed", the plan stays and is tried again later.
 - Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
   `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
   (done %, streak, boss HP without its name: boss names live in the page; no "later", it is news).
@@ -390,12 +399,24 @@ also goes by itself at `until` (`setTimeoutAfter`), so without a network it neve
 
 ## Pause day (best with a server from v0.10)
 
-On a pause day a slim gold bar "PAUSED TODAY · no battle" shows above the game (draft P1,
-`planung/features/pausentag-entwuerfe.html`, private), below the offline bar if both show; the hero
+On a pause day a slim gold bar "PAUSED TODAY · no battle" shows above the game (draft P1),
+below the offline bar if both show; the hero
 widget shows a grey "PAUSE" tag (draft H1: next to ↻, in the small looks instead of the gold), the boss
 widget "Paused today". `pausedNow` (`data/PauseDay.kt`) reads the kept answer: top-level `paused`
 (always sent by servers from v0.10), else `sticky`, `home` or `boss` if one of them came. Only for the
-answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer. Its end is also an alarm (`pauseUntil` in `nextAlarm`), so the hero widget's tag goes on time.
+answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer. Its end is also an alarm (`dayChangeWake` in `nextAlarm`), so the hero widget's tag goes on time.
+
+## Rest time and boost time (needs a server from v0.11)
+
+`phase` in `/api/widget` (`kind` "rest" or "boost", `until` its last game day, inclusive) is there only
+while one runs; the game effects are the server's. The app only shows it (`data/Phase.kt`): days left
+count today in (`until` − today + 1, the last day says 1), today counted on from the answer's game day,
+so the number drops at the day change before the next answer. The hero widget shows the page header's
+chip (shield on the scheme's green, bolt on its gold, then "5 d"; sprites `PHASE_SPRITES` in
+`ui/theme/Sprites.kt`): next to ↻ in the big look, in the small looks in the gold's place unless it is
+a pause day. The lasting notification only adds words to its header, "3 open · Rest time 5 d". While a
+phase runs, and always while the hero widget is placed (a phase started after closing the day begins
+tomorrow), the day change is an alarm (`dayChangeWake`), so both refresh on time. Unknown kinds are left out.
 
 ## Calendar in the morning notification (needs a server from v0.10)
 
@@ -405,6 +426,18 @@ notification adds one line of short names, e.g. "Full moon · Weekend market" (`
 `data/Calendar.kt`, words `cal_*` in `strings.xml`), only when the calendar's `day` is the morning's day
 and something is on. The season is never shown: it is there every day and changes nothing by itself
 (decided 2026-12-20). Unknown keys are left out. The line holds nothing private, so the lock screen shows it too.
+
+## Backup to a folder (switch needs a server from v0.11)
+
+Once a day the app saves the game with its settings (`POST /api/export` with `"settings": true`, the "all" kind) into a folder the player picks in ⚙ "App", e.g. one Syncthing shares. Android's folder picker (Storage Access Framework) gives a lasting permission for that one folder; the app needs no storage permission.
+
+- One file per game day, `kwesto-<day>-auto.json`; a second run on the same day writes over it. The 7 newest of these stay, older ones are deleted. Any other file in the folder (a manual export) is never touched.
+- WorkManager, every 24 hours, only with a network. No answer from the server or logged out: nothing happens, no problem shown. An answer without a usable file, or writing fails: `problem: "failed"`. Folder deleted or permission gone: `problem: "folder_gone"`.
+- What the page gets in `capabilities`: `backup: {folder, last, problem}`. `folder` null = off, `last` = the game day of the newest file written.
+- A new game (dev-mode reset, an import: the server's `game` in the export answer changes, servers from v0.11) must not push the old game's backups out: before its first backup, the old auto files are renamed to `kwesto-<day>-earlier-game.json` (a second one that day `-earlier-game-2.json`), which the cleanup never touches. A folder app that can't rename: nothing is written, `problem: "failed"`. The last backup's `game` is kept in the settings with its folder (also after "off"): a folder whose game the app doesn't know but which already holds auto files counts as a new game too (`isNewGame`). No `game` (older server): as before.
+- A game whose clock runs ahead (`account.time_offset` ≠ 0 in the file, dev mode time travel) gets no backup, `problem: "test_time"`: its future days in the names would count as the newest and push the real ones out.
+- The folder belongs to the server and account name that chose it (`accountId`). A log out or a login that ran out only pauses it (no cookie, nothing happens); the same account's next login carries on, another account's login turns it off (`FolderBackups.onLogin`, before the cookie is stored). The files stay.
+- The export can be large: its own limit `EXPORT_MAX` (10 million characters: the server takes up to 5 MB on import, and in the JSON answer every quote of the file is escaped) instead of the 100 000 of all other answers. The answer is read into a text that grows as it comes and parsed only where it is used. The daily work waits 24 hours before its first run: choosing a folder makes the first backup itself.
 
 ## Sign-up (needs a server that offers it)
 

@@ -65,6 +65,20 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Quick Settings tile "New quest" (NewQuestTile.kt). Off until the server's page says it
+             knows the jump, like the share target (AppShortcuts.update). -->
+        <service
+            android:name=".NewQuestTile"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_monochrome"
+            android:label="@string/shortcut_new"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- A notification's "later" button (reminders/LaterActivity.kt): a small window, see-through
              around it. Its own empty task, not in the recent apps, so it never brings the game along. -->
         <activity
