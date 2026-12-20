@@ -34,6 +34,7 @@ import de.kwesto.data.parseReminders
 import de.kwesto.data.stickyView
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
+import de.kwesto.widget.BossWidget
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.RightNowWidget
 import kotlinx.coroutines.CoroutineScope
@@ -309,7 +310,10 @@ object Reminding {
         val result = try {
             val cookie = SessionCookie.header(origin) ?: return ReminderFetch.LoggedOut
             KwestoServer(appUserAgent(context))
-                .reminders(origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context))
+                .reminders(
+                    origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context),
+                    boss = BossWidget.placed(context),
+                )
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end
         } catch (e: Exception) {

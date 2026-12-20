@@ -317,8 +317,7 @@ object Notifications {
             context, ENCOUNTER.hashCode(), AppShortcuts.innerJumpIntent(context, "encounter"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = ENCOUNTER_NAMES[encounter.key]?.let { context.getString(R.string.encounter_waiting, context.getString(it)) }
-            ?: context.getString(R.string.encounter_someone)
+        val title = encounterTitle(context, encounter.key)
         val notification = NotificationCompat.Builder(context, channel(ENCOUNTER))
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
@@ -329,6 +328,11 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(ENCOUNTER, 1, notification)
         return true
     }
+
+    /** "Räuber wartet"; an encounter this app doesn't know yet: "Jemand wartet". Also the widget's encounter line. */
+    fun encounterTitle(context: Context, key: String): String =
+        ENCOUNTER_NAMES[key]?.let { context.getString(R.string.encounter_waiting, context.getString(it)) }
+            ?: context.getString(R.string.encounter_someone)
 
     /** The encounter was answered or moved on (or the player logged out): its notification goes. */
     fun encounterGone(context: Context) = NotificationManagerCompat.from(context).cancel(ENCOUNTER, 1)
