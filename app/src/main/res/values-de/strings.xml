@@ -49,6 +49,10 @@
     <string name="widget_logged_out">Nicht angemeldet</string>
     <string name="widget_log_in">Anmelden</string>
     <string name="hero_pause_tag">PAUSE</string>
+    <string name="phase_rest">Schonzeit</string>
+    <string name="phase_boost">Schwungzeit</string>
+    <string name="phase_days_short">%d T</string>
+    <string name="phase_header">%1$s %2$s</string>
     <string name="pause_bar_no_battle">kein Kampf</string>
     <string name="offline_since">Stand %1$s</string>
     <string name="still_offline">Der Server ist weiterhin nicht erreichbar.</string>

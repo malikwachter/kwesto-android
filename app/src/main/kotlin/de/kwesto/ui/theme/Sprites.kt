@@ -53,6 +53,15 @@ val SPRITES = mapOf(
 )
 
 /**
+ * Rest time (shield) and boost time (bolt), 7 × 7, from the server's sprites.js (phase_rest, phase_boost).
+ * On the hero widget's chip they are drawn in one color, the text color on jade or gold (widget/HeroWidget.kt).
+ */
+val PHASE_SPRITES = mapOf(
+    "phase_rest" to listOf("jjjjjjj", "jJJJJJj", "jJJJJJj", "jJJJJJj", ".jJJJj.", "..jJj..", "...j..."),
+    "phase_boost" to listOf("....yy.", "...yy..", "..yy...", ".yyyyy.", "...yy..", "..yy...", ".yy...."),
+)
+
+/**
  * The hero's own letters (HERO_COLORS in sprites.js), over the usual ones: s skin, S skin shadow,
  * h hair, H hair shadow, c clothes, C clothes shadow, L legs, F shoes; their edges t, u, i, I, d, D, l, f.
  */

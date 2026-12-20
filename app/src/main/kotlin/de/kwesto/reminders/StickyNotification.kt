@@ -6,6 +6,7 @@ import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
 import de.kwesto.R
+import de.kwesto.data.PhaseKind
 import de.kwesto.data.StickyItem
 import de.kwesto.data.StickyMood
 import de.kwesto.data.StickyView
@@ -85,9 +86,18 @@ internal class StickyNotification(private val context: Context, private val view
         else -> title
     }
 
-    /** The header next to "Kwesto": how many are open. */
-    val subText: String? = sticky.count.takeIf { view.mood == StickyMood.OPEN && sticky.items.isNotEmpty() }
-        ?.let { res.getQuantityString(R.plurals.remind_sticky_open, it, it) }
+    /** Rest or boost time with its days left, "Rest time 5 d" (draft N1): only words, a notification has no own pictures. */
+    private val phaseText: String? = view.phase?.let {
+        val name = context.getString(if (it.kind == PhaseKind.REST) R.string.phase_rest else R.string.phase_boost)
+        context.getString(R.string.phase_header, name, context.getString(R.string.phase_days_short, it.days))
+    }
+
+    /** The header next to "Kwesto": how many are open, then the rest or boost time. */
+    val subText: String? = listOfNotNull(
+        sticky.count.takeIf { view.mood == StickyMood.OPEN && sticky.items.isNotEmpty() }
+            ?.let { res.getQuantityString(R.plurals.remind_sticky_open, it, it) },
+        phaseText,
+    ).joinToString(" · ").ifEmpty { null }
 
     /** The status bar chip of a live update: short. Only while something is open or the battle waits. */
     val chip: String? = when {

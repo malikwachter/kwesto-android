@@ -54,6 +54,10 @@
     <string name="widget_logged_out">Not logged in</string>
     <string name="widget_log_in">Log in</string>
     <string name="hero_pause_tag">PAUSE</string>
+    <string name="phase_rest">Rest time</string>
+    <string name="phase_boost">Boost time</string>
+    <string name="phase_days_short">%d d</string>
+    <string name="phase_header">%1$s %2$s</string>
     <string name="pause_bar_no_battle">no battle</string>
     <string name="offline_since">as of %1$s</string>
     <string name="still_offline">The server still can\'t be reached.</string>

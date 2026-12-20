@@ -106,7 +106,9 @@ data class Sticky(
  * saves for (data/GoalReward.kt), servers from 0.10 on. [encounter]: the random encounter waiting for an
  * answer (data/Encounter.kt), [calendar]: today's calendar (data/Calendar.kt), [boss]: the
  * widget "Boss & Begegnung"'s boss (data/BossWidget.kt), only when asked; all servers from 0.10 on.
- * [paused]: today is a pause day (data/PauseDay.kt), [pauseUntil] then its end on the phone's clock.
+ * [paused]: today is a pause day (data/PauseDay.kt). [phase]: rest or boost time (data/Phase.kt), servers
+ * from 0.11 on. [dayChangeWake]: the day change on the phone's clock while one of them shows, so the app
+ * asks again then (the hero widget's "PAUSE" goes, the phase's days drop).
  */
 data class ReminderAnswer(
     val reminders: List<Reminder>,
@@ -120,7 +122,8 @@ data class ReminderAnswer(
     val calendar: CalendarDay? = null,
     val boss: BossCard? = null,
     val paused: Boolean = false,
-    val pauseUntil: Long? = null,
+    val phase: Phase? = null,
+    val dayChangeWake: Long? = null,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -174,9 +177,12 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val boss = json.optJSONObject("boss")?.let { parseBoss(it, receivedAt) }   // servers from 0.10 on, with ?boss=1
     // `paused` is always sent by newer servers; older ones say it only in the parts that were asked for.
     val paused = json.optBoolean("paused", false) || sticky?.pause == true || home?.pause == true || boss?.paused == true
-    // Its end wakes the app: the hero widget's "PAUSE" goes on time, also without the lasting notification.
-    val pauseUntil = if (paused) dayClock(text, receivedAt)?.until else null
-    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, pauseUntil)
+    val clock = dayClock(text, receivedAt)
+    val phase = parsePhase(json.optJSONObject("phase"), clock)   // servers from 0.11 on
+    // The day change wakes the app: the hero widget's "PAUSE" goes and the phase's days drop on time,
+    // also without the lasting notification.
+    val dayChangeWake = if (paused || phase != null) clock?.until else null
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */
@@ -228,7 +234,7 @@ private fun parseSticky(s: JSONObject, receivedAt: Long): Sticky {
  */
 fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList()): Long? =
     ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky) + stickyWakeUps(answer.home) +
-        bossWakeUps(answer.boss) + listOfNotNull(answer.pauseUntil))
+        bossWakeUps(answer.boss) + listOfNotNull(answer.dayChangeWake))
         .filter { it > now }.minOrNull()
 
 /** Below this the lasting notification counts down to the next time ("in 20 min"). */
@@ -267,13 +273,15 @@ data class StickyView(
     val sticky: Sticky,
     val battleUntil: Long?,
     val countdown: Long?,
+    val phase: PhaseShown? = null,   // rest or boost time, in the header (data/Phase.kt)
 )
 
 /**
  * null = no notification: switched off, a pause day, or the day has changed since the answer
  * (yesterday's list would be wrong). Old servers send no "done": with nothing open it goes, as before.
  */
-fun stickyView(answer: ReminderAnswer?, now: Long): StickyView? = viewOf(answer?.sticky, now)
+fun stickyView(answer: ReminderAnswer?, now: Long): StickyView? =
+    viewOf(answer?.sticky, now)?.copy(phase = answer?.phase?.shownAt(now))
 
 /** The same for any list of this shape: the notification's ([ReminderAnswer.sticky]) or the widget's. */
 fun viewOf(sticky: Sticky?, now: Long): StickyView? {

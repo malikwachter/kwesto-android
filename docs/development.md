@@ -104,6 +104,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/GoalReward.kt` | the reward saved for: reading `goal`, when "enough gold" is told | when it is told again |
 | `…/data/Encounter.kt` | the waiting random encounter: reading `encounter`, when it is told and removed | when it is told |
 | `…/data/PauseDay.kt` | is today a pause day: the gold bar and the hero widget's tag | – |
+| `…/data/Phase.kt` | rest or boost time: reading `phase`, the days left | – |
 | `…/data/Calendar.kt` | today's calendar: reading `calendar`, what the morning notification names | which calendar words show |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
@@ -402,7 +403,18 @@ On a pause day a slim gold bar "PAUSED TODAY · no battle" shows above the game 
 widget shows a grey "PAUSE" tag (draft H1: next to ↻, in the small looks instead of the gold), the boss
 widget "Paused today". `pausedNow` (`data/PauseDay.kt`) reads the kept answer: top-level `paused`
 (always sent by servers from v0.10), else `sticky`, `home` or `boss` if one of them came. Only for the
-answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer. Its end is also an alarm (`pauseUntil` in `nextAlarm`), so the hero widget's tag goes on time.
+answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer. Its end is also an alarm (`dayChangeWake` in `nextAlarm`), so the hero widget's tag goes on time.
+
+## Rest time and boost time (needs a server from v0.11)
+
+`phase` in `/api/widget` (`kind` "rest" or "boost", `until` its last game day, inclusive) is there only
+while one runs; the game effects are the server's. The app only shows it (`data/Phase.kt`): days left
+count today in (`until` − today + 1, the last day says 1), today counted on from the answer's game day,
+so the number drops at the day change before the next answer. The hero widget shows the page header's
+chip (shield on the scheme's green, bolt on its gold, then "5 d"; sprites `PHASE_SPRITES` in
+`ui/theme/Sprites.kt`): next to ↻ in the big look, in the small looks in the gold's place unless it is
+a pause day. The lasting notification only adds words to its header, "3 open · Rest time 5 d". While a
+phase runs the day change is an alarm (`dayChangeWake`), so both refresh on time. Unknown kinds are left out.
 
 ## Calendar in the morning notification (needs a server from v0.10)
 
