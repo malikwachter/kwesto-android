@@ -80,8 +80,6 @@ import de.kwesto.data.QueuedCheck
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
-import de.kwesto.data.dayClock
-import de.kwesto.data.gameDayAt
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.notifyChange
@@ -321,7 +319,7 @@ fun GameScreen(
                 scope.launch {
                     val settings = Settings(context)
                     val kept = settings.loadReminders()
-                    val today = gameDayAt(dayClock(kept.text, kept.receivedAt), System.currentTimeMillis())
+                    val today = settings.countDayNow(kept, System.currentTimeMillis())   // also kept as the newest day seen
                     queueWaitingScript(settings.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
                 }
             },

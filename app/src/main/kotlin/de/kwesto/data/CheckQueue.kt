@@ -9,7 +9,9 @@ import java.time.LocalDate
  * with `"queued": true`. It counts for the game day it was made on, however late it arrives; the
  * server takes up to 3 days back (its LATE_CHECK_MAX_DAYS). The app's rule: the app ends the
  * game day offline too, so a tick only queues for the day it is *now*, and a clock set back is no
- * way into an earlier day (once a day was seen, nothing for an earlier one).
+ * way into an earlier day (once a day was seen, nothing for an earlier one). Seen means: the server
+ * said it, a tick waited for it, or the app counted on to it (an alarm, the page opening, a tick;
+ * Settings.countDayNow). A guard against honest mistakes only: the server takes late ticks up to 3 days.
  */
 data class QueuedCheck(val quest: Long, val day: String)
 

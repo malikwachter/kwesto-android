@@ -142,6 +142,14 @@ class Settings(private val context: Context) {
         context.dataStore.edit { prefs -> newestDay(prefs[newestDayKey], day)?.let { prefs[newestDayKey] = it } }
     }
 
+    /**
+     * The game day at [now] as the app counts it on from the [kept] answer (data/CheckQueue.kt gameDayAt),
+     * also kept as the newest: a day the app counted on by itself (offline over the day change) is seen
+     * too, so a clock set back afterwards can't queue a tick for the day before. Null: not known.
+     */
+    suspend fun countDayNow(kept: KeptReminders, now: Long): String? =
+        gameDayAt(dayClock(kept.text, kept.receivedAt), now)?.also { saveNewestDay(it) }
+
     /** Logged out: the next login (another account, a server with another clock) starts its own days. */
     suspend fun forgetNewestDay() {
         context.dataStore.edit { it.remove(newestDayKey) }

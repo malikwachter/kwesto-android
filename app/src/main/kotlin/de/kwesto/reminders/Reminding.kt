@@ -226,6 +226,7 @@ object Reminding {
         val settings = Settings(context)
         val kept = settings.loadReminders()
         val now = System.currentTimeMillis()
+        settings.countDayNow(kept, now)   // e.g. the alarm at the day change: offline ticks no longer go before it
         // Put off by the player: shown as they are, the player chose them (see laterDue).
         var laterNow = emptyList<Reminder>()
         settings.editLater { list -> laterDue(list, now).also { laterNow = it.first }.second }

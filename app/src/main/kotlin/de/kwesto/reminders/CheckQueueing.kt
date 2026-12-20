@@ -48,7 +48,9 @@ object CheckQueueing {
     suspend fun add(context: Context, quest: Long, day: String): String? {
         val settings = Settings(context)
         val kept = settings.loadReminders()
-        val refusal = queueRefusal(day, dayClock(kept.text, kept.receivedAt), System.currentTimeMillis(), settings.newestDay())
+        val now = System.currentTimeMillis()
+        settings.countDayNow(kept, now)
+        val refusal = queueRefusal(day, dayClock(kept.text, kept.receivedAt), now, settings.newestDay())
         if (refusal != null) {
             Reminding.debug("queue: tick refused, $refusal")
             sent.tryEmit(QueuedCheck(quest, day) to QueueSend.Refused(refusal))

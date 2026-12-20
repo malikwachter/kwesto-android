@@ -64,6 +64,17 @@ class CheckQueueTest {
     }
 
     @Test
+    fun aDayCountedOnOfflineIsSeenToo() {
+        // Offline over the day change: the app counts on to the 21st (Settings.countDayNow keeps it as
+        // the newest), then the clock is set back to the evening of the 20th.
+        val counted = gameDayAt(clock, 3 * hour)!!
+        assertEquals("2026-12-21", counted)
+        val newest = newestDay("2026-12-20", counted)
+        assertEquals(QUEUE_DAY_OVER, queueRefusal("2026-12-20", clock, hour, newest))
+        assertNull(queueRefusal("2026-12-21", clock, 3 * hour, newest))   // the day it is now still waits
+    }
+
+    @Test
     fun aSecondTapDoesNotQueueTwice() {
         val one = queueWith(emptyList(), QueuedCheck(7, "2026-12-20"))
         assertEquals(one, queueWith(one, QueuedCheck(7, "2026-12-20")))
