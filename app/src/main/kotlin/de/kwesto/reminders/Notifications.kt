@@ -324,6 +324,8 @@ object Notifications {
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
+            // It goes by itself when the visitor moves on, also without a network to ask the server.
+            .apply { encounter.until?.let { setTimeoutAfter(maxOf(1L, it - System.currentTimeMillis())) } }
             .build()
         NotificationManagerCompat.from(context).notify(ENCOUNTER, 1, notification)
         return true

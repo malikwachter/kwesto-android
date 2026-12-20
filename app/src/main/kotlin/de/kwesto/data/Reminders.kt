@@ -166,7 +166,7 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val hero = json.optJSONObject("hero")?.let(::parseHero)   // servers from v0.9 on
     val badges = json.optJSONObject("badges")?.let(::parseBadgeNews)   // servers from v0.9 on
     val goal = parseGoal(json.optJSONObject("goal"))   // servers from 0.10 on
-    val encounter = parseEncounter(json.optJSONObject("encounter"), receivedAt)   // servers from 0.10 on
+    val encounter = parseEncounter(json.optJSONObject("encounter"), receivedAt, json.optBoolean("encounter_notify", true))   // servers from 0.10 on
     val calendar = parseCalendar(json.optJSONObject("calendar"))   // servers from 0.10 on
     val boss = json.optJSONObject("boss")?.let { parseBoss(it, receivedAt) }   // servers from 0.10 on, with ?boss=1
     ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss)
