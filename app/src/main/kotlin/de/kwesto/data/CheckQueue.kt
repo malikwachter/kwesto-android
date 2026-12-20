@@ -93,11 +93,15 @@ fun queueDoneScript(check: QueuedCheck, send: QueueSend): String {
 }
 
 /**
- * For the page after each load: globalThis.kwestoQueueWaiting([{id, day}, …]) (server 0.10+;
- * an older page ignores it). The ticks still waiting here get their "waiting for sync" mark
- * back, which the page keeps only in memory (a reopened app, a reload).
+ * For the page after each load: globalThis.kwestoQueueWaiting([{id, day}, …]) (server 0.10
+ * from 4d2249d; an older page ignores it). The ticks still waiting here get their "waiting for sync"
+ * mark back, which the page keeps only in memory (a reopened app, a reload). Only those of [today]: a
+ * tick from an earlier day still counts for that day, but marking the quest today would be wrong.
+ * Null: nothing to send.
  */
-fun queueWaitingScript(queue: List<QueuedCheck>): String {
-    val list = JSONArray(queue.map { JSONObject().put("id", it.quest).put("day", it.day) })
+fun queueWaitingScript(queue: List<QueuedCheck>, today: String?): String? {
+    val todays = queue.filter { it.day == today }
+    if (todays.isEmpty()) return null
+    val list = JSONArray(todays.map { JSONObject().put("id", it.quest).put("day", it.day) })
     return "globalThis.kwestoQueueWaiting?.($list);"
 }

@@ -80,6 +80,8 @@ import de.kwesto.data.QueuedCheck
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
+import de.kwesto.data.dayClock
+import de.kwesto.data.gameDayAt
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.notifyChange
@@ -295,8 +297,10 @@ fun GameScreen(
             // a reload): the page keeps those marks only in memory.
             onGamePage = { view ->
                 scope.launch {
-                    val queue = Settings(context).loadQueue()
-                    if (queue.isNotEmpty()) view.evaluateJavascript(queueWaitingScript(queue), null)
+                    val settings = Settings(context)
+                    val kept = settings.loadReminders()
+                    val today = gameDayAt(dayClock(kept.text, kept.receivedAt), System.currentTimeMillis())
+                    queueWaitingScript(settings.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
                 }
             },
             onLoadFailed = {

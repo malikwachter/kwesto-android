@@ -96,10 +96,12 @@ class CheckQueueTest {
 
     @Test
     fun theWaitingTicksGoBackIntoThePage() {
-        val script = queueWaitingScript(listOf(QueuedCheck(7, "2027-01-30"), QueuedCheck(9, "2027-01-30")))
+        val queue = listOf(QueuedCheck(7, "2027-01-30"), QueuedCheck(8, "2027-01-29"), QueuedCheck(9, "2027-01-30"))
         assertEquals(
             """globalThis.kwestoQueueWaiting?.([{"id":7,"day":"2027-01-30"},{"id":9,"day":"2027-01-30"}]);""",
-            script,
+            queueWaitingScript(queue, "2027-01-30"),   // yesterday's tick still waits, but isn't marked today
         )
+        assertNull(queueWaitingScript(queue, "2027-01-31"))
+        assertNull(queueWaitingScript(queue, null))   // the game day isn't known
     }
 }
