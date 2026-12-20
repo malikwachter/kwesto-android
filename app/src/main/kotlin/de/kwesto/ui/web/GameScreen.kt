@@ -86,6 +86,7 @@ import de.kwesto.data.notifyChange
 import de.kwesto.data.pageInfo
 import de.kwesto.data.pauseEnds
 import de.kwesto.data.pausedNow
+import de.kwesto.data.queueWaitingScript
 import de.kwesto.data.reach
 import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Notifications
@@ -290,6 +291,14 @@ fun GameScreen(
             onHistoryChange = { canGoBack = it },
             onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
             onPageDone = { refreshDone.call() },
+            // The ticks still waiting in the app get their "waiting for sync" mark back (a reopened app,
+            // a reload): the page keeps those marks only in memory.
+            onGamePage = { view ->
+                scope.launch {
+                    val queue = Settings(context).loadQueue()
+                    if (queue.isNotEmpty()) view.evaluateJavascript(queueWaitingScript(queue), null)
+                }
+            },
             onLoadFailed = {
                 connection.loadFailed = true
                 // Also on a cold start without network, before the page could say so itself.
@@ -469,6 +478,7 @@ private fun createWebView(
     onHistoryChange: (Boolean) -> Unit,
     onPageStarting: () -> Unit,
     onPageDone: () -> Unit,
+    onGamePage: (WebView) -> Unit,
     onLoadFailed: (WebView) -> Unit,
     onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
@@ -518,7 +528,10 @@ private fun createWebView(
         override fun onPageFinished(view: WebView, url: String?) {
             debugGame("page finished, bridge=$bridge")
             onPageDone()
-            if (bridge && url != null && sameOrigin(url.toUri(), origin)) view.evaluateJavascript(PAGE_SCRIPT, null)
+            if (bridge && url != null && sameOrigin(url.toUri(), origin)) {
+                view.evaluateJavascript(PAGE_SCRIPT, null)
+                onGamePage(view)
+            }
             if (BuildConfig.DEBUG) view.evaluateJavascript(CACHE_DEBUG_SCRIPT, null)
         }
 

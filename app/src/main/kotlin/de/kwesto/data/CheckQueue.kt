@@ -91,3 +91,13 @@ fun queueDoneScript(check: QueuedCheck, send: QueueSend): String {
     }
     return "globalThis.kwestoQueueDone?.($answer);"
 }
+
+/**
+ * For the page after each load: globalThis.kwestoQueueWaiting([{id, day}, …]) (server 0.10+;
+ * an older page ignores it). The ticks still waiting here get their "waiting for sync" mark
+ * back, which the page keeps only in memory (a reopened app, a reload).
+ */
+fun queueWaitingScript(queue: List<QueuedCheck>): String {
+    val list = JSONArray(queue.map { JSONObject().put("id", it.quest).put("day", it.day) })
+    return "globalThis.kwestoQueueWaiting?.($list);"
+}
