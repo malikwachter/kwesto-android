@@ -315,8 +315,9 @@ read (`widget/BossWidget.kt`, rules in `data/BossWidget.kt`). Look B1 "Arena" fr
   boss on a stage, HP, "3 hits threaten" (red) or "No hits" (green) with "in 4 h" on the right, and the
   waiting encounter as a strip below ("Robber is waiting", "2 more days"); low = one line with the
   encounter as a small picture; small = a tile with the encounter in the corner.
-- **No battle tonight** (a pause day, or today closed): `battle_until` is null, the line says "No battle
-  tonight" in grey. The server sends the same for both, so the widget doesn't tell them apart.
+- **No battle tonight** (a pause day, or today closed): `battle_until` is null, the line is grey. On a
+  pause day (`paused: true`) it says "Paused today" like the widget "right now", once today is closed
+  "No battle tonight". A server without `paused` gets "No battle tonight" for both.
 - **The countdown** ("in 4 h", whole hours rounded down, "in 40 min" below an hour) is worked out at each
   redraw from the kept answer; the widget redraws with every new answer (background check, alarms, ↻)
   and at its own wake-ups (`bossWakeUps`, part of `nextAlarm`): every whole hour before the battle, half

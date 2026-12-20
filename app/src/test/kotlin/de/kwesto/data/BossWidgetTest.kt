@@ -64,4 +64,10 @@ class BossWidgetTest {
         assertTrue(bossWakeUps(boss.copy(battleAt = null)).isEmpty())   // no battle tonight
         assertTrue(bossWakeUps(null).isEmpty())   // no widget placed
     }
+
+    @Test
+    fun aPauseDay() {
+        assertTrue(answer("""{"key": "slime", "battle_until": null, "paused": true}""").boss!!.paused)
+        assertEquals(false, answer("""{"key": "slime", "battle_until": null}""").boss!!.paused)   // closed day, older server
+    }
 }
