@@ -35,6 +35,8 @@ class PhaseTest {
     fun theDayChangeWakesTheAppWhileOneRuns() {
         assertEquals(5 * hour, nextAlarm(answer(""", "phase": {"kind": "boost", "until": "2027-02-02"}"""), now = hour))
         assertNull(nextAlarm(answer(""), now = hour))
+        // the hero widget is placed: a phase that starts tomorrow shows then, not only with the next answer
+        assertEquals(5 * hour, nextAlarm(answer(""", "hero": {"level": 3}"""), now = hour))
     }
 
     @Test

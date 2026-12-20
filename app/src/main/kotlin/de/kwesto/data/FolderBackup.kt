@@ -22,10 +22,15 @@ import org.json.JSONObject
  */
 const val BACKUP_KEEP = 7
 
-/** The biggest export the app takes: the server's own import limit (backup.py, IMPORT_MAX_BYTES) plus room. */
-const val EXPORT_MAX = 6_000_000
+/**
+ * The biggest export answer the app takes, in characters: twice the server's own import limit (backup.py,
+ * IMPORT_MAX_BYTES, 5 MB). The file comes as a text inside JSON, where every quote of it is escaped, so a
+ * file close to that limit grows well past it.
+ */
+const val EXPORT_MAX = 10_000_000
 
 private val AUTO_NAME = Regex("""kwesto-\d{4}-\d{2}-\d{2}-auto\.json""")
+private val DAY = Regex("""\d{4}-\d{2}-\d{2}""")
 private val DAY_IN_NAME = Regex("""^kwesto-(\d{4}-\d{2}-\d{2})-""")
 
 fun autoBackupName(day: String): String = "kwesto-$day-auto.json"
@@ -84,8 +89,6 @@ fun parseExport(answer: String): ExportFile? {
     val ahead = (file?.optJSONObject("account")?.optInt("time_offset", 0) ?: 0) != 0   // dev mode time travel
     return ExportFile(text, day, game, ahead)
 }
-
-private val DAY = Regex("""\d{4}-\d{2}-\d{2}""")
 
 /** Why the last backup didn't happen; the page shows a line for it (⚙ → App). */
 enum class BackupProblem(val key: String) {

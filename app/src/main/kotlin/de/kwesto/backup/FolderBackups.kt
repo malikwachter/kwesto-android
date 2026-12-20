@@ -61,6 +61,7 @@ object FolderBackups {
         Settings(context).saveBackupFolder(folder.toString(), withContext(Dispatchers.IO) { folderName(context, folder) }, account)
         val request = PeriodicWorkRequestBuilder<FolderBackupWorker>(HOURS_BETWEEN, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInitialDelay(HOURS_BETWEEN, TimeUnit.HOURS)   // the first backup is the one right below, not a second one
             .build()
         // UPDATE: a newly chosen folder starts a new day count, the first backup is now anyway.
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
@@ -168,7 +169,10 @@ object FolderBackups {
         }
     }
 
-    /** The folder's name as the folder picker showed it ("Kwesto"); its last path part if it has none. */
+    /**
+     * The folder's name as the folder picker showed it ("Kwesto"); its last path part if it has none.
+     * Never empty: the page reads an empty name as "off".
+     */
     private fun folderName(context: Context, tree: Uri): String {
         val id = DocumentsContract.getTreeDocumentId(tree)
         val document = DocumentsContract.buildDocumentUriUsingTree(tree, id)
@@ -176,7 +180,7 @@ object FolderBackups {
             context.contentResolver.query(document, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull()
-        return name ?: id.substringAfterLast(':').substringAfterLast('/')
+        return name?.takeIf { it.isNotBlank() } ?: id.substringAfterLast(':').substringAfterLast('/').ifBlank { "/" }
     }
 
     /** Gives back the lasting permission: Android allows an app only a limited number of them. */

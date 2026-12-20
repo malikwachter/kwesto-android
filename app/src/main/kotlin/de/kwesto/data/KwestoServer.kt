@@ -280,7 +280,8 @@ class KwestoServer(private val userAgent: String) {
 
     /**
      * The game as a file with the settings (`POST /api/export`, the "all" kind of ⚙ → Backup), for
-     * the daily backup into a folder. Long timeouts: a year of playing is a few hundred KB.
+     * the daily backup into a folder. The usual timeouts: they count per read, not for the whole file
+     * (a year of playing is a few hundred KB).
      */
     suspend fun export(origin: String, cookie: String): ExportFetch = withContext(Dispatchers.IO) {
         try {
@@ -323,8 +324,9 @@ class KwestoServer(private val userAgent: String) {
 
     /** The answer, read once: [json] is null if it isn't JSON, [error] "" if there is no error key. */
     private class Response(val status: Int, val text: String, private val setCookies: List<String>) {
-        val json: JSONObject? = runCatching { JSONObject(text) }.getOrNull()
-        val error: String = json?.optString("error").orEmpty()
+        // Lazy: the export's big answer is only parsed where it is read (data/FolderBackup.kt parseExport).
+        val json: JSONObject? by lazy { runCatching { JSONObject(text) }.getOrNull() }
+        val error: String by lazy { json?.optString("error").orEmpty() }
         val sessionCookie: String? get() = findSessionCookie(setCookies)
         fun param(name: String, default: Int) = json?.optJSONObject("params")?.optInt(name, default) ?: default
     }
@@ -372,16 +374,19 @@ class KwestoServer(private val userAgent: String) {
     private companion object {
         const val MAX_ANSWER = 100_000   // these answers are tiny (the export has its own EXPORT_MAX); anything bigger isn't Kwesto
 
-        /** At most [limit] characters: something else at that address can't fill the phone's memory. */
+        /**
+         * At most [limit] characters: something else at that address can't fill the phone's memory.
+         * The text grows as it comes: a small answer takes little memory, also with the export's big limit.
+         */
         fun readLimited(reader: java.io.Reader, limit: Int): String {
-            val buffer = CharArray(limit)
-            var length = 0
-            while (length < limit) {
-                val read = reader.read(buffer, length, limit - length)
+            val out = StringBuilder()
+            val chunk = CharArray(8_192)
+            while (out.length < limit) {
+                val read = reader.read(chunk, 0, minOf(chunk.size, limit - out.length))
                 if (read < 0) break
-                length += read
+                out.appendRange(chunk, 0, read)
             }
-            return String(buffer, 0, length)
+            return out.toString()
         }
     }
 }

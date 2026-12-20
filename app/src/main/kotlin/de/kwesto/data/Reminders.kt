@@ -107,8 +107,9 @@ data class Sticky(
  * answer (data/Encounter.kt), [calendar]: today's calendar (data/Calendar.kt), [boss]: the
  * widget "Boss & Begegnung"'s boss (data/BossWidget.kt), only when asked; all servers from 0.10 on.
  * [paused]: today is a pause day (data/PauseDay.kt). [phase]: rest or boost time (data/Phase.kt), servers
- * from 0.11 on. [dayChangeWake]: the day change on the phone's clock while one of them shows, so the app
- * asks again then (the hero widget's "PAUSE" goes, the phase's days drop).
+ * from 0.11 on. [dayChangeWake]: the day change on the phone's clock while one of them shows or the hero
+ * widget is placed, so the app asks again then (the hero widget's "PAUSE" goes, the phase's days drop, a
+ * phase starting today shows).
  */
 data class ReminderAnswer(
     val reminders: List<Reminder>,
@@ -180,8 +181,9 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val clock = dayClock(text, receivedAt)
     val phase = parsePhase(json.optJSONObject("phase"), clock)   // servers from 0.11 on
     // The day change wakes the app: the hero widget's "PAUSE" goes and the phase's days drop on time,
-    // also without the lasting notification.
-    val dayChangeWake = if (paused || phase != null) clock?.until else null
+    // also without the lasting notification. While the hero widget is placed always: a rest or boost
+    // time started after closing the day begins tomorrow, and only the next answer brings its chip.
+    val dayChangeWake = if (paused || phase != null || hero != null) clock?.until else null
     ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake)
 }.getOrNull()
 

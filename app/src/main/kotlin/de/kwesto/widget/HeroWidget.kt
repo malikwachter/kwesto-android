@@ -265,7 +265,7 @@ private fun PhaseChip(phase: PhaseShown, c: KwestoColors) {
     val rest = phase.kind == PhaseKind.REST
     val rows = PHASE_SPRITES.getValue(if (rest) "phase_rest" else "phase_boost")
     val dot = maxOf(1, context.resources.displayMetrics.density.toInt())   // 1 dp per pixel: as tall as the text
-    val icon = pixelBitmap(rows, mapOf('j' to c.ink, 'J' to c.ink, 'y' to c.ink), dot)
+    val icon = pixelBitmap(rows, mapOf('x' to c.ink), dot)
     Box(GlanceModifier.background(c.border).padding(2.dp)) {
         Row(GlanceModifier.background(if (rest) c.green else c.gold).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(ImageProvider(icon), contentDescription = null, modifier = GlanceModifier.size(rows[0].length.dp, rows.size.dp))

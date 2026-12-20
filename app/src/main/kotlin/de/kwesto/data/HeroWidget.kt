@@ -41,7 +41,7 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
 )
 
 /**
- * The widget's three looks, by its size (drafts in planung: H2, H1, H3). Tall enough: hero and pet
+ * The widget's three looks, by its size (drafts H2, H1, H3). Tall enough: hero and pet
  * with the bars ([FULL]). Low: one flat line ([WIDE]). Low and narrow: a small tile ([TILE]).
  */
 enum class HeroLayout { FULL, WIDE, TILE }

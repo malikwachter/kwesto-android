@@ -178,7 +178,7 @@ class Settings(private val context: Context) {
     /** What the page shows about the backup: folder name, newest backup's day, the last try's problem. */
     suspend fun backupState(): BackupState = context.dataStore.data.first().let {
         if (it[backupFolderKey] == null) BackupState.OFF
-        else BackupState(it[backupNameKey].orEmpty(), it[backupLastKey], BackupProblem.of(it[backupProblemKey]))
+        else BackupState(it[backupNameKey]?.ifBlank { null } ?: "/", it[backupLastKey], BackupProblem.of(it[backupProblemKey]))
     }
 
     /** A new folder of [account]: nothing written there yet, no problem. null = backup off. */

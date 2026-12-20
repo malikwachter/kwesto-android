@@ -135,7 +135,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
-| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now` or `hero` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero` or `boss` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
@@ -415,7 +415,8 @@ so the number drops at the day change before the next answer. The hero widget sh
 chip (shield on the scheme's green, bolt on its gold, then "5 d"; sprites `PHASE_SPRITES` in
 `ui/theme/Sprites.kt`): next to ↻ in the big look, in the small looks in the gold's place unless it is
 a pause day. The lasting notification only adds words to its header, "3 open · Rest time 5 d". While a
-phase runs the day change is an alarm (`dayChangeWake`), so both refresh on time. Unknown kinds are left out.
+phase runs, and always while the hero widget is placed (a phase started after closing the day begins
+tomorrow), the day change is an alarm (`dayChangeWake`), so both refresh on time. Unknown kinds are left out.
 
 ## Calendar in the morning notification (needs a server from v0.10)
 
@@ -436,7 +437,7 @@ Once a day the app saves the game with its settings (`POST /api/export` with `"s
 - A new game (dev-mode reset, an import: the server's `game` in the export answer changes, servers from v0.11) must not push the old game's backups out: before its first backup, the old auto files are renamed to `kwesto-<day>-earlier-game.json` (a second one that day `-earlier-game-2.json`), which the cleanup never touches. A folder app that can't rename: nothing is written, `problem: "failed"`. The last backup's `game` is kept in the settings with its folder (also after "off"): a folder whose game the app doesn't know but which already holds auto files counts as a new game too (`isNewGame`). No `game` (older server): as before.
 - A game whose clock runs ahead (`account.time_offset` ≠ 0 in the file, dev mode time travel) gets no backup, `problem: "test_time"`: its future days in the names would count as the newest and push the real ones out.
 - The folder belongs to the server and account name that chose it (`accountId`). A log out or a login that ran out only pauses it (no cookie, nothing happens); the same account's next login carries on, another account's login turns it off (`FolderBackups.onLogin`, before the cookie is stored). The files stay.
-- The export can be large: its own limit `EXPORT_MAX` (6 million characters, the server takes up to 5 MB on import) instead of the 100 000 of all other answers.
+- The export can be large: its own limit `EXPORT_MAX` (10 million characters: the server takes up to 5 MB on import, and in the JSON answer every quote of the file is escaped) instead of the 100 000 of all other answers. The answer is read into a text that grows as it comes and parsed only where it is used. The daily work waits 24 hours before its first run: choosing a folder makes the first backup itself.
 
 ## Sign-up (needs a server that offers it)
 
