@@ -519,6 +519,7 @@ private fun createWebView(
             debugGame("page finished, bridge=$bridge")
             onPageDone()
             if (bridge && url != null && sameOrigin(url.toUri(), origin)) view.evaluateJavascript(PAGE_SCRIPT, null)
+            if (BuildConfig.DEBUG) view.evaluateJavascript(CACHE_DEBUG_SCRIPT, null)
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
@@ -576,6 +577,24 @@ internal fun openOutside(context: Context, url: Uri) {
         toast(context, R.string.no_app_for_link)
     }
 }
+
+/**
+ * Debug app only: writes into the WebView's console (logcat tag chromium, "KWDEBUG") which service
+ * worker controls the page and which answers the offline store (kw-api) holds, at load, after 5 s
+ * and when a new worker takes over. Only addresses, no content.
+ */
+private const val CACHE_DEBUG_SCRIPT = """(() => {
+  const show = async (when) => {
+    try {
+      const names = await caches.keys();
+      const api = names.includes("kw-api") ? (await (await caches.open("kw-api")).keys()).map((r) => new URL(r.url).pathname) : [];
+      console.info("KWDEBUG " + when + " sw=" + (navigator.serviceWorker?.controller?.scriptURL || "none") + " caches=" + names.join(",") + " kw-api=" + api.join(","));
+    } catch (e) { console.info("KWDEBUG " + when + " error " + e); }
+  };
+  show("load");
+  setTimeout(() => show("5s"), 5000);
+  navigator.serviceWorker?.addEventListener("controllerchange", () => { show("takeover"); setTimeout(() => show("takeover+3s"), 3000); });
+})();"""
 
 /** A line in logcat (tag KwestoGame), only in the debug app: how the page loaded offline. No content, no cookie. */
 private fun debugGame(text: String) {
