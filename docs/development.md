@@ -58,6 +58,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
+| `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
+| `…/ui/web/OfflineBar.kt` | the slim bar above the game while the server can't be reached | look of the bar |
 | `…/data/AppChangelog.kt` | the release notes in the APK, which ones are new, `globalThis.kwestoApp` | – |
 | `…/LocalNetwork.kt` | Android 17's local network permission | – |
 | `…/CrashCatcher.kt` | catches crashes (app and WebView), writes the report | – |
@@ -119,6 +121,8 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
 | `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now` or `hero` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `reach` | a call to `/api/…` failed without an answer (`ok: false`, `since` = last answer) or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`) |
+| `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the

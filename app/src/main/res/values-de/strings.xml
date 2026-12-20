@@ -41,6 +41,9 @@
     <string name="file_not_saved">Die Datei konnte nicht gespeichert werden.</string>
     <string name="page_error">Die Seite konnte nicht geladen werden.</string>
     <string name="retry">Nochmal versuchen</string>
+    <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
+    <string name="offline">OFFLINE</string>
+    <string name="offline_since">Stand %1$s</string>
 
     <string name="mode_login">Anmelden</string>
     <string name="mode_signup">Neues Konto</string>

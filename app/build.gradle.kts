@@ -139,6 +139,7 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.work)
     implementation(libs.androidx.glance)
+    implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

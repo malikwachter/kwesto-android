@@ -46,6 +46,9 @@
     <string name="file_not_saved">Couldn\'t save the file.</string>
     <string name="page_error">The page couldn\'t be loaded.</string>
     <string name="retry">Try again</string>
+    <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
+    <string name="offline">OFFLINE</string>
+    <string name="offline_since">as of %1$s</string>
 
     <!-- Sign-up: only when the server's admin allows it -->
     <string name="mode_login">Log in</string>

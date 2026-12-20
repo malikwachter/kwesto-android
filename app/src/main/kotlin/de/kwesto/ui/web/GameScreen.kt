@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +64,8 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -70,15 +75,20 @@ import de.kwesto.AppShortcuts
 import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
 import de.kwesto.R
+import de.kwesto.data.CheckResult
 import de.kwesto.data.Jump
+import de.kwesto.data.KwestoServer
 import de.kwesto.data.NewBadge
 import de.kwesto.data.NotifyChange
+import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.notifyChange
+import de.kwesto.data.offlineRetryDelay
 import de.kwesto.data.pageInfo
+import de.kwesto.data.reach
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
 import de.kwesto.share.BadgeShare
@@ -88,6 +98,7 @@ import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -96,6 +107,11 @@ import org.json.JSONObject
 /** A call into the page, set once the WebView exists (see `capabilities` in [GameScreen]). */
 private class PageCall {
     var call: () -> Unit = {}
+}
+
+/** Whether pulling down may reload the page where the finger is ("pull" from PAGE_SCRIPT). Plain, read by the view. */
+private class PullGate {
+    var ok = true
 }
 
 /** A file from the page's export, waiting for the player to pick where it goes. */
@@ -136,6 +152,11 @@ fun GameScreen(
     val deaths = remember { RepeatGuard() }
     // Too many deaths in a row: the dead WebView is taken off the screen, the error card shows.
     var rendererStopped by remember { mutableStateOf(false) }
+    // Can the server be reached ("reach" from the page)? Not: the offline bar shows (data/Offline.kt).
+    var reachState by remember { mutableStateOf(Reach(ok = true)) }
+    val pullGate = remember { PullGate() }
+    // Set below with the pull-to-refresh layout: stops its circle once the page has loaded again.
+    val refreshDone = remember { PageCall() }
 
     // Import: the page's <input type="file"> asks, the system's file picker answers.
     var fileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -234,6 +255,8 @@ fun GameScreen(
                     "scheme" -> currentOnScheme(message.optString("scheme"))
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
+                    "reach" -> reachState = reach(message)
+                    "pull" -> pullGate.ok = message.optBoolean("ok", true)
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
                     // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.
                     "share-badge" -> scope.launch {
@@ -255,6 +278,7 @@ fun GameScreen(
                 }
             },
             onHistoryChange = { canGoBack = it },
+            onPageDone = { refreshDone.call() },
             onLoadFailed = { loadFailed = true },
             onRendererGone = { crashed ->
                 if (crashed) CrashCatcher.webViewCrashed(context)
@@ -359,12 +383,55 @@ fun GameScreen(
 
     BackHandler(enabled = canGoBack) { webView.goBack() }
 
+    // Pull to refresh: the page loads again. Not where pulling down means something else in the page
+    // (a popup, the battle, a box that scrolls itself: PullGate) or while the page isn't at its top.
+    val swipe = remember(webView) {
+        SwipeRefreshLayout(context).apply {
+            addView(webView)
+            setOnChildScrollUpCallback { _, _ -> webView.canScrollVertically(-1) || !pullGate.ok }
+            setOnRefreshListener { webView.reload() }
+        }
+    }
+    refreshDone.call = { swipe.isRefreshing = false }
+    val colors = Kwesto.colors
+    LaunchedEffect(swipe, colors) {
+        swipe.setColorSchemeColors(colors.gold.toArgb())
+        swipe.setProgressBackgroundColorSchemeColor(colors.panel.toArgb())
+    }
+
+    // Offline: ask the server again now and then while the game is in front. Once it answers, the page
+    // loads again; with a popup open only the page's own check runs, so nothing typed is lost.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(webView, reachState.ok, loadFailed) {
+        if (reachState.ok && !loadFailed) return@LaunchedEffect
+        val server = KwestoServer(appUserAgent(context))
+        var attempt = 0
+        while (true) {
+            delay(offlineRetryDelay(attempt++))
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+            if (server.check(origin) is CheckResult.Unreachable || rendererStopped) continue
+            if (loadFailed) {
+                loadFailed = false
+                webView.reload()
+            } else {
+                webView.evaluateJavascript("globalThis.__kwestoCovered?.() === true") { covered ->
+                    if (covered == "true") webView.evaluateJavascript(PROBE_SCRIPT, null) else webView.reload()
+                }
+            }
+            reachState = Reach(ok = true)
+            return@LaunchedEffect
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(pageColor)) {
-        if (!rendererStopped) {
-            AndroidView(
-                factory = { webView },
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-            )
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            if (!reachState.ok) OfflineBar(reachState.since, System.currentTimeMillis())
+            if (!rendererStopped) {
+                // A new WebView (after its process died) needs a new view here too.
+                key(swipe) {
+                    AndroidView(factory = { swipe }, modifier = Modifier.fillMaxWidth().weight(1f))
+                }
+            }
         }
         if (about) AboutDialog(onDismiss = { about = false })
         if (askExact) ExactAlarmDialog(onDone = { askExact = false })
@@ -407,6 +474,7 @@ private fun createWebView(
     origin: String,
     onMessage: (JSONObject) -> Unit,
     onHistoryChange: (Boolean) -> Unit,
+    onPageDone: () -> Unit,
     onLoadFailed: () -> Unit,
     onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
@@ -453,6 +521,7 @@ private fun createWebView(
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            onPageDone()
             if (bridge && url != null && sameOrigin(url.toUri(), origin)) view.evaluateJavascript(PAGE_SCRIPT, null)
         }
 
