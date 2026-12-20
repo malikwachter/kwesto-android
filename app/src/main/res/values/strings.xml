@@ -188,6 +188,15 @@
     <string name="remind_hp_text">Only %1$d of %2$d HP left.</string>
     <!-- Morning overview: "Today: 5 quests, 1 deadline, Battle waiting" (%s = the parts there are) -->
     <string name="remind_morning_text">Today: %s</string>
+    <string name="cal_moon_full">Full moon</string>
+    <string name="cal_moon_new">New moon</string>
+    <string name="cal_spring_festival">Spring festival</string>
+    <string name="cal_midsummer">Midsummer</string>
+    <string name="cal_harvest_festival">Harvest festival</string>
+    <string name="cal_night_of_lights">Night of lights</string>
+    <string name="cal_market">Weekend market</string>
+    <string name="cal_resolution">New Year\'s resolution</string>
+    <string name="cal_anniversary">Kwesto anniversary</string>
     <plurals name="remind_morning_quests">
         <item quantity="one">%d quest</item>
         <item quantity="other">%d quests</item>

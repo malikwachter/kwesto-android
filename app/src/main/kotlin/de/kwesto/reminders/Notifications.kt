@@ -18,6 +18,8 @@ import de.kwesto.AppShortcuts
 import de.kwesto.R
 import de.kwesto.data.AutoBattle
 import de.kwesto.data.BadgeNews
+import de.kwesto.data.CalendarDay
+import de.kwesto.data.calendarLine
 import de.kwesto.data.Encounter
 import de.kwesto.data.GoalReward
 import de.kwesto.data.topBadge
@@ -103,11 +105,12 @@ object Notifications {
         )
     }
 
-    fun show(context: Context, reminder: Reminder, battle: AutoBattle?) {
+    /** [calendar]: today's calendar, for the morning's calendar line (data/Calendar.kt). */
+    fun show(context: Context, reminder: Reminder, battle: AutoBattle?, calendar: CalendarDay? = null) {
         val kind = KINDS[reminder.kind] ?: return
         if (!allowed(context)) return
         createChannels(context)
-        val texts = Texts(context, reminder, battle)
+        val texts = Texts(context, reminder, battle, calendar)
         val tap = tapIntent(context, reminder)
         fun build(text: String) = builder(context, reminder, texts.title, text, tap)
         val notification = build(texts.private)
@@ -278,6 +281,14 @@ object Notifications {
         return true
     }
 
+    /** The calendar's words (data/Calendar.kt CALENDAR_KEYS), short names like the page's festival.<key>. */
+    private val CALENDAR_WORDS = mapOf(
+        "moon_full" to R.string.cal_moon_full, "moon_new" to R.string.cal_moon_new,
+        "spring_festival" to R.string.cal_spring_festival, "midsummer" to R.string.cal_midsummer,
+        "harvest_festival" to R.string.cal_harvest_festival, "night_of_lights" to R.string.cal_night_of_lights,
+        "market" to R.string.cal_market, "resolution" to R.string.cal_resolution, "anniversary" to R.string.cal_anniversary,
+    )
+
     /** The encounters' names, as in the page's `encounter.<key>`. A key the app doesn't know yet: [R.string.encounter_someone]. */
     private val ENCOUNTER_NAMES = mapOf(
         "fairy" to R.string.encounter_fairy, "witch" to R.string.encounter_witch, "spring" to R.string.encounter_spring,
@@ -388,7 +399,7 @@ object Notifications {
     const val EXTRA_REMINDER = "de.kwesto.extra.REMINDER"
 
     /** The words of one reminder: [title], [private] (with quest titles) and [public] (numbers only). */
-    private class Texts(context: Context, private val r: Reminder, battle: AutoBattle?) {
+    private class Texts(context: Context, private val r: Reminder, battle: AutoBattle?, calendar: CalendarDay? = null) {
         private val res = context.resources
         private val titles = r.titles.joinToString(", ")
         private fun plural(id: Int, n: Int) = res.getQuantityString(id, n, n)
@@ -455,8 +466,12 @@ object Notifications {
                         r.deadlines.takeIf { it > 0 }?.let { plural(R.plurals.remind_morning_deadlines, it) },
                         if (r.battle) res.getString(R.string.channel_battle) else null,
                     )
-                    private = res.getString(R.string.remind_morning_text, parts.joinToString(", "))
-                    public = private
+                    // "Vollmond · Wochenmarkt": only on days with something (decided 2026-12-20: names only).
+                    val calendarText = calendarLine(calendar, r.day).mapNotNull { CALENDAR_WORDS[it]?.let(res::getString) }
+                        .joinToString(" · ")
+                    private = res.getString(R.string.remind_morning_text, parts.joinToString(", ")) +
+                        if (calendarText.isEmpty()) "" else "\n$calendarText"
+                    public = private   // nothing private in it
                 }
                 "review" -> {   // one line each: done, streak, boss (only what there is)
                     title = res.getString(R.string.channel_review)

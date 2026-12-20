@@ -228,7 +228,7 @@ object Reminding {
         debug("ALARM went off: shows " + (due + laterNow).joinToString(", ") { it.kind }.ifEmpty { "nothing (done meanwhile?)" } +
             (if (fresh == null) ", server not reached: kept plan" else "") +
             (if (Notifications.allowed(context)) "" else ", BUT notifications are not allowed"))
-        due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle) }
+        due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle, (fresh ?: keptAnswer).calendar) }
         val battle = fresh?.lastAutoBattle?.takeIf { b -> due.any { it.kind == "result" } }?.event
         val answer = fresh ?: keptAnswer
         // Also the alarms at the day change and at a shown quest's time (data/Reminders.kt stickyWakeUps).

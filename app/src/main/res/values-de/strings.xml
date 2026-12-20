@@ -181,6 +181,15 @@
     <string name="remind_result_death">Dein Held ist gefallen.</string>
     <string name="remind_hp_text">Nur noch %1$d von %2$d HP.</string>
     <string name="remind_morning_text">Heute: %s</string>
+    <string name="cal_moon_full">Vollmond</string>
+    <string name="cal_moon_new">Neumond</string>
+    <string name="cal_spring_festival">Frühlingsfest</string>
+    <string name="cal_midsummer">Mittsommer</string>
+    <string name="cal_harvest_festival">Erntefest</string>
+    <string name="cal_night_of_lights">Lichternacht</string>
+    <string name="cal_market">Wochenmarkt</string>
+    <string name="cal_resolution">Neujahrsvorsatz</string>
+    <string name="cal_anniversary">Kwesto-Jahrestag</string>
     <plurals name="remind_morning_quests">
         <item quantity="one">%d Quest</item>
         <item quantity="other">%d Quests</item>

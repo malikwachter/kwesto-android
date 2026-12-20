@@ -104,7 +104,7 @@ data class Sticky(
  * (data/HeroWidget.kt), each only when the app asked for it. [badges]: new badges not shown yet
  * (data/BadgeNews.kt), only with the account's switch "new badge" on. [goal]: the reward the player
  * saves for (data/GoalReward.kt), servers from 0.10 on. [encounter]: the random encounter waiting for an
- * answer (data/Encounter.kt), servers from 0.10 on.
+ * answer (data/Encounter.kt), [calendar]: today's calendar (data/Calendar.kt), both servers from 0.10 on.
  */
 data class ReminderAnswer(
     val reminders: List<Reminder>,
@@ -115,6 +115,7 @@ data class ReminderAnswer(
     val badges: BadgeNews? = null,
     val goal: GoalReward? = null,
     val encounter: Encounter? = null,
+    val calendar: CalendarDay? = null,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -164,7 +165,8 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val badges = json.optJSONObject("badges")?.let(::parseBadgeNews)   // servers from v0.9 on
     val goal = parseGoal(json.optJSONObject("goal"))   // servers from 0.10 on
     val encounter = parseEncounter(json.optJSONObject("encounter"), receivedAt)   // servers from 0.10 on
-    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter)
+    val calendar = parseCalendar(json.optJSONObject("calendar"))   // servers from 0.10 on
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */
