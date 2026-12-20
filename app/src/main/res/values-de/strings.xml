@@ -258,6 +258,8 @@
     <string name="now_check">Abhaken</string>
     <string name="now_xp">+%d XP</string>
     <string name="now_failed">Abhaken ging nicht. Versuch es im Spiel.</string>
+    <!-- Checked off without network: it waits in the app and counts for today once sent. -->
+    <string name="now_queued">Gemerkt. Zählt, sobald der Server wieder da ist.</string>
     <string name="now_open_game">Spiel öffnen</string>
     <string name="now_all_done">Alles erledigt!</string>
     <string name="now_tile_quests">Quests</string>

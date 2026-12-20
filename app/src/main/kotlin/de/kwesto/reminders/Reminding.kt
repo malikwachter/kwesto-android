@@ -22,6 +22,7 @@ import de.kwesto.data.Reminder
 import de.kwesto.data.ReminderAnswer
 import de.kwesto.data.ReminderFetch
 import de.kwesto.data.Settings
+import de.kwesto.data.dayClock
 import de.kwesto.data.dueNow
 import de.kwesto.data.keepShown
 import de.kwesto.data.knownBattle
@@ -127,9 +128,9 @@ object Reminding {
         val quest = reminder.check ?: return
         val result = ask(context, quest, reminder.day).result
         debug("done button: $result")
-        if (result == CheckOff.DONE) {
+        if (result == CheckOff.DONE || result == CheckOff.QUEUED) {
             Notifications.cancel(context, reminder)
-            soon(context)
+            if (result == CheckOff.DONE) soon(context)
         } else {
             Notifications.showFailed(context, reminder, dayOver = result == CheckOff.DAY_OVER)
         }
@@ -143,14 +144,17 @@ object Reminding {
     suspend fun checkFromWindow(context: Context, quest: Long, day: String?, refresh: Boolean = true): CheckOffAnswer {
         val answer = ask(context, quest, day)
         debug("window check: ${answer.result}")
-        if (refresh && answer.result != CheckOff.FAILED) refresh(context)   // day over: the new day's list
+        if (refresh && (answer.result == CheckOff.DONE || answer.result == CheckOff.DAY_OVER)) refresh(context)   // day over: the new day's list
         return answer
     }
 
-    /** Checks [quest] off at the server. Any error on the way counts as "failed". */
+    /**
+     * Checks [quest] off at the server. Any error on the way counts as "failed". No server at all: the
+     * tick waits for it (QUEUED, data/CheckQueue.kt), if [day] is the game day now; else "day over".
+     */
     private suspend fun ask(context: Context, quest: Long, day: String?): CheckOffAnswer {
         val origin = Settings(context).load().origin
-        return try {
+        val answer = try {
             val cookie = origin?.let { SessionCookie.header(it) }
             if (origin == null || cookie == null) CheckOffAnswer(CheckOff.FAILED)
             else KwestoServer(appUserAgent(context)).checkOff(origin, cookie, quest, day)
@@ -159,6 +163,9 @@ object Reminding {
         } catch (_: Exception) {
             CheckOffAnswer(CheckOff.FAILED)
         }
+        if (answer.result != CheckOff.OFFLINE) return answer
+        if (day == null) return CheckOffAnswer(CheckOff.FAILED)   // a server before game days: can't wait
+        return CheckOffAnswer(if (CheckQueueing.add(context, quest, day) == null) CheckOff.QUEUED else CheckOff.DAY_OVER)
     }
 
     /** The one alarm for the next time: in the kept answer or put off. */
@@ -176,6 +183,7 @@ object Reminding {
                 val answer = parseReminders(fetch.text, now) ?: return true.also { debug("answer unreadable") }
                 debug("plan: " + answer.reminders.joinToString(", ") { "${it.kind} ${clock(it.time)}" }.ifEmpty { "nothing" })
                 val kept = settings.loadReminders()
+                dayClock(fetch.text, now)?.let { settings.saveNewestDay(it.day) }   // offline ticks: no earlier day after this
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
                 )

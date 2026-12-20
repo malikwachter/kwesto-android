@@ -22,6 +22,9 @@ package de.kwesto.ui.web
  * - "pull": at each touch, whether pulling down there may reload the page (`ok`): not in an open
  *   popup or menu, the battle, or a box that is scrolled. Only changes.
  *
+ * - "open": something the page closes on back is open or not (a popup, the ☰ menu, the battle);
+ *   only with a server that has `globalThis.kwestoBack` (0.10+). Only changes.
+ *
  * It also leaves `globalThis.__kwestoCovered()` for the app: true while a popup or menu is open
  * (the app then doesn't reload the page by itself, something typed would be lost).
  *
@@ -103,6 +106,20 @@ internal const val PAGE_SCRIPT = """
     }
     if (ok !== pull) { pull = ok; send({ type: "pull", ok }); }
   }, { capture: true, passive: true });
+
+  // Back: is something open that the page closes itself (server 0.10+, globalThis.kwestoBack)? Then the
+  // app's back asks the page first; with nothing open Android's own back (and its preview) stays.
+  if (typeof globalThis.kwestoBack === "function") {
+    const battle = document.getElementById("battle");
+    let open = null;
+    const tellOpen = () => {
+      const now = covered() || (battle !== null && !battle.hidden);
+      if (now !== open) { open = now; send({ type: "open", open: now }); }
+    };
+    new MutationObserver(tellOpen).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open", "hidden"] });
+    document.addEventListener("toggle", tellOpen, true);   // the ☰ popover; "toggle" doesn't bubble, capture sees it
+    tellOpen();
+  }
 
   const blobs = new Map();
   const createUrl = URL.createObjectURL;

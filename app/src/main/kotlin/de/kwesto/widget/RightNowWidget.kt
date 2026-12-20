@@ -156,7 +156,9 @@ class RightNowWidget : GlanceAppWidget() {
                 }
                 // The alarm at the day change brings the new day's list anyway.
                 CheckOff.DAY_OVER -> MARKS.update { it.copy(error = R.string.remind_done_day_over) }
-                CheckOff.FAILED -> MARKS.update { it.copy(error = R.string.now_failed) }
+                // No server: the tick waits (data/CheckQueue.kt), the row goes like a done one.
+                CheckOff.QUEUED -> MARKS.update { it.copy(gone = it.gone + quest, error = R.string.now_queued) }
+                CheckOff.FAILED, CheckOff.OFFLINE -> MARKS.update { it.copy(error = R.string.now_failed) }
             }
             redraw(context)
         }

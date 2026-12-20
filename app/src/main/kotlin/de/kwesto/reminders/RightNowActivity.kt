@@ -172,6 +172,7 @@ private fun ColumnScope.QuestList(
     var error by remember { mutableStateOf<String?>(null) }
     val failed = stringResource(R.string.now_failed)
     val dayOver = stringResource(R.string.remind_done_day_over)
+    val queued = stringResource(R.string.now_queued)
     // "in 20 min" counts down while the window is open
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -199,7 +200,12 @@ private fun ColumnScope.QuestList(
                     error = dayOver
                     onReload()
                 }
-                CheckOff.FAILED -> error = failed
+                // No server: the tick waits (data/CheckQueue.kt), the row goes like a done one.
+                CheckOff.QUEUED -> {
+                    gone += item.id
+                    error = queued
+                }
+                CheckOff.FAILED, CheckOff.OFFLINE -> error = failed
             }
         }
     }

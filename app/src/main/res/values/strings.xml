@@ -269,6 +269,8 @@
     <string name="now_check">Check off</string>
     <string name="now_xp">+%d XP</string>
     <string name="now_failed">Could not check it off. Try it in the game.</string>
+    <!-- Checked off without network: it waits in the app and counts for today once sent. -->
+    <string name="now_queued">Saved. It counts once the server is back.</string>
     <string name="now_open_game">Open the game</string>
     <string name="now_all_done">All done!</string>
     <string name="now_tile_quests">quests</string>

@@ -1,0 +1,87 @@
+package de.kwesto.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/**
+ * Offline check-offs (server 0.10+): a tick that found no server waits on the phone and is sent later
+ * with `"queued": true`. It counts for the game day it was made on, however late it arrives; the
+ * server takes up to 3 days back (its LATE_CHECK_MAX_DAYS). Nudel's rule for the app: the app ends the
+ * game day offline too, so a tick only queues for the day it is *now*, and a clock set back is no
+ * way into an earlier day (once a day was seen, nothing for an earlier one).
+ */
+data class QueuedCheck(val quest: Long, val day: String)
+
+/** The game day [day] as the server last said, and when it ends on the phone's clock (ms). */
+data class DayClock(val day: String, val until: Long)
+
+/**
+ * The game day and its end from a kept /api/widget answer: "today" (server 0.10+, always there),
+ * else the lasting notification's or the widget's list, if one of them was sent. Null: not known.
+ */
+fun dayClock(text: String?, receivedAt: Long): DayClock? = runCatching {
+    val json = JSONObject(text ?: return null)
+    listOf("today", "sticky", "home").firstNotNullOfOrNull { key ->
+        val part = json.optJSONObject(key) ?: return@firstNotNullOfOrNull null
+        if (part.isNull("day") || part.isNull("until") || !part.has("day") || !part.has("until")) null
+        else DayClock(part.getString("day"), receivedAt + part.getLong("until") * 1000)
+    }
+}.getOrNull()
+
+/**
+ * The game day at [now], counted on from the last known one: past its end, a day per 24 hours (a
+ * day with a clock change is an hour off: harmless, the server checks the day again). Null: not known,
+ * or the phone's clock is earlier than the day this answer was for (set back).
+ */
+fun gameDayAt(clock: DayClock?, now: Long): String? {
+    if (clock == null) return null
+    val day = runCatching { LocalDate.parse(clock.day) }.getOrNull() ?: return null
+    if (now < clock.until - DAY_MS) return null
+    if (now < clock.until) return clock.day
+    return day.plusDays(1 + (now - clock.until) / DAY_MS).toString()
+}
+
+private const val DAY_MS = 24 * 60 * 60_000L
+
+/** Why a tick can't wait: the key goes to the page, which knows its text (server's i18n). */
+const val QUEUE_DAY_OVER = "error.day_over"
+
+/**
+ * May a tick on [day] (the page's or a notification's day) wait for the server? Null: yes. Else the
+ * error key. [newest]: the latest game day the app has seen, a clock set back never goes before it.
+ */
+fun queueRefusal(day: String, clock: DayClock?, now: Long, newest: String?): String? {
+    val today = gameDayAt(clock, now) ?: return QUEUE_DAY_OVER
+    if (newest != null && today < newest) return QUEUE_DAY_OVER   // ISO dates sort like days
+    return if (day == today) null else QUEUE_DAY_OVER
+}
+
+/** The later of two game days (null = none seen). */
+fun newestDay(a: String?, b: String?): String? = listOfNotNull(a, b).maxOrNull()
+
+/** Adds [check] unless the same tick waits already (a second tap). */
+fun queueWith(queue: List<QueuedCheck>, check: QueuedCheck): List<QueuedCheck> =
+    if (check in queue) queue else queue + check
+
+fun queueToJson(queue: List<QueuedCheck>): String =
+    JSONArray(queue.map { JSONObject().put("quest", it.quest).put("day", it.day) }).toString()
+
+fun queueFromJson(text: String?): List<QueuedCheck> = runCatching {
+    val list = JSONArray(text ?: return emptyList())
+    List(list.length()) { list.getJSONObject(it) }.map { QueuedCheck(it.getLong("quest"), it.getString("day")) }
+}.getOrDefault(emptyList())
+
+/** What came of one sent tick. [error]: the server's key when it said no; then it doesn't wait any more. */
+sealed interface QueueSend {
+    data object Counted : QueueSend
+    data class Refused(val error: String) : QueueSend
+    data object NoServer : QueueSend   // still unreachable (or logged out for now): it keeps waiting
+}
+
+/** For the page: globalThis.kwestoQueueDone({id, day, ok, error}). */
+fun queueDoneScript(check: QueuedCheck, send: QueueSend): String {
+    val answer = JSONObject().put("id", check.quest).put("day", check.day).put("ok", send == QueueSend.Counted)
+    if (send is QueueSend.Refused) answer.put("error", send.error)
+    return "globalThis.kwestoQueueDone?.($answer);"
+}
