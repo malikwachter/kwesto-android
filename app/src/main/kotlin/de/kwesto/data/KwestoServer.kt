@@ -1,8 +1,7 @@
 package de.kwesto.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import android.util.Log
+import de.kwesto.BuildConfig
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
@@ -10,6 +9,9 @@ import java.net.URI
 import java.net.URL
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /** What the server says about itself before anyone logs in. */
 data class ServerInfo(
@@ -242,9 +244,10 @@ class KwestoServer(private val userAgent: String) {
                 response.status == 200 -> QueueSend.Counted
                 response.status == 400 && response.error.isNotEmpty() ->
                     QueueSend.Refused(response.error, response.json?.optJSONObject("params")?.toString())
-                else -> QueueSend.NoServer
+                else -> QueueSend.NoServer.also { debugQueue("status ${response.status}") }
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
+            debugQueue("no answer: ${e.javaClass.simpleName}")
             QueueSend.NoServer
         }
     }
@@ -325,6 +328,11 @@ class KwestoServer(private val userAgent: String) {
         } finally {
             connection.disconnect()
         }
+    }
+
+    /** Debug app only, into logcat next to the reminders: why a queued tick keeps waiting. */
+    private fun debugQueue(text: String) {
+        if (BuildConfig.DEBUG) Log.i("KwestoReminders", "queue: $text")
     }
 
     private companion object {
