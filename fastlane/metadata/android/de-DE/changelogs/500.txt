@@ -1,0 +1,7 @@
+Sicherung, Schonzeit und eine Schnellkachel.
+- Tägliche Sicherung in einen Ordner deiner Wahl (z. B. für Syncthing), die letzten 7 Tage bleiben
+- Schon- und Schwungzeit im Widget „Held“ und in der dauerhaften Benachrichtigung
+- Schnelleinstellungs-Kachel „Neue Quest“
+- Erinnerungen laufen weiter, wenn ein Proxy für den neu startenden Server antwortet
+- Korrekturen beim Konto-Wechsel und bei Offline-Haken
+Ordnersicherung und Schon-/Schwungzeit brauchen Server 0.11.
