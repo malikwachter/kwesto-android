@@ -54,6 +54,8 @@ private val LIBRARIES = listOf(
     Library("AndroidX & Jetpack Compose", "https://developer.android.com/jetpack/androidx"),
     // Reminders in the background (with Room and SQLite from AndroidX inside).
     Library("AndroidX WorkManager", "https://developer.android.com/jetpack/androidx/releases/work"),
+    // Pull to refresh over the game.
+    Library("AndroidX SwipeRefreshLayout", "https://developer.android.com/jetpack/androidx/releases/swiperefreshlayout"),
     // The home screen widget "right now".
     Library("Jetpack Glance", "https://developer.android.com/jetpack/androidx/releases/glance"),
     // A copy inside DataStore and Glance (their "external-protobuf"), BSD, not Apache.

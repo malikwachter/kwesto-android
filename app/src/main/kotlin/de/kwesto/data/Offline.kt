@@ -1,0 +1,49 @@
+package de.kwesto.data
+
+import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+/**
+ * The page's own calls to the server ("reach" from PAGE_SCRIPT): [ok] false when one failed for
+ * lack of network or server, [since] then the time of the last answer the page got (ms since 1970,
+ * null if it never got one since it loaded). The app shows its offline bar while it isn't ok.
+ */
+data class Reach(val ok: Boolean, val since: Long? = null)
+
+/** The "reach" message; anything unreadable counts as reachable, so a broken message shows no bar. */
+fun reach(message: JSONObject): Reach {
+    val ok = message.optBoolean("ok", true)
+    val since = message.optLong("since", 0L).takeIf { it > 0 }
+    return Reach(ok, if (ok) null else since)
+}
+
+/**
+ * How long to wait before asking the server again while it can't be reached: soon at first (a
+ * short gap in the network), then less often, at most every [OFFLINE_RETRY_MAX_MS] (battery).
+ * Only while the game is in front.
+ */
+fun offlineRetryDelay(attempt: Int): Long =
+    (OFFLINE_RETRY_FIRST_MS shl attempt.coerceIn(0, 6)).coerceAtMost(OFFLINE_RETRY_MAX_MS)
+
+const val OFFLINE_RETRY_FIRST_MS = 3_000L
+const val OFFLINE_RETRY_MAX_MS = 60_000L
+
+/**
+ * "As of …" in the bar: the time of the last answer, with the date in front if it wasn't today.
+ * Short style of the phone's language ("9:12", "Dec 19, 9:12").
+ */
+fun offlineSince(since: Long, now: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String {
+    val then = LocalDateTime.ofInstant(Instant.ofEpochMilli(since), zone)
+    val today = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone).toLocalDate()
+    val style = if (then.toLocalDate() == today) {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    } else {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+    }
+    return then.format(style.withLocale(locale))
+}
