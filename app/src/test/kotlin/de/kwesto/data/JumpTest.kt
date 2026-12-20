@@ -44,6 +44,8 @@ class JumpTest {
         assertNull(shortcutJump("hero"))
         assertEquals("go=shop", shortcutJump("shop", inner = true)!!.fragment())   // the notification "enough gold"
         assertNull(shortcutJump("shop"))
+        assertEquals("go=encounter", shortcutJump("encounter", inner = true)!!.fragment())   // the notification "… is waiting"
+        assertNull(shortcutJump("encounter"))
         assertNull(shortcutJump(null))
     }
 

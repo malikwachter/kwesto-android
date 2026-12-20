@@ -94,6 +94,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/theme/PixelBitmap.kt` | a pixel picture painted into a bitmap (widget, notification, shared picture) | – |
 | `…/data/BadgeNews.kt` | new badges not heard of yet: reading `badges`, the seal a summary shows | – |
 | `…/data/GoalReward.kt` | the reward saved for: reading `goal`, when "enough gold" is told | when it is told again |
+| `…/data/Encounter.kt` | the waiting random encounter: reading `encounter`, when it is told and removed | when it is told |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
@@ -329,6 +330,17 @@ Gold below the price again, no goal or another goal → the kept id goes, so it 
 time. Without the permission nothing is kept. Tapping opens the shop (`#go=shop`, an inner jump; an
 older page ignores it and just opens). The hero widget shows nothing of the goal (decided 2026-12-20).
 Logging out forgets the kept id.
+
+## A random encounter waits (needs a server from v0.10)
+
+`encounter` in `/api/widget` is the random encounter waiting for an answer (`id`, `key`, `kind`,
+`until`), null when nobody waits. After every answer `encounterStep` (`data/Encounter.kt`) decides: a
+new id → a notification "<name> is waiting" (channel "Random encounter" in the group "Battle"), the id
+is kept (`encounter_notified`); the same id → nothing; none → the notification goes and the kept id
+too. Told once only, no second warning before it moves on (decided 2026-12-20). The names are the
+page's `encounter.<key>` texts, copied into `strings.xml` (`encounter_<key>`); a key the app doesn't
+know yet says "Someone is waiting". Tapping opens its card (`#go=encounter`, an inner jump; the quest
+list if it is gone). Without the permission nothing is kept. Logging out removes it and the kept id.
 
 ## Sign-up (needs a server that offers it)
 
