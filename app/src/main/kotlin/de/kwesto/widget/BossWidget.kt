@@ -55,7 +55,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /**
  * The home screen widget "Boss & Begegnung" (data/BossWidget.kt): today's boss with its HP, the hits
  * tonight's battle would bring, the time to it and the waiting encounter, only to read. Look B1
- * "Arena" (planung/features/boss-widget-entwuerfe.html), no moon. Its sizes follow the widget "hero"
+ * "Arena", no moon. Its sizes follow the widget "hero"
  * (heroLayout): big = the boss on a stage, low = one line, small = a tile. Tapping opens the battle,
  * tapping the encounter its card. It redraws whenever the kept answer or the scheme changes; the
  * countdown is worked out at each redraw (the alarms and the background check bring new ones).

@@ -243,7 +243,7 @@ private fun LevelAndGold(hero: HeroCard, paused: Boolean, phase: PhaseShown?, c:
     }
 }
 
-/** "PAUSE" on a pause day (draft H1, planung/features/pausentag-entwuerfe.html): grey, framed. */
+/** "PAUSE" on a pause day (draft H1): grey, framed. */
 @Composable
 private fun PauseTag(c: KwestoColors) {
     Box(GlanceModifier.background(c.border).padding(2.dp)) {
@@ -256,7 +256,7 @@ private fun PauseTag(c: KwestoColors) {
 }
 
 /**
- * Rest or boost time (draft W1, planung/features/phase-widget-entwuerfe.html): the page header's chip,
+ * Rest or boost time (draft W1): the page header's chip,
  * the shield on jade or the bolt on gold, then the days left. Jade and gold are the scheme's green and gold.
  */
 @Composable

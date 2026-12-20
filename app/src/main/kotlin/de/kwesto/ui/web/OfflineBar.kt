@@ -27,8 +27,7 @@ import de.kwesto.data.offlineSince
 import de.kwesto.ui.theme.Kwesto
 
 /**
- * The slim bar above the page while the server can't be reached (draft O3,
- * planung/features/offline-banner-entwuerfe.html): a red square, "OFFLINE", on the right the time
+ * The slim bar above the page while the server can't be reached (draft O3): a red square, "OFFLINE", on the right the time
  * of the last answer, below a red edge in segments like the game's bars. In the scheme's colors.
  */
 @Composable

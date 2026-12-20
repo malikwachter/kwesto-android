@@ -398,8 +398,8 @@ also goes by itself at `until` (`setTimeoutAfter`), so without a network it neve
 
 ## Pause day (best with a server from v0.10)
 
-On a pause day a slim gold bar "PAUSED TODAY · no battle" shows above the game (draft P1,
-`planung/features/pausentag-entwuerfe.html`, private), below the offline bar if both show; the hero
+On a pause day a slim gold bar "PAUSED TODAY · no battle" shows above the game (draft P1),
+below the offline bar if both show; the hero
 widget shows a grey "PAUSE" tag (draft H1: next to ↻, in the small looks instead of the gold), the boss
 widget "Paused today". `pausedNow` (`data/PauseDay.kt`) reads the kept answer: top-level `paused`
 (always sent by servers from v0.10), else `sticky`, `home` or `boss` if one of them came. Only for the
