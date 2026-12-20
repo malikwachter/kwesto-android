@@ -387,7 +387,7 @@ On a pause day a slim gold bar "PAUSED TODAY · no battle" shows above the game 
 widget shows a grey "PAUSE" tag (draft H1: next to ↻, in the small looks instead of the gold), the boss
 widget "Paused today". `pausedNow` (`data/PauseDay.kt`) reads the kept answer: top-level `paused`
 (always sent by servers from v0.10), else `sticky`, `home` or `boss` if one of them came. Only for the
-answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer.
+answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer. Its end is also an alarm (`pauseUntil` in `nextAlarm`), so the hero widget's tag goes on time.
 
 ## Calendar in the morning notification (needs a server from v0.10)
 

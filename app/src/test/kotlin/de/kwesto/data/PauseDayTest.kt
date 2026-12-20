@@ -20,6 +20,8 @@ class PauseDayTest {
         assertTrue(pausedNow(paused, 4 * hour))
         assertFalse(pausedNow(paused, 6 * hour))   // the next day: not known yet, no pause
         assertEquals(5 * hour, pauseEnds(paused))
+        assertEquals(5 * hour, nextAlarm(paused.answer!!, now = hour))   // the tag goes at the day change
+        assertEquals(null, nextAlarm(kept("").answer!!, now = hour))     // no pause: no alarm for it
     }
 
     @Test
