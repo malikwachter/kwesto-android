@@ -261,7 +261,13 @@ fun GameScreen(
                     "scheme" -> currentOnScheme(message.optString("scheme"))
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
-                    "reach" -> connection.reach = reach(message)
+                    "reach" -> {
+                        connection.reach = reach(message)
+                        // Only the game's page itself sends this, so it is up. A cold start without network can
+                        // fail once (WebView's error page) and then still come up from the service worker:
+                        // the stored game then shows with the offline bar, not the error card.
+                        connection.loadFailed = false
+                    }
                     // A tick in the page found no server (server 0.10+): it waits in the app, or the page hears why not.
                     "queue-check" -> {
                         val check = QueuedCheck(message.optLong("id"), message.optString("day"))
