@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -258,7 +259,7 @@ fun GameScreen(
                     "scheme" -> currentOnScheme(message.optString("scheme"))
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
-                    "reach" -> connection.reach = reach(message)
+                    "reach" -> connection.reach = reach(message).also { debugGame("reach ok=${it.ok} since=${it.since != null}") }
                     // A tick in the page found no server (server 0.10+): it waits in the app, or the page hears why not.
                     "queue-check" -> {
                         val check = QueuedCheck(message.optLong("id"), message.optString("day"))
@@ -515,6 +516,7 @@ private fun createWebView(
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            debugGame("page finished, bridge=$bridge")
             onPageDone()
             if (bridge && url != null && sameOrigin(url.toUri(), origin)) view.evaluateJavascript(PAGE_SCRIPT, null)
         }
@@ -525,6 +527,7 @@ private fun createWebView(
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             // Only when the page itself fails (offline the service worker usually still has it).
+            debugGame("load error main=${request.isForMainFrame} code=${error.errorCode} ${error.description} path=${request.url.path}")
             if (request.isForMainFrame) onLoadFailed(view)
         }
 
@@ -572,6 +575,11 @@ internal fun openOutside(context: Context, url: Uri) {
     } catch (_: ActivityNotFoundException) {
         toast(context, R.string.no_app_for_link)
     }
+}
+
+/** A line in logcat (tag KwestoGame), only in the debug app: how the page loaded offline. No content, no cookie. */
+private fun debugGame(text: String) {
+    if (BuildConfig.DEBUG) Log.i("KwestoGame", text)
 }
 
 internal fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
