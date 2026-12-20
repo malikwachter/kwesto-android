@@ -32,6 +32,22 @@ class EncounterTest {
     }
 
     @Test
+    fun switchedOffInThePage() {
+        val raw = """{"reminders": [], "encounter_notify": false, "encounter": {"id": 7, "key": "robber"}}"""
+        val quietOne = parseReminders(raw, receivedAt = 1000)!!.encounter!!
+        assertEquals(false, quietOne.notify)   // still there, for the boss widget
+        assertEquals(true, answer("""{"id": 7, "key": "robber"}""").encounter!!.notify)   // older server: on
+        assertEquals(EncounterStep(show = false, remove = false, keep = 7), encounterStep(quietOne, null))
+        assertEquals(EncounterStep(show = false, remove = true, keep = 7), encounterStep(quietOne, 7))   // a shown one goes
+    }
+
+    @Test
+    fun quietWhileTheGameIsInFront() {
+        assertEquals(EncounterStep(show = false, remove = false, keep = 7), encounterStep(robber, null, quiet = true))
+        assertEquals(EncounterStep(show = false, remove = true, keep = 8), encounterStep(robber.copy(id = 8), 7, quiet = true))
+    }
+
+    @Test
     fun aNewOneIsToldAgain() {
         assertEquals(EncounterStep(show = true, remove = false, keep = 8), encounterStep(robber.copy(id = 8, key = "fairy"), 7))
     }

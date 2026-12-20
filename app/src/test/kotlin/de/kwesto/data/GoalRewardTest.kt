@@ -33,6 +33,11 @@ class GoalRewardTest {
     }
 
     @Test
+    fun quietWhileTheGameIsInFront() {
+        assertEquals(GoalStep(false, 4), goalStep(goal.copy(gold = 200), null, quiet = true))   // counts as told
+    }
+
+    @Test
     fun toldAgainAfterTheGoldDroppedOrTheGoalChanged() {
         assertEquals(GoalStep(false, null), goalStep(goal, 4))   // bought it or lost gold: may come again
         assertEquals(GoalStep(true, 9), goalStep(GoalReward(9, "Buch", 50, 60), 4))   // a new goal, already enough

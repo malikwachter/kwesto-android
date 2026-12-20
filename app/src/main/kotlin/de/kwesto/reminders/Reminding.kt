@@ -273,20 +273,22 @@ object Reminding {
 
     /**
      * The gold reached the goal reward's price (data/GoalReward.kt): told once. Without the notification
-     * permission nothing is kept, so it comes once it is allowed.
+     * permission nothing is kept, so it comes once it is allowed. Not while the game is in front (its
+     * shop shows the gold): then it counts as told. The page's switch off: the server sends no goal.
      */
     private suspend fun goalReached(context: Context, settings: Settings, answer: ReminderAnswer) {
-        val step = goalStep(answer.goal, settings.goalNotified())
+        val step = goalStep(answer.goal, settings.goalNotified(), quiet = gameInFront)
         if (step.show && !Notifications.goal(context, answer.goal!!)) return
         settings.saveGoalNotified(step.keep)
     }
 
     /**
      * A random encounter waits (data/Encounter.kt): told once, removed once it is answered or gone.
+     * Not while the game is in front (the page shows it) or with the page's switch off: then it counts as told.
      * Without the notification permission nothing is kept, so it comes once it is allowed.
      */
     private suspend fun encounterWaits(context: Context, settings: Settings, answer: ReminderAnswer) {
-        val step = encounterStep(answer.encounter, settings.encounterNotified())
+        val step = encounterStep(answer.encounter, settings.encounterNotified(), quiet = gameInFront)
         if (step.remove) Notifications.encounterGone(context)
         if (step.show && !Notifications.encounter(context, answer.encounter!!)) return
         settings.saveEncounterNotified(step.keep)

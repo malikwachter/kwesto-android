@@ -130,7 +130,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
 | `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now` or `hero` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
-| `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait |
+| `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
 | `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and sends it later with `"queued": true`; answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait |
 | `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`) | back calls `kwestoBack()` first (closes the topmost), with nothing open Android's own back with its preview |
@@ -357,6 +357,8 @@ decides: gold at or above the price and not told for this goal yet → a notific
 Gold below the price again, no goal or another goal → the kept id goes, so it is told again the next
 time. Without the permission nothing is kept. Tapping opens the shop (`#go=shop`, an inner jump; an
 older page ignores it and just opens). The hero widget shows nothing of the goal (decided 2026-12-20).
+While the game is in front (its shop shows the gold) it counts as told without a notification, like
+new badges. The page's switch "Savings goal reached" (`remind_goal`) off: the server sends no `goal`.
 Logging out forgets the kept id.
 
 ## A random encounter waits (needs a server from v0.10)
@@ -369,6 +371,10 @@ too. Told once only, no second warning before it moves on (decided 2026-12-20). 
 page's `encounter.<key>` texts, copied into `strings.xml` (`encounter_<key>`); a key the app doesn't
 know yet says "Someone is waiting". Tapping opens its card (`#go=encounter`, an inner jump; the quest
 list if it is gone). Without the permission nothing is kept. Logging out removes it and the kept id.
+While the game is in front (the page shows it) a new one counts as told without a notification. The
+page's switch "Encounter waiting" (`remind_encounter`) comes as `encounter_notify` (missing: on); off,
+the encounter still comes for the boss widget, but is never told and a shown one goes. The notification
+also goes by itself at `until` (`setTimeoutAfter`), so without a network it never points at someone who left.
 
 ## Calendar in the morning notification (needs a server from v0.10)
 

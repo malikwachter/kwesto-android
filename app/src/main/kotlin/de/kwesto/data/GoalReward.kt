@@ -22,9 +22,10 @@ internal fun parseGoal(json: JSONObject?): GoalReward? {
  */
 data class GoalStep(val show: Boolean, val keep: Long?)
 
-fun goalStep(goal: GoalReward?, notified: Long?): GoalStep = when {
+/** [quiet]: the game is in front, its shop shows the gold itself: counts as told, no notification. */
+fun goalStep(goal: GoalReward?, notified: Long?, quiet: Boolean = false): GoalStep = when {
     goal == null -> GoalStep(false, null)
     goal.gold < goal.cost -> GoalStep(false, null)
     notified == goal.id -> GoalStep(false, notified)
-    else -> GoalStep(true, goal.id)
+    else -> GoalStep(!quiet, goal.id)
 }
