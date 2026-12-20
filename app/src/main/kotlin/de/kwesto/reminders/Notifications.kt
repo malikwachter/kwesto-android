@@ -18,6 +18,7 @@ import de.kwesto.AppShortcuts
 import de.kwesto.R
 import de.kwesto.data.AutoBattle
 import de.kwesto.data.BadgeNews
+import de.kwesto.data.Encounter
 import de.kwesto.data.GoalReward
 import de.kwesto.data.topBadge
 import de.kwesto.share.BadgeShare
@@ -45,6 +46,7 @@ object Notifications {
     private const val STICKY = "sticky"
     private const val BADGE = "badge"
     private const val GOAL = "goal"
+    private const val ENCOUNTER = "encounter"
 
     private val KINDS = mapOf(
         "daily" to Kind("day", R.string.channel_daily),
@@ -54,6 +56,7 @@ object Notifications {
         "result" to Kind("battle", R.string.channel_result),
         "hp" to Kind("battle", R.string.channel_hp),
         BADGE to Kind("battle", R.string.channel_badge),
+        ENCOUNTER to Kind("battle", R.string.channel_encounter),
         "due" to Kind("deadlines", R.string.channel_due),
         "milestone" to Kind("deadlines", R.string.channel_milestone),
         "overdue" to Kind("deadlines", R.string.channel_overdue),
@@ -274,6 +277,50 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(GOAL, 1, notification)
         return true
     }
+
+    /** The encounters' names, as in the page's `encounter.<key>`. A key the app doesn't know yet: [R.string.encounter_someone]. */
+    private val ENCOUNTER_NAMES = mapOf(
+        "fairy" to R.string.encounter_fairy, "witch" to R.string.encounter_witch, "spring" to R.string.encounter_spring,
+        "smith" to R.string.encounter_smith, "veteran" to R.string.encounter_veteran, "kobold" to R.string.encounter_kobold,
+        "librarian" to R.string.encounter_librarian, "playmate" to R.string.encounter_playmate, "dig" to R.string.encounter_dig,
+        "healer" to R.string.encounter_healer, "trader" to R.string.encounter_trader, "trainer" to R.string.encounter_trainer,
+        "apprentice" to R.string.encounter_apprentice, "map" to R.string.encounter_map, "bounty" to R.string.encounter_bounty,
+        "bard" to R.string.encounter_bard, "star" to R.string.encounter_star, "letter" to R.string.encounter_letter,
+        "cauldron" to R.string.encounter_cauldron, "robber" to R.string.encounter_robber, "rival" to R.string.encounter_rival,
+        "goblin" to R.string.encounter_goblin,
+    )
+
+    /**
+     * "<name> is waiting" (data/Encounter.kt). Tapping opens its card in the page (#go=encounter; the quest
+     * list if it is gone). Returns whether it was shown: only then it counts as told.
+     */
+    fun encounter(context: Context, encounter: Encounter): Boolean {
+        if (!allowed(context)) return false
+        createChannels(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val tap = PendingIntent.getActivity(
+            context, ENCOUNTER.hashCode(), AppShortcuts.innerJumpIntent(context, "encounter"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val title = ENCOUNTER_NAMES[encounter.key]?.let { context.getString(R.string.encounter_waiting, context.getString(it)) }
+            ?: context.getString(R.string.encounter_someone)
+        val notification = NotificationCompat.Builder(context, channel(ENCOUNTER))
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(title)
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+        NotificationManagerCompat.from(context).notify(ENCOUNTER, 1, notification)
+        return true
+    }
+
+    /** The encounter was answered or moved on (or the player logged out): its notification goes. */
+    fun encounterGone(context: Context) = NotificationManagerCompat.from(context).cancel(ENCOUNTER, 1)
 
     /** Opens the game at [target] (#go=…), from the lasting notification. */
     private fun jump(context: Context, target: String) = PendingIntent.getActivity(

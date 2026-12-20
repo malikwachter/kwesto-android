@@ -51,6 +51,7 @@ class Settings(private val context: Context) {
     private val queueKey = stringPreferencesKey("check_queue")
     private val newestDayKey = stringPreferencesKey("newest_day")
     private val goalKey = longPreferencesKey("goal_notified")
+    private val encounterKey = longPreferencesKey("encounter_notified")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -135,6 +136,13 @@ class Settings(private val context: Context) {
 
     suspend fun saveGoalNotified(id: Long?) {
         context.dataStore.edit { if (id == null) it.remove(goalKey) else it[goalKey] = id }
+    }
+
+    /** The random encounter the app last told about (data/Encounter.kt), null = none. */
+    suspend fun encounterNotified(): Long? = context.dataStore.data.first()[encounterKey]
+
+    suspend fun saveEncounterNotified(id: Long?) {
+        context.dataStore.edit { if (id == null) it.remove(encounterKey) else it[encounterKey] = id }
     }
 
     suspend fun saveNewsSeen(code: Int) {
