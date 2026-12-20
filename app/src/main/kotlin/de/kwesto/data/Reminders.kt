@@ -106,6 +106,7 @@ data class Sticky(
  * saves for (data/GoalReward.kt), servers from 0.10 on. [encounter]: the random encounter waiting for an
  * answer (data/Encounter.kt), [calendar]: today's calendar (data/Calendar.kt), [boss]: the
  * widget "Boss & Begegnung"'s boss (data/BossWidget.kt), only when asked; all servers from 0.10 on.
+ * [paused]: today is a pause day (data/PauseDay.kt).
  */
 data class ReminderAnswer(
     val reminders: List<Reminder>,
@@ -118,6 +119,7 @@ data class ReminderAnswer(
     val encounter: Encounter? = null,
     val calendar: CalendarDay? = null,
     val boss: BossCard? = null,
+    val paused: Boolean = false,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -169,7 +171,9 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val encounter = parseEncounter(json.optJSONObject("encounter"), receivedAt, json.optBoolean("encounter_notify", true))   // servers from 0.10 on
     val calendar = parseCalendar(json.optJSONObject("calendar"))   // servers from 0.10 on
     val boss = json.optJSONObject("boss")?.let { parseBoss(it, receivedAt) }   // servers from 0.10 on, with ?boss=1
-    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss)
+    // `paused` is always sent by newer servers; older ones say it only in the parts that were asked for.
+    val paused = json.optBoolean("paused", false) || sticky?.pause == true || home?.pause == true || boss?.paused == true
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */

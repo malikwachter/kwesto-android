@@ -45,6 +45,9 @@
     <string name="log_out">Abmelden</string>
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
+    <string name="pause_bar">PAUSE HEUTE</string>
+    <string name="hero_pause_tag">PAUSE</string>
+    <string name="pause_bar_no_battle">kein Kampf</string>
     <string name="offline_since">Stand %1$s</string>
     <string name="still_offline">Der Server ist weiterhin nicht erreichbar.</string>
 

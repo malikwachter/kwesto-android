@@ -50,6 +50,9 @@
     <string name="log_out">Log out</string>
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
+    <string name="pause_bar">PAUSED TODAY</string>
+    <string name="hero_pause_tag">PAUSE</string>
+    <string name="pause_bar_no_battle">no battle</string>
     <string name="offline_since">as of %1$s</string>
     <string name="still_offline">The server still can\'t be reached.</string>
 
