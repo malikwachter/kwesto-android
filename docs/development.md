@@ -95,6 +95,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/BadgeNews.kt` | new badges not heard of yet: reading `badges`, the seal a summary shows | – |
 | `…/data/GoalReward.kt` | the reward saved for: reading `goal`, when "enough gold" is told | when it is told again |
 | `…/data/Encounter.kt` | the waiting random encounter: reading `encounter`, when it is told and removed | when it is told |
+| `…/data/Calendar.kt` | today's calendar: reading `calendar`, what the morning notification names | which calendar words show |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
@@ -341,6 +342,15 @@ too. Told once only, no second warning before it moves on (Nudel, 2026-12-20). T
 page's `encounter.<key>` texts, copied into `strings.xml` (`encounter_<key>`); a key the app doesn't
 know yet says "Someone is waiting". Tapping opens its card (`#go=encounter`, an inner jump; the quest
 list if it is gone). Without the permission nothing is kept. Logging out removes it and the kept id.
+
+## Calendar in the morning notification (needs a server from v0.10)
+
+`calendar` in `/api/widget` is today's calendar (`day`, `moon`, `events`, `season`). The server sends
+`moon` only on days it changes the game ("full", "new"), so the app never decides that. The morning
+notification adds one line of short names, e.g. "Full moon · Weekend market" (`calendarLine` in
+`data/Calendar.kt`, words `cal_*` in `strings.xml`), only when the calendar's `day` is the morning's day
+and something is on. The season is never shown: it is there every day and changes nothing by itself
+(Nudel, 2026-12-20). Unknown keys are left out. The line holds nothing private, so the lock screen shows it too.
 
 ## Sign-up (needs a server that offers it)
 
