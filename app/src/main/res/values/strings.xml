@@ -411,4 +411,7 @@
     <string name="badge_weekend_warrior">Weekend warrior</string>
     <string name="badge_pet_birthday">Pet\'s birthday</string>
     <string name="badge_archivist" tools:ignore="PluralsCandidate">Archivist (%d quests)</string>
+    <string name="badge_travellers" tools:ignore="PluralsCandidate">Travellers (%d met)</string>
+    <string name="badge_wheel_of_year">Wheel of the year</string>
+    <string name="badge_good_intentions">Good intentions</string>
 </resources>
