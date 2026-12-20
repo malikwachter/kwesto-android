@@ -44,6 +44,7 @@
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
     <string name="offline_since">Stand %1$s</string>
+    <string name="still_offline">Der Server ist weiterhin nicht erreichbar.</string>
 
     <string name="mode_login">Anmelden</string>
     <string name="mode_signup">Neues Konto</string>

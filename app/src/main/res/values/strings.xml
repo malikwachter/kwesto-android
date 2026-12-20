@@ -49,6 +49,7 @@
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
     <string name="offline_since">as of %1$s</string>
+    <string name="still_offline">The server still can\'t be reached.</string>
 
     <!-- Sign-up: only when the server's admin allows it -->
     <string name="mode_login">Log in</string>
