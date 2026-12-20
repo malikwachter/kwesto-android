@@ -235,6 +235,7 @@ object Reminding {
         // Also the alarms at the day change and at a shown quest's time (data/Reminders.kt stickyWakeUps).
         Notifications.sticky(context, stickyView(answer, now), now)
         RightNowWidget.redraw(context)   // the same times change the widget ("since 14:00", the new day)
+        BossWidget.redraw(context)   // its countdown (data/BossWidget.kt bossWakeUps)
         fresh?.let { newBadges(context, it) }   // e.g. from the day change's auto battle
         fresh?.let { goalReached(context, settings, it) }
         fresh?.let { encounterWaits(context, settings, it) }

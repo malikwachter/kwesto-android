@@ -18,6 +18,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -49,6 +50,7 @@ import de.kwesto.reminders.Reminding
 import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.SchemeColors
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The home screen widget "Boss & Begegnung" (data/BossWidget.kt): today's boss with its HP, the hits
@@ -71,9 +73,10 @@ class BossWidget : GlanceAppWidget() {
             val colors = SchemeColors.getValue(schemeOrDefault(scheme))
             val size = LocalSize.current
             val layout = heroLayout(size.width.value, size.height.value)
+            val tick by TICK.collectAsState()
             val answer = kept.answer
             val boss = answer?.boss
-            val now = System.currentTimeMillis()
+            val now = maxOf(tick, System.currentTimeMillis())
             Frame(colors, GlanceModifier.clickable(openGame(LocalContext.current, "battle"))) {
                 when {
                     boss == null -> NoBoss(layout, colors)
@@ -86,6 +89,14 @@ class BossWidget : GlanceAppWidget() {
     }
 
     companion object {
+        private val TICK = MutableStateFlow(0L)
+
+        /** The time has moved on (an alarm, data/BossWidget.kt bossWakeUps): draw the countdown again. */
+        suspend fun redraw(context: Context) {
+            TICK.value = System.currentTimeMillis()
+            BossWidget().updateAll(context)
+        }
+
         /** Is a widget "Boss & Begegnung" placed? Only then the app asks the server for the boss (?boss=1). */
         suspend fun placed(context: Context): Boolean =
             runCatching { GlanceAppWidgetManager(context).getGlanceIds(BossWidget::class.java).isNotEmpty() }
