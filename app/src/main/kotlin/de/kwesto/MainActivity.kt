@@ -1,6 +1,7 @@
 package de.kwesto
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.lifecycleScope
+import de.kwesto.ui.lock.AppLockGate
+import de.kwesto.ui.lock.LockScreen
+import de.kwesto.ui.lock.Unlocker
+import kotlinx.coroutines.launch
 import de.kwesto.ui.crash.CrashDialog
 import de.kwesto.ui.login.LoginActions
 import de.kwesto.ui.login.LoginScreen
@@ -27,6 +34,15 @@ class MainActivity : ComponentActivity() {
         CrashCatcher.install(this)   // first, so even a crash while starting is caught
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppLockGate.unlocker = Unlocker(this)
+        lifecycleScope.launch {
+            AppLockGate.load(applicationContext)
+            // With the lock on, the recent apps show a blank card instead of the game (Android 13+);
+            // screenshots inside the app keep working (unlike FLAG_SECURE).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                AppLockGate.on.collect { setRecentsScreenshotEnabled(!it) }
+            }
+        }
         // Started by a shortcut or a share. Not again after turning the phone (savedInstanceState):
         // the same intent would jump a second time.
         if (savedInstanceState == null) model.onJump(AppShortcuts.jumpOf(this, intent))
@@ -39,6 +55,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppLockGate.started(applicationContext)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Not when only turning (a new activity follows at once): that is no leaving.
+        if (!isChangingConfigurations) AppLockGate.stopped()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (!isChangingConfigurations) AppLockGate.unlocker = null
+    }
+
     /** Kwesto was running already (singleTask in the manifest): the shortcut or share comes here. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -49,12 +81,28 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(model: AppViewModel) {
     val screen by model.screen.collectAsStateWithLifecycle()
-    val login by model.login.collectAsStateWithLifecycle()
-    val news by model.news.collectAsStateWithLifecycle()
     val crash by model.crash.collectAsStateWithLifecycle()
-    val jump by model.jump.collectAsStateWithLifecycle()
     // Above whichever screen shows: after a crash the app asks once, then plays on as usual.
     crash?.let { CrashDialog(it, onDone = model::onCrashSeen) }
+    val locked by AppLockGate.locked.collectAsStateWithLifecycle()
+    // The app lock (ui/lock/) lies over the game, which keeps running below. Null: not known yet, blank.
+    // The login has nothing to guard.
+    val covered = locked != false && screen != Screen.Login
+    Box(Modifier.fillMaxSize()) {
+        Box(if (covered) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) { Screens(model, screen) }
+        when {
+            !covered -> {}
+            locked == true -> LockScreen()
+            else -> Box(Modifier.fillMaxSize().background(Kwesto.colors.night))
+        }
+    }
+}
+
+@Composable
+private fun Screens(model: AppViewModel, screen: Screen) {
+    val login by model.login.collectAsStateWithLifecycle()
+    val news by model.news.collectAsStateWithLifecycle()
+    val jump by model.jump.collectAsStateWithLifecycle()
     when (val current = screen) {
         Screen.Starting -> Box(Modifier.fillMaxSize().background(Kwesto.colors.night))
         Screen.Login -> LoginScreen(

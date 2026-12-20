@@ -9,6 +9,7 @@ import de.kwesto.data.Settings
 import de.kwesto.data.WidgetState
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
+import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.widget.BossWidget
 import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HabitButtonWidgetReceiver
@@ -59,6 +60,7 @@ object AppCapabilities {
                 WidgetState("habit", HabitWidgets.placedButton(context), add),
             ),
             backup = Settings(context).backupState(),
+            lock = AppLockGate.state(context),
         )
     }
 

@@ -23,6 +23,7 @@ Log in to your own Kwesto server once, natively, and play the game as if it were
 - Home screen widgets: "Right now" (check quests off), "Hero" (level, HP, gold, pet), "Boss & encounter" (today's boss, threatened hits, time to the battle, the waiting encounter) and "Habits" (tap habits from the home screen, also offline)
 - Daily backup into a folder you pick (e.g. one Syncthing shares), the last 7 days stay. The file is not encrypted and holds your whole game (with the mood logbook if you use it): a folder that another app syncs takes it off the phone
 - Offline: ticks wait without a network and are sent later for their own day; pull down to refresh, a slim bar while the server can't be reached
+- Optional app lock: fingerprint, face or the phone's PIN when opening the game, with a server from v0.12
 - Logging out in ⚙ (or a login that ran out) brings you back to the native login
 - German and English, dark and light (follows the phone)
 - Servers in your home network work too (Android 17 asks for the local network permission)

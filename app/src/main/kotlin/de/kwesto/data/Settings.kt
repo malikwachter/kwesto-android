@@ -53,6 +53,8 @@ class Settings(private val context: Context) {
     private val exactKey = booleanPreferencesKey("exact_asked")
     private val queueKey = stringPreferencesKey("check_queue")
     private val tapsKey = stringPreferencesKey("tap_queue")
+    private val lockOnKey = booleanPreferencesKey("lock_on")
+    private val lockAfterKey = intPreferencesKey("lock_after")
     private val newestDayKey = stringPreferencesKey("newest_day")
     private val goalKey = longPreferencesKey("goal_notified")
     private val encounterKey = longPreferencesKey("encounter_notified")
@@ -148,6 +150,19 @@ class Settings(private val context: Context) {
             val taps = change(tapsFromJson(it[tapsKey]))
             if (taps.isEmpty()) it.remove(tapsKey) else it[tapsKey] = tapsToJson(taps)
         }
+    }
+
+    /** The app lock (data/AppLock.kt): on, and after how many seconds in the background it locks again. */
+    suspend fun lockOn(): Boolean = context.dataStore.data.first()[lockOnKey] == true
+
+    suspend fun lockAfter(): Int = lockAfterOf(context.dataStore.data.first()[lockAfterKey])
+
+    suspend fun saveLockOn(on: Boolean) {
+        context.dataStore.edit { it[lockOnKey] = on }
+    }
+
+    suspend fun saveLockAfter(seconds: Int) {
+        context.dataStore.edit { it[lockAfterKey] = lockAfterOf(seconds) }
     }
 
     /** The latest game day the app has seen (a clock set back never goes before it). */

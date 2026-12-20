@@ -17,6 +17,9 @@
     <!-- Android 16+: the lasting notification may be highlighted in the status bar ("live update"),
          only if the player switches it on in ⚙. A normal permission, the player can still turn it off. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- The app lock (ui/lock/AppLockGate.kt): Android's fingerprint/face dialog. A normal permission,
+         granted at install; nothing is used unless the player switches the lock on in ⚙ → App. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- allowBackup off: the login cookie is a key to the account and must not end up in a cloud backup. -->
     <application

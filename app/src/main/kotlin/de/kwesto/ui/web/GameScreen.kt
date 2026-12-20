@@ -73,6 +73,7 @@ import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
 import de.kwesto.R
 import de.kwesto.backup.FolderBackups
+import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.data.Jump
 import de.kwesto.data.NewBadge
 import de.kwesto.data.NotifyChange
@@ -267,6 +268,15 @@ fun GameScreen(
                             FolderBackups.stop(context)
                             tellCapabilities()
                         }
+                    }
+                    // ⚙ → App "App lock" (server 0.12+): on/off, or after how long it locks again.
+                    "app-lock" -> scope.launch {
+                        AppLockGate.change(
+                            context,
+                            on = if (message.has("on")) message.optBoolean("on") else null,
+                            after = if (message.has("after")) message.optInt("after") else null,
+                        )
+                        tellCapabilities()
                     }
                     // Something was saved in the page: a reminder may have a new time.
                     "changed" -> Reminding.soon(context)
