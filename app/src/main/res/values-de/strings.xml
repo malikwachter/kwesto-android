@@ -122,6 +122,9 @@
     <string name="channel_milestone">Zwischenziele</string>
     <string name="channel_overdue">Projekt überfällig</string>
     <string name="channel_week_goal">Wochenziel knapp</string>
+    <string name="channel_goal">Belohnung erreichbar</string>
+    <string name="goal_reached_title">Genug Gold für „%1$s“</string>
+    <string name="goal_reached_text">Gold %1$d von %2$d, im Laden einlösen</string>
     <string name="channel_group_review">Rückblick und Anzeige</string>
     <string name="channel_morning">Morgen-Übersicht</string>
     <string name="channel_review">Wochenrückblick</string>

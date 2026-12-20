@@ -42,6 +42,8 @@ class JumpTest {
         assertTrue("close" !in JUMPS)   // … and never a shortcut on the app icon
         assertEquals("go=hero", shortcutJump("hero", inner = true)!!.fragment())   // the notification "new badge"
         assertNull(shortcutJump("hero"))
+        assertEquals("go=shop", shortcutJump("shop", inner = true)!!.fragment())   // the notification "enough gold"
+        assertNull(shortcutJump("shop"))
         assertNull(shortcutJump(null))
     }
 

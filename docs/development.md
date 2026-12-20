@@ -93,6 +93,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/theme/Seals.kt` | the badges' wax seals copied from `sprites.js` (frame, crown, ribbons, tier colors, a symbol per badge) | a new badge |
 | `…/ui/theme/PixelBitmap.kt` | a pixel picture painted into a bitmap (widget, notification, shared picture) | – |
 | `…/data/BadgeNews.kt` | new badges not heard of yet: reading `badges`, the seal a summary shows | – |
+| `…/data/GoalReward.kt` | the reward saved for: reading `goal`, when "enough gold" is told | when it is told again |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
@@ -317,6 +318,17 @@ The server keeps a marker per account: which badges the player has heard of. Eac
   nothing in the game.
 - The seals and names are copies (`ui/theme/Seals.kt`, `badge_*` in `strings.xml`): a newer server's
   badge shows a plain seal of the right color and "A new badge" until the app copies it too.
+
+## Enough gold for the goal reward (needs a server from v0.10)
+
+`goal` in `/api/widget` is the reward the player saves for ("Save for this" in the shop), null
+without one. After every answer (`Reminding.refresh` and `alarm`) `goalStep` (`data/GoalReward.kt`)
+decides: gold at or above the price and not told for this goal yet → a notification (channel
+"Reward affordable" in the group "Deadlines and goals"), the goal's id is kept (`goal_notified`).
+Gold below the price again, no goal or another goal → the kept id goes, so it is told again the next
+time. Without the permission nothing is kept. Tapping opens the shop (`#go=shop`, an inner jump; an
+older page ignores it and just opens). The hero widget shows nothing of the goal (Nudel, 2026-12-20).
+Logging out forgets the kept id.
 
 ## Sign-up (needs a server that offers it)
 
