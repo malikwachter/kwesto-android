@@ -399,4 +399,7 @@
     <string name="badge_weekend_warrior">Wochenend-Krieger</string>
     <string name="badge_pet_birthday">Haustier-Geburtstag</string>
     <string name="badge_archivist">Archivar (%d Quests)</string>
+    <string name="badge_travellers">Weitgereist (%d Begegnungen)</string>
+    <string name="badge_wheel_of_year">Jahresrad</string>
+    <string name="badge_good_intentions">Gute Vorsätze</string>
 </resources>

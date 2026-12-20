@@ -47,7 +47,8 @@ object BadgeShare {
         "regular" to R.string.badge_regular, "back_from_holiday" to R.string.badge_back_from_holiday,
         "final_whistle" to R.string.badge_final_whistle, "got_up" to R.string.badge_got_up,
         "weekend_warrior" to R.string.badge_weekend_warrior, "pet_birthday" to R.string.badge_pet_birthday,
-        "archivist" to R.string.badge_archivist,
+        "archivist" to R.string.badge_archivist, "travellers" to R.string.badge_travellers,
+        "wheel_of_year" to R.string.badge_wheel_of_year, "good_intentions" to R.string.badge_good_intentions,
     )
 
     /** "10 bosses defeated". Names without a number simply leave the step out. */
