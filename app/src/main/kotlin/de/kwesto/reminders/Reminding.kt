@@ -22,7 +22,10 @@ import de.kwesto.data.Reminder
 import de.kwesto.data.ReminderAnswer
 import de.kwesto.data.ReminderFetch
 import de.kwesto.data.Settings
+import de.kwesto.data.dayClock
 import de.kwesto.data.dueNow
+import de.kwesto.data.encounterStep
+import de.kwesto.data.goalStep
 import de.kwesto.data.keepShown
 import de.kwesto.data.knownBattle
 import de.kwesto.data.laterDue
@@ -31,6 +34,7 @@ import de.kwesto.data.parseReminders
 import de.kwesto.data.stickyView
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
+import de.kwesto.widget.BossWidget
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.RightNowWidget
 import kotlinx.coroutines.CoroutineScope
@@ -100,7 +104,22 @@ object Reminding {
         val settings = Settings(context)
         settings.saveReminders(settings.loadReminders().copy(text = null, shown = emptySet()))
         settings.editLater { emptyList() }
+        settings.saveGoalNotified(null)
+        settings.saveEncounterNotified(null)
+        Notifications.encounterGone(context)
         Notifications.sticky(context, null, 0)
+        redrawWidgets(context, freshList = true)   // logged out: the widgets show "Open the game"
+    }
+
+    /**
+     * All home screen widgets draw again from the kept answer: call it after saving a new one. Glance
+     * follows the saved answer only while a widget's session runs, which ends soon after drawing.
+     * [freshList]: a new list came, the "right now" widget forgets its own marks.
+     */
+    private suspend fun redrawWidgets(context: Context, freshList: Boolean) {
+        if (freshList) RightNowWidget.freshList(context) else RightNowWidget.redraw(context)
+        HeroWidget.redraw(context)
+        BossWidget.redraw(context)
     }
 
     /** The lasting notification was swiped away: shown again from the kept answer (no server, at once). */
@@ -127,9 +146,9 @@ object Reminding {
         val quest = reminder.check ?: return
         val result = ask(context, quest, reminder.day).result
         debug("done button: $result")
-        if (result == CheckOff.DONE) {
+        if (result == CheckOff.DONE || result == CheckOff.QUEUED) {
             Notifications.cancel(context, reminder)
-            soon(context)
+            if (result == CheckOff.DONE) soon(context)
         } else {
             Notifications.showFailed(context, reminder, dayOver = result == CheckOff.DAY_OVER)
         }
@@ -143,14 +162,17 @@ object Reminding {
     suspend fun checkFromWindow(context: Context, quest: Long, day: String?, refresh: Boolean = true): CheckOffAnswer {
         val answer = ask(context, quest, day)
         debug("window check: ${answer.result}")
-        if (refresh && answer.result != CheckOff.FAILED) refresh(context)   // day over: the new day's list
+        if (refresh && (answer.result == CheckOff.DONE || answer.result == CheckOff.DAY_OVER)) refresh(context)   // day over: the new day's list
         return answer
     }
 
-    /** Checks [quest] off at the server. Any error on the way counts as "failed". */
+    /**
+     * Checks [quest] off at the server. Any error on the way counts as "failed". No server at all: the
+     * tick waits for it (QUEUED, data/CheckQueue.kt), if [day] is the game day now; else "day over".
+     */
     private suspend fun ask(context: Context, quest: Long, day: String?): CheckOffAnswer {
         val origin = Settings(context).load().origin
-        return try {
+        val answer = try {
             val cookie = origin?.let { SessionCookie.header(it) }
             if (origin == null || cookie == null) CheckOffAnswer(CheckOff.FAILED)
             else KwestoServer(appUserAgent(context)).checkOff(origin, cookie, quest, day)
@@ -159,6 +181,9 @@ object Reminding {
         } catch (_: Exception) {
             CheckOffAnswer(CheckOff.FAILED)
         }
+        if (answer.result != CheckOff.OFFLINE) return answer
+        if (day == null) return CheckOffAnswer(CheckOff.FAILED)   // a server before game days: can't wait
+        return CheckOffAnswer(if (CheckQueueing.add(context, quest, day) == null) CheckOff.QUEUED else CheckOff.DAY_OVER)
     }
 
     /** The one alarm for the next time: in the kept answer or put off. */
@@ -176,13 +201,16 @@ object Reminding {
                 val answer = parseReminders(fetch.text, now) ?: return true.also { debug("answer unreadable") }
                 debug("plan: " + answer.reminders.joinToString(", ") { "${it.kind} ${clock(it.time)}" }.ifEmpty { "nothing" })
                 val kept = settings.loadReminders()
+                dayClock(fetch.text, now)?.let { settings.saveNewestDay(it.day) }   // offline ticks: no earlier day after this
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
                 )
                 plan(context, nextAlarm(answer, now, kept.later))
                 Notifications.sticky(context, stickyView(answer, now), now)
-                RightNowWidget.freshList(context)
+                redrawWidgets(context, freshList = true)   // an encounter answered, a pause day …
                 newBadges(context, answer)
+                goalReached(context, settings, answer)
+                encounterWaits(context, settings, answer)
                 true
             }
             ReminderFetch.LoggedOut, ReminderFetch.Unsupported -> {
@@ -213,13 +241,14 @@ object Reminding {
         debug("ALARM went off: shows " + (due + laterNow).joinToString(", ") { it.kind }.ifEmpty { "nothing (done meanwhile?)" } +
             (if (fresh == null) ", server not reached: kept plan" else "") +
             (if (Notifications.allowed(context)) "" else ", BUT notifications are not allowed"))
-        due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle) }
+        due.forEach { Notifications.show(context, it, fresh?.lastAutoBattle, (fresh ?: keptAnswer).calendar) }
         val battle = fresh?.lastAutoBattle?.takeIf { b -> due.any { it.kind == "result" } }?.event
         val answer = fresh ?: keptAnswer
         // Also the alarms at the day change and at a shown quest's time (data/Reminders.kt stickyWakeUps).
         Notifications.sticky(context, stickyView(answer, now), now)
-        RightNowWidget.redraw(context)   // the same times change the widget ("since 14:00", the new day)
         fresh?.let { newBadges(context, it) }   // e.g. from the day change's auto battle
+        fresh?.let { goalReached(context, settings, it) }
+        fresh?.let { encounterWaits(context, settings, it) }
         val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
         settings.saveReminders(
             if (fetch is ReminderFetch.Ok && fresh != null) {
@@ -228,6 +257,9 @@ object Reminding {
                 kept.copy(shown = shown)
             },
         )
+        // After saving: they read the kept answer. The same times change them ("since 14:00", the new
+        // day, the boss's countdown, a pause day's end).
+        redrawWidgets(context, freshList = false)
         planAll(context, settings, now)
     }
 
@@ -253,6 +285,29 @@ object Reminding {
         debug("new badges: ${news.count} shown, seen " + if (seen == true) "told" else "not told")
     }
 
+    /**
+     * The gold reached the goal reward's price (data/GoalReward.kt): told once. Without the notification
+     * permission nothing is kept, so it comes once it is allowed. Not while the game is in front (its
+     * shop shows the gold): then it counts as told. The page's switch off: the server sends no goal.
+     */
+    private suspend fun goalReached(context: Context, settings: Settings, answer: ReminderAnswer) {
+        val step = goalStep(answer.goal, settings.goalNotified(), quiet = gameInFront)
+        if (step.show && !Notifications.goal(context, answer.goal!!)) return
+        settings.saveGoalNotified(step.keep)
+    }
+
+    /**
+     * A random encounter waits (data/Encounter.kt): told once, removed once it is answered or gone.
+     * Not while the game is in front (the page shows it) or with the page's switch off: then it counts as told.
+     * Without the notification permission nothing is kept, so it comes once it is allowed.
+     */
+    private suspend fun encounterWaits(context: Context, settings: Settings, answer: ReminderAnswer) {
+        val step = encounterStep(answer.encounter, settings.encounterNotified(), quiet = gameInFront)
+        if (step.remove) Notifications.encounterGone(context)
+        if (step.show && !Notifications.encounter(context, answer.encounter!!)) return
+        settings.saveEncounterNotified(step.keep)
+    }
+
     /** After a restart of the phone or an app update Android has forgotten the alarm: set it again. */
     suspend fun replan(context: Context) {
         val settings = Settings(context)
@@ -271,7 +326,10 @@ object Reminding {
         val result = try {
             val cookie = SessionCookie.header(origin) ?: return ReminderFetch.LoggedOut
             KwestoServer(appUserAgent(context))
-                .reminders(origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context))
+                .reminders(
+                    origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context),
+                    boss = BossWidget.placed(context),
+                )
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end
         } catch (e: Exception) {

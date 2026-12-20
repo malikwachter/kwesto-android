@@ -46,6 +46,17 @@
     <string name="file_not_saved">Couldn\'t save the file.</string>
     <string name="page_error">The page couldn\'t be loaded.</string>
     <string name="retry">Try again</string>
+    <!-- Under "Try again" when the page can't load: forgets the login on this phone, also without a server. -->
+    <string name="log_out">Log out</string>
+    <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
+    <string name="offline">OFFLINE</string>
+    <string name="pause_bar">PAUSED TODAY</string>
+    <string name="widget_logged_out">Not logged in</string>
+    <string name="widget_log_in">Log in</string>
+    <string name="hero_pause_tag">PAUSE</string>
+    <string name="pause_bar_no_battle">no battle</string>
+    <string name="offline_since">as of %1$s</string>
+    <string name="still_offline">The server still can\'t be reached.</string>
 
     <!-- Sign-up: only when the server's admin allows it -->
     <string name="mode_login">Log in</string>
@@ -122,6 +133,34 @@
     <string name="channel_milestone">Milestones</string>
     <string name="channel_overdue">Project overdue</string>
     <string name="channel_week_goal">Weekly goal tight</string>
+    <string name="channel_goal">Reward affordable</string>
+    <string name="goal_reached_title">Enough gold for “%1$s”</string>
+    <string name="goal_reached_text">Gold %1$d of %2$d, redeem it in the shop</string>
+    <string name="channel_encounter">Random encounter</string>
+    <string name="encounter_waiting">%1$s is waiting</string>
+    <string name="encounter_someone">Someone is waiting</string>
+    <string name="encounter_fairy">Little fairy</string>
+    <string name="encounter_witch">Herb witch</string>
+    <string name="encounter_spring">Healing spring</string>
+    <string name="encounter_smith">Travelling smith</string>
+    <string name="encounter_veteran">Old veteran</string>
+    <string name="encounter_kobold">Lucky kobold</string>
+    <string name="encounter_librarian">Librarian</string>
+    <string name="encounter_playmate">Friendly animal</string>
+    <string name="encounter_dig">Your pet digs</string>
+    <string name="encounter_healer">Wandering healer</string>
+    <string name="encounter_trader">Travelling merchant</string>
+    <string name="encounter_trainer">Weapons master</string>
+    <string name="encounter_apprentice">Wandering apprentice</string>
+    <string name="encounter_map">Treasure map</string>
+    <string name="encounter_bounty">Bounty notice</string>
+    <string name="encounter_bard">Bard</string>
+    <string name="encounter_star">Shooting star</string>
+    <string name="encounter_letter">Letter from your past self</string>
+    <string name="encounter_cauldron">Cursed cauldron</string>
+    <string name="encounter_robber">Robber</string>
+    <string name="encounter_rival">Challenger</string>
+    <string name="encounter_goblin">Dice goblin</string>
     <string name="channel_group_review">Review and display</string>
     <string name="channel_morning">Morning overview</string>
     <string name="channel_review">Week review</string>
@@ -154,6 +193,15 @@
     <string name="remind_hp_text">Only %1$d of %2$d HP left.</string>
     <!-- Morning overview: "Today: 5 quests, 1 deadline, Battle waiting" (%s = the parts there are) -->
     <string name="remind_morning_text">Today: %s</string>
+    <string name="cal_moon_full">Full moon</string>
+    <string name="cal_moon_new">New moon</string>
+    <string name="cal_spring_festival">Spring festival</string>
+    <string name="cal_midsummer">Midsummer</string>
+    <string name="cal_harvest_festival">Harvest festival</string>
+    <string name="cal_night_of_lights">Night of lights</string>
+    <string name="cal_market">Weekend market</string>
+    <string name="cal_resolution">New Year\'s resolution</string>
+    <string name="cal_anniversary">Kwesto anniversary</string>
     <plurals name="remind_morning_quests">
         <item quantity="one">%d quest</item>
         <item quantity="other">%d quests</item>
@@ -265,6 +313,8 @@
     <string name="now_check">Check off</string>
     <string name="now_xp">+%d XP</string>
     <string name="now_failed">Could not check it off. Try it in the game.</string>
+    <!-- Checked off without network: it waits in the app and counts for today once sent. -->
+    <string name="now_queued">Saved. It counts once the server is back.</string>
     <string name="now_open_game">Open the game</string>
     <string name="now_all_done">All done!</string>
     <string name="now_tile_quests">quests</string>
@@ -281,6 +331,27 @@
     <string name="widget_now_description">Today\'s quests, to check off on the home screen</string>
     <string name="widget_hero_name">Hero</string>
     <string name="widget_hero_description">Level, HP, XP, gold and your pet</string>
+    <string name="widget_boss_name">Boss &amp; encounter</string>
+    <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
+    <string name="boss_no_hits">No hits</string>
+    <string name="boss_no_battle">No battle tonight</string>
+    <string name="boss_in_hours">in %d h</string>
+    <string name="boss_in_minutes">in %d min</string>
+    <string name="boss_now">now</string>
+    <string name="boss_unknown">Boss</string>
+    <plurals name="boss_hits">
+        <item quantity="one">%d hit threatens</item>
+        <item quantity="other">%d hits threaten</item>
+    </plurals>
+    <plurals name="boss_encounter_days">
+        <item quantity="one">leaves today</item>
+        <item quantity="other">%d more days</item>
+    </plurals>
+    <string name="boss_shuffle_slime">Shuffle Slime</string>
+    <string name="boss_laundry_golem">Laundry Golem</string>
+    <string name="boss_dust_dragon">Dust Dragon</string>
+    <string name="boss_sock_hydra">Sock Hydra</string>
+    <string name="boss_grumble_ghost">Grumble Ghost</string>
     <string name="hero_widget_title">HERO · LV %1$d</string>
     <string name="hero_level">LV %1$d</string>
     <string name="hero_hp">HP</string>
@@ -345,4 +416,7 @@
     <string name="badge_weekend_warrior">Weekend warrior</string>
     <string name="badge_pet_birthday">Pet\'s birthday</string>
     <string name="badge_archivist" tools:ignore="PluralsCandidate">Archivist (%d quests)</string>
+    <string name="badge_travellers" tools:ignore="PluralsCandidate">Travellers (%d met)</string>
+    <string name="badge_wheel_of_year">Wheel of the year</string>
+    <string name="badge_good_intentions">Good intentions</string>
 </resources>

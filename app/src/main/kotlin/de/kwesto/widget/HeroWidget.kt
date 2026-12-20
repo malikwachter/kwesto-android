@@ -2,29 +2,25 @@ package de.kwesto.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import de.kwesto.AppCapabilities
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.Image
-import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
@@ -42,14 +38,15 @@ import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
+import de.kwesto.AppCapabilities
 import de.kwesto.R
 import de.kwesto.data.HeroCard
 import de.kwesto.data.HeroCompact
 import de.kwesto.data.HeroLayout
 import de.kwesto.data.Settings
-import de.kwesto.data.barFill
 import de.kwesto.data.heroCompactOf
 import de.kwesto.data.heroLayout
+import de.kwesto.data.pausedNow
 import de.kwesto.data.petSprite
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.reminders.Reminding
@@ -57,8 +54,6 @@ import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.SPRITES
 import de.kwesto.ui.theme.SchemeColors
-import de.kwesto.ui.theme.pixelBitmap
-import de.kwesto.ui.theme.spriteColors
 
 /**
  * The home screen widget "hero" (data/HeroWidget.kt): level, HP, XP, gold and the pet, only to read.
@@ -77,6 +72,7 @@ class HeroWidget : GlanceAppWidget() {
         val settings = Settings(context)
         val firstKept = settings.loadReminders()
         val firstScheme = settings.loadScheme()
+        val loggedOut = loggedOut(context)
         provideContent {
             val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
             val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
@@ -85,18 +81,26 @@ class HeroWidget : GlanceAppWidget() {
             val size = LocalSize.current
             val layout = heroLayout(size.width.value, size.height.value)
             val hero = kept.answer?.hero
+            val paused = pausedNow(kept, System.currentTimeMillis())   // the "PAUSE" tag (draft H1)
             Frame(colors, GlanceModifier.clickable(openGame(LocalContext.current, "today"))) {
                 when {
+                    loggedOut -> NoHero(layout, colors, loggedOut = true)
                     hero == null -> NoHero(layout, colors)
-                    layout == HeroLayout.FULL -> Full(hero, colors)
-                    layout == HeroLayout.WIDE -> Wide(hero, compact, colors)
-                    else -> Tile(hero, compact, colors)
+                    layout == HeroLayout.FULL -> Full(hero, paused, colors)
+                    layout == HeroLayout.WIDE -> Wide(hero, compact, paused, colors)
+                    else -> Tile(hero, compact, paused, colors)
                 }
             }
         }
     }
 
     companion object {
+        /**
+         * A new answer is kept: draw again. Its content follows the kept answer only while Glance's
+         * session runs; that ends soon after a redraw, so without this the widget kept old values.
+         */
+        suspend fun redraw(context: Context) = HeroWidget().updateAll(context)
+
         /** The widget's setting: which picture the small looks show (HeroCompact's name). */
         val COMPACT = stringPreferencesKey("compact")
 
@@ -132,13 +136,17 @@ class HeroWidgetReceiver : GlanceAppWidgetReceiver() {
 
 /** H2: "HERO · LV 12" with ↻, the stage with hero and pet, then HP, XP and gold. */
 @Composable
-private fun ColumnScope.Full(hero: HeroCard, c: KwestoColors) {
+private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, c: KwestoColors) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             context.getString(R.string.hero_widget_title, hero.level), GlanceModifier.defaultWeight(),
             style = text(c.gold, 13, bold = true), maxLines = 1,
         )
+        if (paused) {
+            PauseTag(c)
+            Spacer(GlanceModifier.width(6.dp))
+        }
         Box(GlanceModifier.background(c.border).padding(2.dp).clickable(actionRunCallback<ReloadAction>())) {
             Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
         }
@@ -148,7 +156,7 @@ private fun ColumnScope.Full(hero: HeroCard, c: KwestoColors) {
             GlanceModifier.fillMaxSize().background(c.panelLight).padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.Bottom,
         ) {
-            Sprite("hero", 4, c)
+            Sprite("hero", 3, c)   // 20 × 23: about as tall as the old one at 4
             Spacer(GlanceModifier.width(10.dp))
             Sprite(petSprite(hero.pet, PET_SPRITES), 3, c, dim = hero.pet?.sad == true)
         }
@@ -164,13 +172,13 @@ private fun ColumnScope.Full(hero: HeroCard, c: KwestoColors) {
 
 /** H1: one picture, beside it level and gold, then HP and XP with numbers. */
 @Composable
-private fun Wide(hero: HeroCard, compact: HeroCompact, c: KwestoColors) {
+private fun Wide(hero: HeroCard, compact: HeroCompact, paused: Boolean, c: KwestoColors) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        CompactSprite(hero, compact, 3, c)
+        CompactSprite(hero, compact, if (compact == HeroCompact.HERO) 2 else 3, c)   // the hero is taller than a pet
         Spacer(GlanceModifier.width(8.dp))
         Column(GlanceModifier.defaultWeight()) {
-            LevelAndGold(hero, c)
+            LevelAndGold(hero, paused, c)
             Bar(context.getString(R.string.hero_hp), hero.hp, hero.hpMax, c.red, c)
             Bar(context.getString(R.string.hero_xp), hero.xp, hero.xpNeeded, c.green, c)
         }
@@ -179,9 +187,9 @@ private fun Wide(hero: HeroCard, compact: HeroCompact, c: KwestoColors) {
 
 /** H3: level and gold on top, the picture as big as it fits, two thin bars without numbers. */
 @Composable
-private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, c: KwestoColors) {
+private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, paused: Boolean, c: KwestoColors) {
     val size = LocalSize.current
-    LevelAndGold(hero, c)
+    LevelAndGold(hero, paused, c)
     Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
         // The frame and the lines above and below take about 30 dp across and 60 dp down.
         val rows = SPRITES.getValue(compactName(hero, compact))
@@ -192,13 +200,16 @@ private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, c: KwestoColo
     Bar(null, hero.xp, hero.xpNeeded, c.green, c)
 }
 
-/** An older server (no `hero`), logged out, or not asked yet: only the way into the game. */
+/** An older server (no `hero`) or not asked yet: only the way into the game. [loggedOut]: asks for a login. */
 @Composable
-private fun ColumnScope.NoHero(layout: HeroLayout, c: KwestoColors) {
+private fun ColumnScope.NoHero(layout: HeroLayout, c: KwestoColors, loggedOut: Boolean = false) {
     val context = LocalContext.current
     if (layout == HeroLayout.FULL) {
         Text(context.getString(R.string.widget_hero_name).uppercase(), style = text(c.gold, 13, bold = true), maxLines = 1)
-        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("hero", 4, c) }
+    }
+    if (loggedOut) return LoggedOut(c)
+    if (layout == HeroLayout.FULL) {
+        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("hero", 3, c) }
     } else {
         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
     }
@@ -206,11 +217,23 @@ private fun ColumnScope.NoHero(layout: HeroLayout, c: KwestoColors) {
 }
 
 @Composable
-private fun LevelAndGold(hero: HeroCard, c: KwestoColors) {
+private fun LevelAndGold(hero: HeroCard, paused: Boolean, c: KwestoColors) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(context.getString(R.string.hero_level, hero.level), GlanceModifier.defaultWeight(), style = text(c.gold, 13, bold = true), maxLines = 1)
-        Gold(hero.gold, c)
+        if (paused) PauseTag(c) else Gold(hero.gold, c)   // small looks: the tag takes the gold's place
+    }
+}
+
+/** "PAUSE" on a pause day (draft H1, planung/features/pausentag-entwuerfe.html): grey, framed. */
+@Composable
+private fun PauseTag(c: KwestoColors) {
+    Box(GlanceModifier.background(c.border).padding(2.dp)) {
+        Text(
+            LocalContext.current.getString(R.string.hero_pause_tag),
+            GlanceModifier.background(c.muted).padding(horizontal = 4.dp),
+            style = text(c.night, 9, bold = true), maxLines = 1,
+        )
     }
 }
 
@@ -223,47 +246,10 @@ private fun Gold(gold: Int, c: KwestoColors) {
     )
 }
 
-/**
- * One bar: [label] in front ("HP"), the numbers behind it. Without a label (the tile) it is thin and
- * has no numbers. Glance has no boxes of any width, so the bar is Android's progress bar in a frame.
- */
-@Composable
-private fun Bar(label: String?, value: Int, max: Int, color: Color, c: KwestoColors) {
-    Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (label != null) Text(label, GlanceModifier.width(24.dp), style = text(c.muted, 10, bold = true))
-        Box(GlanceModifier.defaultWeight().background(c.border).padding(2.dp)) {
-            LinearProgressIndicator(
-                progress = barFill(value, max),
-                modifier = GlanceModifier.fillMaxWidth().height(if (label != null) 7.dp else 5.dp),
-                color = color.provider(), backgroundColor = c.night.provider(),
-            )
-        }
-        if (label != null) {
-            Text("$value/$max", GlanceModifier.padding(start = 4.dp), style = text(c.text, 10), maxLines = 1)
-        }
-    }
-}
-
 private fun compactName(hero: HeroCard, compact: HeroCompact): String =
     if (compact == HeroCompact.HERO) "hero" else petSprite(hero.pet, PET_SPRITES)
 
 @Composable
 private fun CompactSprite(hero: HeroCard, compact: HeroCompact, dot: Int, c: KwestoColors) {
     Sprite(compactName(hero, compact), dot, c, dim = compact == HeroCompact.PET && hero.pet?.sad == true)
-}
-
-/**
- * A pixel picture from sprites.js. Glance can't draw by itself (no Canvas in a widget), so the app
- * paints the picture into a small bitmap first: exactly [dot] dp per pixel on this screen, so the
- * launcher never has to stretch it (stretching would blur the hard pixel edges).
- */
-@Composable
-private fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false) {
-    val rows = SPRITES.getValue(name)
-    val density = LocalContext.current.resources.displayMetrics.density
-    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim), maxOf(1, (dot * density).toInt()))
-    Image(
-        ImageProvider(bitmap), contentDescription = null,
-        modifier = GlanceModifier.size((rows[0].length * dot).dp, (rows.size * dot).dp),
-    )
 }

@@ -18,6 +18,10 @@ import de.kwesto.AppShortcuts
 import de.kwesto.R
 import de.kwesto.data.AutoBattle
 import de.kwesto.data.BadgeNews
+import de.kwesto.data.CalendarDay
+import de.kwesto.data.calendarLine
+import de.kwesto.data.Encounter
+import de.kwesto.data.GoalReward
 import de.kwesto.data.topBadge
 import de.kwesto.share.BadgeShare
 import de.kwesto.data.Reminder
@@ -43,6 +47,8 @@ object Notifications {
 
     private const val STICKY = "sticky"
     private const val BADGE = "badge"
+    private const val GOAL = "goal"
+    private const val ENCOUNTER = "encounter"
 
     private val KINDS = mapOf(
         "daily" to Kind("day", R.string.channel_daily),
@@ -52,10 +58,12 @@ object Notifications {
         "result" to Kind("battle", R.string.channel_result),
         "hp" to Kind("battle", R.string.channel_hp),
         BADGE to Kind("battle", R.string.channel_badge),
+        ENCOUNTER to Kind("battle", R.string.channel_encounter),
         "due" to Kind("deadlines", R.string.channel_due),
         "milestone" to Kind("deadlines", R.string.channel_milestone),
         "overdue" to Kind("deadlines", R.string.channel_overdue),
         "week_goal" to Kind("deadlines", R.string.channel_week_goal),
+        GOAL to Kind("deadlines", R.string.channel_goal),
         "review" to Kind("review", R.string.channel_review),
         STICKY to Kind("review", R.string.channel_sticky, NotificationManager.IMPORTANCE_LOW),
     )
@@ -97,11 +105,12 @@ object Notifications {
         )
     }
 
-    fun show(context: Context, reminder: Reminder, battle: AutoBattle?) {
+    /** [calendar]: today's calendar, for the morning's calendar line (data/Calendar.kt). */
+    fun show(context: Context, reminder: Reminder, battle: AutoBattle?, calendar: CalendarDay? = null) {
         val kind = KINDS[reminder.kind] ?: return
         if (!allowed(context)) return
         createChannels(context)
-        val texts = Texts(context, reminder, battle)
+        val texts = Texts(context, reminder, battle, calendar)
         val tap = tapIntent(context, reminder)
         fun build(text: String) = builder(context, reminder, texts.title, text, tap)
         val notification = build(texts.private)
@@ -244,6 +253,80 @@ object Notifications {
         return true
     }
 
+    /**
+     * "Enough gold" for the goal reward (data/GoalReward.kt): its name, gold and price. Tapping opens the
+     * shop (#go=shop; an older page just opens). Returns whether it was shown: only then it counts as told.
+     */
+    fun goal(context: Context, goal: GoalReward): Boolean = notice(context, GOAL, go = "shop") {
+        setContentTitle(context.getString(R.string.goal_reached_title, goal.title))
+            .setContentText(context.getString(R.string.goal_reached_text, goal.gold, goal.cost))
+    }
+
+    /**
+     * A one-off notice of [kind] (its channel and tag): tapping opens the game at [go] (#go=…), it goes
+     * when tapped. [fill] adds the words. Returns whether it was shown (no permission: not).
+     */
+    private fun notice(context: Context, kind: String, go: String, fill: NotificationCompat.Builder.() -> Unit): Boolean {
+        if (!allowed(context)) return false
+        createChannels(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return false
+        }
+        val tap = PendingIntent.getActivity(
+            context, kind.hashCode(), AppShortcuts.innerJumpIntent(context, go),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, channel(kind))
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .apply(fill)
+            .build()
+        NotificationManagerCompat.from(context).notify(kind, 1, notification)
+        return true
+    }
+
+    /** The calendar's words (data/Calendar.kt CALENDAR_KEYS), short names like the page's festival.<key>. */
+    private val CALENDAR_WORDS = mapOf(
+        "moon_full" to R.string.cal_moon_full, "moon_new" to R.string.cal_moon_new,
+        "spring_festival" to R.string.cal_spring_festival, "midsummer" to R.string.cal_midsummer,
+        "harvest_festival" to R.string.cal_harvest_festival, "night_of_lights" to R.string.cal_night_of_lights,
+        "market" to R.string.cal_market, "resolution" to R.string.cal_resolution, "anniversary" to R.string.cal_anniversary,
+    )
+
+    /** The encounters' names, as in the page's `encounter.<key>`. A key the app doesn't know yet: [R.string.encounter_someone]. */
+    private val ENCOUNTER_NAMES = mapOf(
+        "fairy" to R.string.encounter_fairy, "witch" to R.string.encounter_witch, "spring" to R.string.encounter_spring,
+        "smith" to R.string.encounter_smith, "veteran" to R.string.encounter_veteran, "kobold" to R.string.encounter_kobold,
+        "librarian" to R.string.encounter_librarian, "playmate" to R.string.encounter_playmate, "dig" to R.string.encounter_dig,
+        "healer" to R.string.encounter_healer, "trader" to R.string.encounter_trader, "trainer" to R.string.encounter_trainer,
+        "apprentice" to R.string.encounter_apprentice, "map" to R.string.encounter_map, "bounty" to R.string.encounter_bounty,
+        "bard" to R.string.encounter_bard, "star" to R.string.encounter_star, "letter" to R.string.encounter_letter,
+        "cauldron" to R.string.encounter_cauldron, "robber" to R.string.encounter_robber, "rival" to R.string.encounter_rival,
+        "goblin" to R.string.encounter_goblin,
+    )
+
+    /**
+     * "<name> is waiting" (data/Encounter.kt). Tapping opens its card in the page (#go=encounter; the quest
+     * list if it is gone). Returns whether it was shown: only then it counts as told.
+     */
+    fun encounter(context: Context, encounter: Encounter): Boolean = notice(context, ENCOUNTER, go = "encounter") {
+        setContentTitle(encounterTitle(context, encounter.key))
+        // It goes by itself when the visitor moves on, also without a network to ask the server.
+        encounter.until?.let { setTimeoutAfter(maxOf(1L, it - System.currentTimeMillis())) }
+    }
+
+    /** "Räuber wartet"; an encounter this app doesn't know yet: "Jemand wartet". Also the widget's encounter line. */
+    fun encounterTitle(context: Context, key: String): String =
+        ENCOUNTER_NAMES[key]?.let { context.getString(R.string.encounter_waiting, context.getString(it)) }
+            ?: context.getString(R.string.encounter_someone)
+
+    /** The encounter was answered or moved on (or the player logged out): its notification goes. */
+    fun encounterGone(context: Context) = NotificationManagerCompat.from(context).cancel(ENCOUNTER, 1)
+
     /** Opens the game at [target] (#go=…), from the lasting notification. */
     private fun jump(context: Context, target: String) = PendingIntent.getActivity(
         context, "$STICKY-$target".hashCode(), AppShortcuts.jumpIntent(context, target),
@@ -310,7 +393,7 @@ object Notifications {
     const val EXTRA_REMINDER = "de.kwesto.extra.REMINDER"
 
     /** The words of one reminder: [title], [private] (with quest titles) and [public] (numbers only). */
-    private class Texts(context: Context, private val r: Reminder, battle: AutoBattle?) {
+    private class Texts(context: Context, private val r: Reminder, battle: AutoBattle?, calendar: CalendarDay? = null) {
         private val res = context.resources
         private val titles = r.titles.joinToString(", ")
         private fun plural(id: Int, n: Int) = res.getQuantityString(id, n, n)
@@ -377,8 +460,12 @@ object Notifications {
                         r.deadlines.takeIf { it > 0 }?.let { plural(R.plurals.remind_morning_deadlines, it) },
                         if (r.battle) res.getString(R.string.channel_battle) else null,
                     )
-                    private = res.getString(R.string.remind_morning_text, parts.joinToString(", "))
-                    public = private
+                    // "Vollmond · Wochenmarkt": only on days with something (Nudel, 2026-12-20: names only).
+                    val calendarText = calendarLine(calendar, r.day).mapNotNull { CALENDAR_WORDS[it]?.let(res::getString) }
+                        .joinToString(" · ")
+                    private = res.getString(R.string.remind_morning_text, parts.joinToString(", ")) +
+                        if (calendarText.isEmpty()) "" else "\n$calendarText"
+                    public = private   // nothing private in it
                 }
                 "review" -> {   // one line each: done, streak, boss (only what there is)
                     title = res.getString(R.string.channel_review)

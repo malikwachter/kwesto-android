@@ -4,8 +4,8 @@ package de.kwesto.ui.web
  * Put into the server's page after it has loaded. It talks to the app through `KwestoApp`
  * (WebViewCompat.addWebMessageListener, only for the server's own origin) and sends these things:
  *
- * - "logged-out": the page's own login form shows (logged out in its settings, or the login ran out).
- *   The app then shows its native login instead.
+ * - "logged-out": the page's own login form shows (logged out in its settings, or the login ran out),
+ *   or "Log out" found no server. The app then forgets the login and shows its native login instead.
  * - "theme-color": the page's color scheme changed; the app colors the area behind the status bar.
  * - "scheme": which color scheme the page shows (`html[data-theme]`, e.g. "glut"); the app draws its
  *   own screens in it (data/Scheme.kt). Read from the page itself, so older servers work too
@@ -17,6 +17,17 @@ package de.kwesto.ui.web
  *
  * - "changed": the page saved something (a successful POST to `/api/…`, at most one message per
  *   2 seconds). The app asks for the reminders again (reminders/Reminding.kt).
+ * - "reach": the page's calls to /api/… got an answer (`ok: true`) or failed without one (`ok: false`,
+ *   `since` = the time of the last answer). An answer the service worker kept (X-Kwesto-Stored) counts
+ *   as none, `since` is then when it was stored. Only changes. The app shows its offline bar (data/Offline.kt).
+ * - "pull": at each touch, whether pulling down there may reload the page (`ok`): not in an open
+ *   popup or menu, the battle, or a box that is scrolled. Only changes.
+ *
+ * - "open": something the page closes on back is open or not (a popup, the ☰ menu, the battle);
+ *   only with a server that has `globalThis.kwestoBack` (0.10+). Only changes.
+ *
+ * It also leaves `globalThis.__kwestoCovered()` for the app: true while a popup or menu is open
+ * (the app then doesn't reload the page by itself, something typed would be lost).
  *
  * It only watches and reports, it changes nothing in the game, and does nothing if the bridge
  * is missing (old WebView).
@@ -49,6 +60,22 @@ internal const val PAGE_SCRIPT = """
   const jumps = globalThis.kwestoJumps;
   send({ type: "jumps", list: Array.isArray(jumps) ? jumps.filter((j) => typeof j === "string") : [] });
 
+  // Can the server be reached? Every answer to /api/… says yes (any status: 401 is an answer too),
+  // a call that fails without one says no. Only changes are sent; "since" = the last answer.
+  // An answer the service worker kept (server 0.10+, header X-Kwesto-Stored = when it was stored)
+  // is no answer from the server: it says no, and "since" is the time it was stored.
+  let reachable = null;
+  let lastAnswer = 0;
+  let sentSince = 0;
+  const reach = (ok, stored = 0) => {
+    if (ok) lastAnswer = Date.now();
+    else if (stored > lastAnswer) lastAnswer = stored;
+    if (ok === reachable && (ok || lastAnswer === sentSince)) return;
+    reachable = ok;
+    sentSince = lastAnswer;
+    send({ type: "reach", ok, since: lastAnswer });
+  };
+
   // Something was saved (every change in the game is a POST to /api/…): the app asks for the
   // reminders again, so a daily's new time counts at once. Several saves in a row: one message.
   let changed = 0;
@@ -57,15 +84,54 @@ internal const val PAGE_SCRIPT = """
     const result = pageFetch.apply(this, arguments);
     const post = String(options?.method || "GET").toUpperCase() === "POST";
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
-    if (post && url.origin === location.origin && url.pathname.startsWith("/api/")) {
+    if (url.origin === location.origin && url.pathname.startsWith("/api/")) {
       result.then((response) => {
-        if (!response.ok) return;
+        const stored = Number(response.headers.get("X-Kwesto-Stored")) || 0;
+        reach(!stored, stored);
+        if (!post || !response.ok) return;
         clearTimeout(changed);
         changed = setTimeout(() => send({ type: "changed" }), 2000);
-      }, () => {});
+      }, (error) => {
+        if (error?.name === "AbortError") return;
+        reach(false);
+        // Logging out must work without the server too (a server gone for good): the app forgets the login.
+        if (post && url.pathname === "/api/logout") send({ type: "logged-out" });
+      });
     }
     return result;
   };
+  // The page's first calls may have run before this script: ask once now.
+  globalThis.fetch("/api/logged-in", { cache: "no-store" }).catch(() => {});
+
+  // Pull to refresh: only where pulling down means "the page", not a popup, the battle, the menu
+  // or a box that scrolls by itself. Told at every touch, before the finger has moved far enough.
+  const covered = () => {
+    try { return !!document.querySelector("dialog[open], :popover-open"); }
+    catch { return !!document.querySelector("dialog[open]"); }   // a WebView without popovers
+  };
+  globalThis.__kwestoCovered = covered;
+  let pull = null;
+  document.addEventListener("touchstart", (event) => {
+    let ok = !covered();
+    for (let el = event.target; ok && el instanceof Element && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollTop > 0 || getComputedStyle(el).position === "fixed") ok = false;
+    }
+    if (ok !== pull) { pull = ok; send({ type: "pull", ok }); }
+  }, { capture: true, passive: true });
+
+  // Back: is something open that the page closes itself (server 0.10+, globalThis.kwestoBack)? Then the
+  // app's back asks the page first; with nothing open Android's own back (and its preview) stays.
+  if (typeof globalThis.kwestoBack === "function") {
+    const battle = document.getElementById("battle");
+    let open = null;
+    const tellOpen = () => {
+      const now = covered() || (battle !== null && !battle.hidden);
+      if (now !== open) { open = now; send({ type: "open", open: now }); }
+    };
+    new MutationObserver(tellOpen).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open", "hidden"] });
+    document.addEventListener("toggle", tellOpen, true);   // the ☰ popover; "toggle" doesn't bubble, capture sees it
+    tellOpen();
+  }
 
   const blobs = new Map();
   const createUrl = URL.createObjectURL;
@@ -87,3 +153,9 @@ internal const val PAGE_SCRIPT = """
   };
 })();
 """
+
+/**
+ * The server answers again, but a popup is open in the page: no reload. The page asks once by
+ * itself, through PAGE_SCRIPT's watched fetch, so it knows too and reports "reach" again on the next gap.
+ */
+internal const val PROBE_SCRIPT = """globalThis.fetch("/api/logged-in", { cache: "no-store" }).catch(() => {});"""

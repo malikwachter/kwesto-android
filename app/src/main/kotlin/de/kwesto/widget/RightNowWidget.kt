@@ -91,6 +91,7 @@ class RightNowWidget : GlanceAppWidget() {
         val settings = Settings(context)
         val firstKept = settings.loadReminders()
         val firstScheme = settings.loadScheme()
+        val loggedOut = loggedOut(context)
         provideContent {
             val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
             val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
@@ -100,7 +101,10 @@ class RightNowWidget : GlanceAppWidget() {
             val colors = SchemeColors.getValue(schemeOrDefault(scheme))
             val state = homeState(kept.answer, now)
             Frame(colors) {
-                when (state.mood) {
+                if (loggedOut) {
+                    Header(LocalContext.current.getString(R.string.widget_now_name).uppercase(), colors, reload = false)
+                    LoggedOut(colors)
+                } else when (state.mood) {
                     WidgetMood.LIST -> QuestList(state.view!!, marks, now, colors)
                     WidgetMood.CELEBRATE -> Celebration(state.view!!.sticky.done!!, colors)
                     WidgetMood.NOTHING -> Nothing(
@@ -156,7 +160,9 @@ class RightNowWidget : GlanceAppWidget() {
                 }
                 // The alarm at the day change brings the new day's list anyway.
                 CheckOff.DAY_OVER -> MARKS.update { it.copy(error = R.string.remind_done_day_over) }
-                CheckOff.FAILED -> MARKS.update { it.copy(error = R.string.now_failed) }
+                // No server: the tick waits (data/CheckQueue.kt), the row goes like a done one.
+                CheckOff.QUEUED -> MARKS.update { it.copy(gone = it.gone + quest, error = R.string.now_queued) }
+                CheckOff.FAILED, CheckOff.OFFLINE -> MARKS.update { it.copy(error = R.string.now_failed) }
             }
             redraw(context)
         }

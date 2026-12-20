@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -39,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,12 +75,21 @@ import de.kwesto.R
 import de.kwesto.data.Jump
 import de.kwesto.data.NewBadge
 import de.kwesto.data.NotifyChange
+import de.kwesto.data.QueuedCheck
+import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
+import de.kwesto.data.dayClock
+import de.kwesto.data.gameDayAt
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.notifyChange
 import de.kwesto.data.pageInfo
+import de.kwesto.data.pauseEnds
+import de.kwesto.data.pausedNow
+import de.kwesto.data.queueWaitingScript
+import de.kwesto.data.reach
+import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
 import de.kwesto.share.BadgeShare
@@ -86,6 +97,7 @@ import de.kwesto.ui.about.AboutDialog
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
+import de.kwesto.ui.theme.PixelLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -127,7 +139,7 @@ fun GameScreen(
     val night = Kwesto.colors.night
     var pageColor by remember { mutableStateOf(night) }
     var canGoBack by remember { mutableStateOf(false) }
-    var loadFailed by remember { mutableStateOf(false) }
+    var pageOpen by remember { mutableStateOf(false) }   // a popup, menu or the battle the page closes on back
     var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
     // During a battle the screen stays on until this time (elapsedRealtime), see data/KeepAwake.kt.
     var awakeUntil by remember { mutableLongStateOf(0L) }
@@ -136,6 +148,21 @@ fun GameScreen(
     val deaths = remember { RepeatGuard() }
     // Too many deaths in a row: the dead WebView is taken off the screen, the error card shows.
     var rendererStopped by remember { mutableStateOf(false) }
+    // Can the server be reached, did the page load? Not: the offline bar or the error card shows (Reconnect.kt).
+    val connection = remember { Connection() }
+    // A pause day: the gold bar shows (data/PauseDay.kt), from the kept /api/widget answer. It goes at
+    // the day change by itself (pauseTick), even before the next answer comes.
+    val kept by remember { Settings(context).remindersFlow() }.collectAsState(initial = null)
+    var pauseTick by remember { mutableLongStateOf(0L) }
+    val paused = kept?.let { pausedNow(it, maxOf(pauseTick, System.currentTimeMillis())) } ?: false
+    LaunchedEffect(kept) {
+        val end = kept?.let(::pauseEnds) ?: return@LaunchedEffect
+        delay(maxOf(0L, end - System.currentTimeMillis()))
+        pauseTick = System.currentTimeMillis()
+    }
+    val pullGate = remember { PullGate() }
+    // Set below with the pull-to-refresh layout: stops its circle once the page has loaded again.
+    val refreshDone = remember { PageCall() }
 
     // Import: the page's <input type="file"> asks, the system's file picker answers.
     var fileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
@@ -234,6 +261,14 @@ fun GameScreen(
                     "scheme" -> currentOnScheme(message.optString("scheme"))
                     "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
                     "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
+                    "reach" -> connection.reach = reach(message)
+                    // A tick in the page found no server (server 0.10+): it waits in the app, or the page hears why not.
+                    "queue-check" -> {
+                        val check = QueuedCheck(message.optLong("id"), message.optString("day"))
+                        scope.launch { CheckQueueing.add(context, check.quest, check.day) }
+                    }
+                    "open" -> pageOpen = message.optBoolean("open")
+                    "pull" -> pullGate.ok = message.optBoolean("ok", true)
                     "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
                     // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.
                     "share-badge" -> scope.launch {
@@ -255,7 +290,23 @@ fun GameScreen(
                 }
             },
             onHistoryChange = { canGoBack = it },
-            onLoadFailed = { loadFailed = true },
+            onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
+            onPageDone = { refreshDone.call() },
+            // The ticks still waiting in the app get their "waiting for sync" mark back (a reopened app,
+            // a reload): the page keeps those marks only in memory.
+            onGamePage = { view ->
+                scope.launch {
+                    val settings = Settings(context)
+                    val kept = settings.loadReminders()
+                    val today = gameDayAt(dayClock(kept.text, kept.receivedAt), System.currentTimeMillis())
+                    queueWaitingScript(settings.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
+                }
+            },
+            onLoadFailed = {
+                connection.loadFailed = true
+                // Also on a cold start without network, before the page could say so itself.
+                if (connection.reach.ok) connection.reach = Reach(ok = false)
+            },
             onRendererGone = { crashed ->
                 if (crashed) CrashCatcher.webViewCrashed(context)
                 // Dying again and again: stop here instead of reloading forever, the player decides.
@@ -357,29 +408,49 @@ fun GameScreen(
         }
     }
 
-    BackHandler(enabled = canGoBack) { webView.goBack() }
+    // Back closes what is open in the page first (server 0.10+), then goes back in the page. Only taken
+    // when one of them applies: otherwise Android's own back (with its preview) leaves the app.
+    BackHandler(enabled = pageOpen || canGoBack) {
+        if (pageOpen) {
+            webView.evaluateJavascript("globalThis.kwestoBack?.() === true") { closed ->
+                if (closed != "true" && webView.canGoBack()) webView.goBack()
+            }
+        } else {
+            webView.goBack()
+        }
+    }
+
+    // Pull to refresh, and finding the server again while offline (Reconnect.kt).
+    val pull = rememberPullRefresh(origin, webView, connection, pullGate) { rendererStopped }
+    refreshDone.call = { pull.view.isRefreshing = false }
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
-        if (!rendererStopped) {
-            AndroidView(
-                factory = { webView },
-                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-            )
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            if (!connection.reach.ok) OfflineBar(connection.reach.since, System.currentTimeMillis())
+            if (paused) PauseBar()
+            if (!rendererStopped) {
+                // A new WebView (after its process died) needs a new view here too.
+                key(pull.view) {
+                    AndroidView(factory = { pull.view }, modifier = Modifier.fillMaxWidth().weight(1f))
+                }
+            }
         }
         if (about) AboutDialog(onDismiss = { about = false })
         if (askExact) ExactAlarmDialog(onDone = { askExact = false })
-        if (loadFailed || rendererStopped) {
+        if (connection.noGame || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                // The page's own "Log out" isn't there: without a server the app forgets the login itself.
+                onLogOut = { currentOnLoggedOut() },
                 onRetry = {
                     if (rendererStopped) {
                         // A fresh WebView; the old one is destroyed by its DisposableEffect.
                         rendererStopped = false
                         generation++
+                        connection.loadFailed = false
                     } else {
-                        webView.reload()
+                        pull.tryAgain()
                     }
-                    loadFailed = false
                 },
             )
         }
@@ -387,7 +458,7 @@ fun GameScreen(
 }
 
 @Composable
-private fun LoadError(modifier: Modifier, onRetry: () -> Unit) {
+private fun LoadError(modifier: Modifier, onLogOut: () -> Unit, onRetry: () -> Unit) {
     PixelCard(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -397,6 +468,7 @@ private fun LoadError(modifier: Modifier, onRetry: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             PixelButton(stringResource(R.string.retry), onRetry)
+            PixelLink(stringResource(R.string.log_out), onLogOut)
         }
     }
 }
@@ -407,7 +479,10 @@ private fun createWebView(
     origin: String,
     onMessage: (JSONObject) -> Unit,
     onHistoryChange: (Boolean) -> Unit,
-    onLoadFailed: () -> Unit,
+    onPageStarting: () -> Unit,
+    onPageDone: () -> Unit,
+    onGamePage: (WebView) -> Unit,
+    onLoadFailed: (WebView) -> Unit,
     onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
 ): WebView = WebView(context).apply {
@@ -449,11 +524,16 @@ private fun createWebView(
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            onPageStarting()
             onHistoryChange(view.canGoBack())
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
-            if (bridge && url != null && sameOrigin(url.toUri(), origin)) view.evaluateJavascript(PAGE_SCRIPT, null)
+            onPageDone()
+            if (bridge && url != null && sameOrigin(url.toUri(), origin)) {
+                view.evaluateJavascript(PAGE_SCRIPT, null)
+                onGamePage(view)
+            }
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
@@ -462,7 +542,7 @@ private fun createWebView(
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             // Only when the page itself fails (offline the service worker usually still has it).
-            if (request.isForMainFrame) onLoadFailed()
+            if (request.isForMainFrame) onLoadFailed(view)
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -511,7 +591,7 @@ internal fun openOutside(context: Context, url: Uri) {
     }
 }
 
-private fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+internal fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
 /** The texts in a list from the page; missing (an older server): an empty list. */
 private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { optString(it) }

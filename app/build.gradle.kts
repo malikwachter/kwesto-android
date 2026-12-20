@@ -65,8 +65,8 @@ android {
         // The version: change both for a new release, in the release branch (docs/development.md).
         // Written out, not computed, so F-Droid can read them. The release workflow checks that
         // the tag says the same: tag v1.2.3 = versionName "1.2.3" = versionCode 10203.
-        versionCode = 300
-        versionName = "0.3.0"
+        versionCode = 400
+        versionName = "0.4.0"
         // Where the app's source code is (GPL): shown on the "About" screen. Set in gradle.properties.
         val sourceUrl = providers.gradleProperty("kwesto.sourceUrl").get()
         buildConfigField("String", "SOURCE_URL", "\"$sourceUrl\"")
@@ -139,6 +139,7 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.work)
     implementation(libs.androidx.glance)
+    implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
