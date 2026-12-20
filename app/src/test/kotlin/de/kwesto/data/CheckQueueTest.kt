@@ -93,4 +93,13 @@ class CheckQueueTest {
         val plain = JSONObject(queueDoneScript(check, QueueSend.Refused("error.day_over")).substringAfter("(").substringBeforeLast(")"))
         assertTrue(!plain.has("params"))
     }
+
+    @Test
+    fun theWaitingTicksGoBackIntoThePage() {
+        val script = queueWaitingScript(listOf(QueuedCheck(7, "2027-01-30"), QueuedCheck(9, "2027-01-30")))
+        assertEquals(
+            """globalThis.kwestoQueueWaiting?.([{"id":7,"day":"2027-01-30"},{"id":9,"day":"2027-01-30"}]);""",
+            script,
+        )
+    }
 }
