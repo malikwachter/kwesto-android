@@ -91,7 +91,10 @@ class BossWidget : GlanceAppWidget() {
     companion object {
         private val TICK = MutableStateFlow(0L)
 
-        /** The time has moved on (an alarm, data/BossWidget.kt bossWakeUps): draw the countdown again. */
+        /**
+         * A new answer, or the time has moved on (an alarm, data/BossWidget.kt bossWakeUps): draw again.
+         * Its content follows the kept answer only while Glance's session runs, which ends soon.
+         */
         suspend fun redraw(context: Context) {
             TICK.value = System.currentTimeMillis()
             BossWidget().updateAll(context)
