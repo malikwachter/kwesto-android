@@ -32,12 +32,15 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import de.kwesto.AppShortcuts
+import de.kwesto.R
+import de.kwesto.data.Settings
 import de.kwesto.data.barFill
 import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.SchemeShape
 import de.kwesto.ui.theme.pixelBitmap
 import de.kwesto.ui.theme.spriteColors
+import de.kwesto.ui.web.SessionCookie
 
 /*
  * The look the home screen widgets share ("right now", "hero", "Boss & Begegnung"): the window in the
@@ -53,6 +56,26 @@ internal fun text(color: Color, size: Int = 13, bold: Boolean = false, align: Te
 )
 
 internal fun openGame(context: Context, go: String): Action = actionStartActivity(AppShortcuts.innerJumpIntent(context, go))
+
+/**
+ * Is the app logged out (no server chosen, or no login cookie)? Then the widgets ask for a login
+ * instead of an empty frame (draft L1). Asked each time a widget draws: Reminding redraws them all
+ * after logging in and out.
+ */
+internal suspend fun loggedOut(context: Context): Boolean {
+    val origin = Settings(context).load().origin ?: return true
+    return runCatching { SessionCookie.header(origin) }.getOrNull() == null
+}
+
+/** Logged out (draft L1): "Not logged in" in the middle, the button "Log in" (the app opens its login). */
+@Composable
+internal fun ColumnScope.LoggedOut(c: KwestoColors) {
+    val context = LocalContext.current
+    Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
+        Text(context.getString(R.string.widget_logged_out), style = text(c.muted, 13, align = TextAlign.Center))
+    }
+    GameButton(context.getString(R.string.widget_log_in), "today", c)
+}
 
 /** A gold button that opens the game at the jump [go]. */
 @Composable

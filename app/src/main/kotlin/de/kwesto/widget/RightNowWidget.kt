@@ -91,6 +91,7 @@ class RightNowWidget : GlanceAppWidget() {
         val settings = Settings(context)
         val firstKept = settings.loadReminders()
         val firstScheme = settings.loadScheme()
+        val loggedOut = loggedOut(context)
         provideContent {
             val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
             val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
@@ -100,7 +101,10 @@ class RightNowWidget : GlanceAppWidget() {
             val colors = SchemeColors.getValue(schemeOrDefault(scheme))
             val state = homeState(kept.answer, now)
             Frame(colors) {
-                when (state.mood) {
+                if (loggedOut) {
+                    Header(LocalContext.current.getString(R.string.widget_now_name).uppercase(), colors, reload = false)
+                    LoggedOut(colors)
+                } else when (state.mood) {
                     WidgetMood.LIST -> QuestList(state.view!!, marks, now, colors)
                     WidgetMood.CELEBRATE -> Celebration(state.view!!.sticky.done!!, colors)
                     WidgetMood.NOTHING -> Nothing(
