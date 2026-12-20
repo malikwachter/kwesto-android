@@ -2,7 +2,6 @@ package de.kwesto.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import de.kwesto.AppCapabilities
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -21,6 +20,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
@@ -38,6 +38,7 @@ import androidx.glance.layout.width
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.Text
+import de.kwesto.AppCapabilities
 import de.kwesto.R
 import de.kwesto.data.HeroCard
 import de.kwesto.data.HeroCompact
@@ -90,6 +91,12 @@ class HeroWidget : GlanceAppWidget() {
     }
 
     companion object {
+        /**
+         * A new answer is kept: draw again. Its content follows the kept answer only while Glance's
+         * session runs; that ends soon after a redraw, so without this the widget kept old values.
+         */
+        suspend fun redraw(context: Context) = HeroWidget().updateAll(context)
+
         /** The widget's setting: which picture the small looks show (HeroCompact's name). */
         val COMPACT = stringPreferencesKey("compact")
 

@@ -108,6 +108,8 @@ object Reminding {
         settings.saveEncounterNotified(null)
         Notifications.encounterGone(context)
         Notifications.sticky(context, null, 0)
+        HeroWidget.redraw(context)   // logged out: the widgets show "Open the game"
+        BossWidget.redraw(context)
     }
 
     /** The lasting notification was swiped away: shown again from the kept answer (no server, at once). */
@@ -196,6 +198,8 @@ object Reminding {
                 plan(context, nextAlarm(answer, now, kept.later))
                 Notifications.sticky(context, stickyView(answer, now), now)
                 RightNowWidget.freshList(context)
+                HeroWidget.redraw(context)   // and the other widgets: an encounter answered, a pause day …
+                BossWidget.redraw(context)
                 newBadges(context, answer)
                 goalReached(context, settings, answer)
                 encounterWaits(context, settings, answer)
@@ -235,7 +239,6 @@ object Reminding {
         // Also the alarms at the day change and at a shown quest's time (data/Reminders.kt stickyWakeUps).
         Notifications.sticky(context, stickyView(answer, now), now)
         RightNowWidget.redraw(context)   // the same times change the widget ("since 14:00", the new day)
-        BossWidget.redraw(context)   // its countdown (data/BossWidget.kt bossWakeUps)
         fresh?.let { newBadges(context, it) }   // e.g. from the day change's auto battle
         fresh?.let { goalReached(context, settings, it) }
         fresh?.let { encounterWaits(context, settings, it) }
@@ -247,6 +250,8 @@ object Reminding {
                 kept.copy(shown = shown)
             },
         )
+        BossWidget.redraw(context)   // after saving: they read the kept answer. The countdown (bossWakeUps)
+        HeroWidget.redraw(context)
         planAll(context, settings, now)
     }
 
