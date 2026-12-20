@@ -279,7 +279,11 @@ fun GameScreen(
             },
             onHistoryChange = { canGoBack = it },
             onPageDone = { refreshDone.call() },
-            onLoadFailed = { loadFailed = true },
+            onLoadFailed = {
+                loadFailed = true
+                // Also on a cold start without network, before the page could say so itself.
+                if (reachState.ok) reachState = Reach(ok = false)
+            },
             onRendererGone = { crashed ->
                 if (crashed) CrashCatcher.webViewCrashed(context)
                 // Dying again and again: stop here instead of reloading forever, the player decides.
@@ -389,7 +393,6 @@ fun GameScreen(
         SwipeRefreshLayout(context).apply {
             addView(webView)
             setOnChildScrollUpCallback { _, _ -> webView.canScrollVertically(-1) || !pullGate.ok }
-            setOnRefreshListener { webView.reload() }
         }
     }
     refreshDone.call = { swipe.isRefreshing = false }
@@ -399,29 +402,50 @@ fun GameScreen(
         swipe.setProgressBackgroundColorSchemeColor(colors.panel.toArgb())
     }
 
-    // Offline: ask the server again now and then while the game is in front. Once it answers, the page
-    // loads again; with a popup open only the page's own check runs, so nothing typed is lost.
+    // Offline: is the server back? Only then the page loads again: a reload without it would replace
+    // the shown page with an error. With a popup open only the page's own check runs (nothing typed is
+    // lost). False: still unreachable.
+    val server = remember { KwestoServer(appUserAgent(context)) }
+    suspend fun backOnline(): Boolean {
+        if (server.check(origin) is CheckResult.Unreachable || rendererStopped) return false
+        if (loadFailed) {
+            loadFailed = false
+            webView.reload()
+        } else {
+            webView.evaluateJavascript("globalThis.__kwestoCovered?.() === true") { covered ->
+                if (covered == "true") {
+                    webView.evaluateJavascript(PROBE_SCRIPT, null)
+                    swipe.isRefreshing = false
+                } else {
+                    webView.reload()
+                }
+            }
+        }
+        reachState = Reach(ok = true)
+        return true
+    }
+    // Pulling or "Try again" while offline asks the server first; still nothing: the page stays as it is.
+    fun tryAgain() = scope.launch {
+        if (!backOnline()) {
+            swipe.isRefreshing = false
+            toast(context, R.string.still_offline)
+        }
+    }
+    swipe.setOnRefreshListener { if (reachState.ok && !loadFailed) webView.reload() else tryAgain() }
+    // By itself now and then, while the game is in front.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(webView, reachState.ok, loadFailed) {
         if (reachState.ok && !loadFailed) return@LaunchedEffect
-        val server = KwestoServer(appUserAgent(context))
         var attempt = 0
         while (true) {
             delay(offlineRetryDelay(attempt++))
             lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-            if (server.check(origin) is CheckResult.Unreachable || rendererStopped) continue
-            if (loadFailed) {
-                loadFailed = false
-                webView.reload()
-            } else {
-                webView.evaluateJavascript("globalThis.__kwestoCovered?.() === true") { covered ->
-                    if (covered == "true") webView.evaluateJavascript(PROBE_SCRIPT, null) else webView.reload()
-                }
-            }
-            reachState = Reach(ok = true)
-            return@LaunchedEffect
+            if (backOnline()) return@LaunchedEffect
         }
     }
+    // The WebView's own error page ("Webpage not available") stays hidden behind the app's card.
+    // Not removed: pulling down on it still works.
+    LaunchedEffect(webView, loadFailed) { webView.alpha = if (loadFailed) 0f else 1f }
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -443,10 +467,10 @@ fun GameScreen(
                         // A fresh WebView; the old one is destroyed by its DisposableEffect.
                         rendererStopped = false
                         generation++
+                        loadFailed = false
                     } else {
-                        webView.reload()
+                        tryAgain()
                     }
-                    loadFailed = false
                 },
             )
         }
