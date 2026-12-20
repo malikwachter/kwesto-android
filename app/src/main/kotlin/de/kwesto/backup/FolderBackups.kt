@@ -22,6 +22,8 @@ import de.kwesto.data.KwestoServer
 import de.kwesto.data.Settings
 import de.kwesto.data.autoBackupName
 import de.kwesto.data.backupsToDelete
+import de.kwesto.data.gameChanged
+import de.kwesto.data.renamesForNewGame
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
 import kotlinx.coroutines.CancellationException
@@ -83,8 +85,11 @@ object FolderBackups {
         }
         when (fetched) {
             is ExportFetch.Ok -> {
-                val problem = withContext(Dispatchers.IO) { write(context, folder, fetched.file) }
-                settings.saveBackupResult(if (problem == null) fetched.file.day else null, problem)
+                val file = fetched.file
+                if (file.ahead) return@withLock settings.saveBackupResult(null, BackupProblem.TEST_TIME).also { debug("clock ahead: skipped") }
+                val newGame = gameChanged(settings.backupGame(), file.game)
+                val problem = withContext(Dispatchers.IO) { write(context, folder, file, newGame) }
+                settings.saveBackupResult(if (problem == null) file.day else null, problem, if (problem == null) file.game else null)
                 debug(if (problem == null) "written for ${fetched.file.day}" else "not written: ${problem.key}")
             }
             ExportFetch.Failed -> settings.saveBackupResult(null, BackupProblem.FAILED).also { debug("server: no usable file") }
@@ -93,12 +98,22 @@ object FolderBackups {
         }
     }
 
-    /** Writes the day's file (over the same day's older one), then removes the oldest of the app's own files. */
-    private fun write(context: Context, tree: Uri, file: ExportFile): BackupProblem? {
+    /**
+     * Writes the day's file (over the same day's older one), then removes the oldest of the app's own files.
+     * [newGame]: first the old game's files get names the cleanup leaves alone (data/FolderBackup.kt).
+     * A folder app that can't rename: nothing is written (the old game's files would go), the page shows "failed".
+     */
+    private fun write(context: Context, tree: Uri, file: ExportFile, newGame: Boolean): BackupProblem? {
         val resolver = context.contentResolver
         return try {
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-            val children = children(context, tree) ?: return BackupProblem.FOLDER_GONE
+            var children = children(context, tree) ?: return BackupProblem.FOLDER_GONE
+            if (newGame) {
+                for ((old, new) in renamesForNewGame(children.keys.toList())) {
+                    DocumentsContract.renameDocument(resolver, children.getValue(old), new) ?: return BackupProblem.FAILED
+                }
+                children = children(context, tree) ?: return BackupProblem.FOLDER_GONE   // renamed files have new addresses
+            }
             val name = autoBackupName(file.day)
             val target = children[name]
                 // "application/octet-stream" keeps the name as it is: with a JSON type some folder apps add ".json" again.

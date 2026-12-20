@@ -56,6 +56,7 @@ class Settings(private val context: Context) {
     private val backupNameKey = stringPreferencesKey("backup_name")
     private val backupLastKey = stringPreferencesKey("backup_last")
     private val backupProblemKey = stringPreferencesKey("backup_problem")
+    private val backupGameKey = stringPreferencesKey("backup_game")
 
     suspend fun load(): Saved = context.dataStore.data.first().let { Saved(it[originKey], it[nameKey], it[newsKey]) }
 
@@ -157,6 +158,9 @@ class Settings(private val context: Context) {
     /** The folder of the daily backup (backup/FolderBackups.kt): its address (a SAF tree URI), null = off. */
     suspend fun backupFolder(): String? = context.dataStore.data.first()[backupFolderKey]
 
+    /** The server's `game` of the last backup written (data/FolderBackup.kt gameChanged), null = not known. */
+    suspend fun backupGame(): String? = context.dataStore.data.first()[backupGameKey]
+
     /** What the page shows about the backup: folder name, newest backup's day, the last try's problem. */
     suspend fun backupState(): BackupState = context.dataStore.data.first().let {
         if (it[backupFolderKey] == null) BackupState.OFF
@@ -170,13 +174,18 @@ class Settings(private val context: Context) {
             if (name == null) it.remove(backupNameKey) else it[backupNameKey] = name
             it.remove(backupLastKey)
             it.remove(backupProblemKey)
+            if (uri == null) it.remove(backupGameKey)   // off (or logged out): the next one may be another account
         }
     }
 
-    /** After a try: [last] the day just written (null = nothing written, the old day stays), [problem] or none. */
-    suspend fun saveBackupResult(last: String?, problem: BackupProblem?) {
+    /**
+     * After a try: [last] the day just written (null = nothing written, the old day stays), [problem] or
+     * none, [game] the written backup's game (null = the old one stays).
+     */
+    suspend fun saveBackupResult(last: String?, problem: BackupProblem?, game: String? = null) {
         context.dataStore.edit {
             if (last != null) it[backupLastKey] = last
+            if (game != null) it[backupGameKey] = game
             if (problem == null) it.remove(backupProblemKey) else it[backupProblemKey] = problem.key
         }
     }

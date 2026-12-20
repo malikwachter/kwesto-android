@@ -2,6 +2,7 @@ package de.kwesto.data
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,5 +75,45 @@ class FolderBackupTest {
         assertEquals("folder_gone", json.getString("problem"))
         assertEquals(BackupProblem.FAILED, BackupProblem.of("failed"))
         assertNull(BackupProblem.of("something new"))
+    }
+
+    @Test
+    fun aNewGameKeepsTheOldGamesFiles() {
+        val names = listOf("kwesto-2026-12-19-auto.json", "kwesto-2026-12-20-auto.json", "notes.txt", "kwesto-2026-12-01-all.json")
+        assertEquals(
+            mapOf(
+                "kwesto-2026-12-19-auto.json" to "kwesto-2026-12-19-earlier-game.json",
+                "kwesto-2026-12-20-auto.json" to "kwesto-2026-12-20-earlier-game.json",
+            ),
+            renamesForNewGame(names),
+        )
+        // the renamed ones are no longer the app's own: the cleanup leaves them, however many there are
+        assertEquals(emptyList<String>(), backupsToDelete(List(10) { "kwesto-2026-11-${10 + it}-earlier-game.json" }))
+    }
+
+    @Test
+    fun twoResetsOnOneDayGetNumbers() {
+        val names = listOf("kwesto-2026-12-20-earlier-game.json", "kwesto-2026-12-20-auto.json")
+        assertEquals(mapOf("kwesto-2026-12-20-auto.json" to "kwesto-2026-12-20-earlier-game-2.json"), renamesForNewGame(names))
+    }
+
+    @Test
+    fun onlyAKnownChangeIsANewGame() {
+        assertTrue(gameChanged("a", "b"))
+        assertFalse(gameChanged("a", "a"))
+        assertFalse(gameChanged(null, "a"))   // the first backup
+        assertFalse(gameChanged("a", null))   // an older server says nothing
+    }
+
+    @Test
+    fun theGameAndTheClockComeAlong() {
+        val file = JSONObject().put("day", "2026-12-20").put("account", JSONObject().put("time_offset", 1440)).toString()
+        val ahead = parseExport(JSONObject().put("text", file).put("name", "kwesto-2026-12-20-all.json").put("game", "g1").toString())!!
+        assertEquals("g1", ahead.game)
+        assertTrue(ahead.ahead)
+        val plain = parseExport(JSONObject().put("text", """{"day": "2026-12-20", "account": {"time_offset": 0}}""").toString())!!
+        assertNull(plain.game)
+        assertFalse(plain.ahead)
+        assertEquals(BackupProblem.TEST_TIME, BackupProblem.of("test_time"))
     }
 }

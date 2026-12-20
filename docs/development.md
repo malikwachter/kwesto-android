@@ -432,6 +432,8 @@ Once a day the app saves the game with its settings (`POST /api/export` with `"s
 - One file per game day, `kwesto-<day>-auto.json`; a second run on the same day writes over it. The 7 newest of these stay, older ones are deleted. Any other file in the folder (a manual export) is never touched.
 - WorkManager, every 24 hours, only with a network. No answer from the server or logged out: nothing happens, no problem shown. An answer without a usable file, or writing fails: `problem: "failed"`. Folder deleted or permission gone: `problem: "folder_gone"`.
 - What the page gets in `capabilities`: `backup: {folder, last, problem}`. `folder` null = off, `last` = the game day of the newest file written.
+- A new game (dev-mode reset, an import: the server's `game` in the export answer changes, servers from v0.11) must not push the old game's backups out: before its first backup, the old auto files are renamed to `kwesto-<day>-earlier-game.json` (a second one that day `-earlier-game-2.json`), which the cleanup never touches. A folder app that can't rename: nothing is written, `problem: "failed"`. The last backup's `game` is kept in the settings; no `game` (older server): as before.
+- A game whose clock runs ahead (`account.time_offset` ≠ 0 in the file, dev mode time travel) gets no backup, `problem: "test_time"`: its future days in the names would count as the newest and push the real ones out.
 - Logging out turns it off (the next login may be another account); the files stay.
 - The export can be large: its own limit `EXPORT_MAX` (6 million characters, the server takes up to 5 MB on import) instead of the 100 000 of all other answers.
 

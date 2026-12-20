@@ -10,6 +10,11 @@ import org.json.JSONObject
  *   the file always holds the newest state of that day.
  * - Only the [BACKUP_KEEP] newest of these files stay. Files with any other name (a manual export,
  *   something of the player's) are never touched: the "-auto" in the name is what marks ours.
+ * - A new game (dev-mode reset, an import: the server's `game` changes) must not push the old game's
+ *   backups out: before the first backup of the new game, the old auto files are renamed to
+ *   `kwesto-<day>-earlier-game.json`, which the cleanup never touches.
+ * - A game whose clock runs ahead (dev mode time travel) gets no backup: its future days in the names
+ *   would count as the newest and push the real ones out.
  */
 const val BACKUP_KEEP = 7
 
@@ -22,14 +27,34 @@ private val DAY_IN_NAME = Regex("""^kwesto-(\d{4}-\d{2}-\d{2})-""")
 fun autoBackupName(day: String): String = "kwesto-$day-auto.json"
 
 /**
+ * The old game's auto files and their new names, before the new game's first backup. A name already
+ * taken (two resets on one day) gets a number: "-earlier-game-2".
+ */
+fun renamesForNewGame(names: List<String>): Map<String, String> {
+    val taken = names.toMutableSet()
+    return names.filter { AUTO_NAME.matches(it) }.sorted().associateWith { old ->
+        val base = old.removeSuffix("-auto.json") + "-earlier-game"
+        val new = generateSequence(1) { it + 1 }.map { if (it == 1) "$base.json" else "$base-$it.json" }.first { it !in taken }
+        taken += new
+        new
+    }
+}
+
+/** Has the game changed since the last backup? Not known on either side (first backup, older server): no. */
+fun gameChanged(before: String?, now: String?): Boolean = before != null && now != null && before != now
+
+/**
  * Of the names in the folder, the app's own backups that go: all but the [keep] newest.
  * The day is in the name as YYYY-MM-DD, so sorting the names sorts the days.
  */
 fun backupsToDelete(names: List<String>, keep: Int = BACKUP_KEEP): List<String> =
     names.filter { AUTO_NAME.matches(it) }.sortedDescending().drop(keep)
 
-/** The server's export (`POST /api/export`): the file's [text] and the game [day] it belongs to. */
-data class ExportFile(val text: String, val day: String)
+/**
+ * The server's export (`POST /api/export`): the file's [text] and the game [day] it belongs to, [game]
+ * which game it is (servers from 0.11 on, else null), [ahead]: its clock runs ahead (dev mode).
+ */
+data class ExportFile(val text: String, val day: String, val game: String? = null, val ahead: Boolean = false)
 
 /**
  * Reads the server's answer `{"text": "...", "name": "kwesto-2026-12-20-all.json"}`. The day comes
@@ -39,10 +64,13 @@ fun parseExport(answer: String): ExportFile? {
     val json = runCatching { JSONObject(answer) }.getOrNull() ?: return null
     val text = json.optString("text")
     if (text.isEmpty()) return null
+    val file = runCatching { JSONObject(text) }.getOrNull()
     val day = DAY_IN_NAME.find(json.optString("name"))?.groupValues?.get(1)
-        ?: runCatching { JSONObject(text).optString("day") }.getOrNull()?.takeIf { DAY.matches(it) }
+        ?: file?.optString("day")?.takeIf { DAY.matches(it) }
         ?: return null
-    return ExportFile(text, day)
+    val game = json.optString("game").takeIf { it.isNotEmpty() }
+    val ahead = (file?.optJSONObject("account")?.optInt("time_offset", 0) ?: 0) != 0   // dev mode time travel
+    return ExportFile(text, day, game, ahead)
 }
 
 private val DAY = Regex("""\d{4}-\d{2}-\d{2}""")
@@ -53,6 +81,8 @@ enum class BackupProblem(val key: String) {
     FOLDER_GONE("folder_gone"),
     /** The server answered, but with no usable file, or writing failed. */
     FAILED("failed"),
+    /** This game's clock runs ahead (dev mode time travel): no backup until it is reset. */
+    TEST_TIME("test_time"),
     ;
 
     companion object {
