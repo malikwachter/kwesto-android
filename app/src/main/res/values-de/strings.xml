@@ -60,7 +60,7 @@
     <string name="mode_login">Anmelden</string>
     <string name="mode_signup">Neues Konto</string>
     <string name="signup_title">Konto erstellen</string>
-    <string name="signup_name_hint">Buchstaben, Ziffern und . _ - (bis 30). Andere sehen ihn in der Bestenliste.</string>
+    <string name="signup_name_hint">Buchstaben, Ziffern und . _ - (bis 30).</string>
     <string name="signup_password_hint">Mindestens 8 Zeichen.</string>
     <string name="password_repeat">Passwort wiederholen</string>
     <string name="signup_go">Abenteuer starten</string>

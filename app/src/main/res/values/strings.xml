@@ -66,7 +66,7 @@
     <string name="mode_login">Log in</string>
     <string name="mode_signup">New account</string>
     <string name="signup_title">Create account</string>
-    <string name="signup_name_hint">Letters, digits and . _ - (up to 30). Others see it on the leaderboard.</string>
+    <string name="signup_name_hint">Letters, digits and . _ - (up to 30).</string>
     <string name="signup_password_hint">At least 8 characters.</string>
     <string name="password_repeat">Repeat password</string>
     <string name="signup_go">Start the adventure</string>
