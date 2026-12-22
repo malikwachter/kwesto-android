@@ -133,6 +133,15 @@ private fun SteppedArea(color: Color, inset: Dp) {
     }
 }
 
+private fun frameWidth(c: KwestoColors): Dp = when (c.shape) {
+    SchemeShape.STANDARD -> 3.dp
+    SchemeShape.KOHLE -> 1.dp
+    else -> 2.dp
+}
+
+/** From the widget's edge to its content: far enough in to stay clear of the corners' steps. */
+internal fun framePadding(c: KwestoColors): Dp = frameWidth(c) + if (c.shape == SchemeShape.SIEGEL) 10.dp else 8.dp
+
 /**
  * The widget's window in the scheme's shape, without shadows or dotted lines (a widget can't draw
  * real ones, and in a corner the launcher cuts a hard one): stepped areas on top of each other.
@@ -141,12 +150,8 @@ private fun SteppedArea(color: Color, inset: Dp) {
  */
 @Composable
 internal fun Frame(c: KwestoColors, modifier: GlanceModifier = GlanceModifier, content: @Composable ColumnScope.() -> Unit) {
-    val (edge, width) = when (c.shape) {
-        SchemeShape.STANDARD -> c.border to 3.dp
-        SchemeShape.KOHLE -> c.frame to 1.dp
-        SchemeShape.ARCADE, SchemeShape.VERLIES -> c.frame to 2.dp
-        else -> c.border to 2.dp
-    }
+    val edge = if (c.shape in setOf(SchemeShape.KOHLE, SchemeShape.ARCADE, SchemeShape.VERLIES)) c.frame else c.border
+    val width = frameWidth(c)
     Box(GlanceModifier.fillMaxSize().then(modifier)) {
         // Each layer in a box of its own: Glance allows at most 10 children in one.
         Box(GlanceModifier.fillMaxSize()) { SteppedArea(edge, 0.dp) }
@@ -156,9 +161,7 @@ internal fun Frame(c: KwestoColors, modifier: GlanceModifier = GlanceModifier, c
             Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.border, width + 2.dp) }
             Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, width + 3.dp) }
         }
-        // Far enough in to stay clear of the steps.
-        val space = if (c.shape == SchemeShape.SIEGEL) width + 10.dp else width + 8.dp
-        Column(GlanceModifier.fillMaxSize().padding(space)) { content() }
+        Column(GlanceModifier.fillMaxSize().padding(framePadding(c))) { content() }
     }
 }
 

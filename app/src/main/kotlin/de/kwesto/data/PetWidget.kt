@@ -1,0 +1,81 @@
+package de.kwesto.data
+
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * The home screen widget "pet" (widget/PetWidget.kt, draft P3 "Meadow", decided 2026-12-22): the pet
+ * alone on a small meadow. Its values are the hero's ([HeroCard], ?hero=1). Here only what decides
+ * which mood it shows and how it moves; the drawing is in widget/.
+ */
+enum class PetMood { HAPPY, PLEASED, ASLEEP, SAD }
+
+/** How long the pet stays pleased after a finished quest. */
+const val PET_PLEASED_MS = 30 * MINUTE_MS
+
+/** The pet's night, on the phone's own clock. */
+val PET_SLEEP: LocalTime = LocalTime.of(22, 0)
+val PET_WAKE: LocalTime = LocalTime.of(7, 0)
+
+/** Sad wins over everything (like in the game), and a quest finished late wakes the pet for a while. */
+fun petMood(pet: HeroPet?, pleasedUntil: Long, now: Long, zone: ZoneId): PetMood = when {
+    pet == null -> PetMood.HAPPY   // the egg has no moods
+    pet.sad -> PetMood.SAD
+    // Not further ahead than it can be: the phone's clock was set back.
+    now < pleasedUntil && pleasedUntil <= now + PET_PLEASED_MS -> PetMood.PLEASED
+    petNight(now, zone) -> PetMood.ASLEEP
+    else -> PetMood.HAPPY
+}
+
+/** Night on the meadow: stars instead of clouds, whatever the mood. */
+fun petNight(now: Long, zone: ZoneId): Boolean =
+    Instant.ofEpochMilli(now).atZone(zone).toLocalTime().let { it >= PET_SLEEP || it < PET_WAKE }
+
+/** When the picture changes by itself next: evening, morning, or the end of being pleased. */
+fun petChangesAt(pleasedUntil: Long, now: Long, zone: ZoneId): Long {
+    val today = Instant.ofEpochMilli(now).atZone(zone)
+    val clock = listOf(PET_SLEEP, PET_WAKE).map { time ->
+        val at = today.with(time)
+        (if (at.toInstant().toEpochMilli() > now) at else at.plusDays(1)).toInstant().toEpochMilli()
+    }
+    return (clock + listOf(pleasedUntil).filter { it > now && it <= now + PET_PLEASED_MS }).min()
+}
+
+/**
+ * Did the hero gain XP between two answers? That is how the app sees a finished quest, wherever it was
+ * ticked (page, widget, notification). Taking a tick back lowers the XP: no reason to be pleased.
+ */
+fun xpRose(before: HeroCard?, after: HeroCard?): Boolean =
+    before != null && after != null && (after.level > before.level || (after.level == before.level && after.xp > before.xp))
+
+/** One picture of a movement: [up] and [side] in the pet's own pixels, [hearts]: how high they are (null: none). */
+data class PetFrame(val eyesClosed: Boolean = false, val up: Int = 0, val side: Int = 0, val hearts: Int? = null)
+
+/** How the pet moves: the pictures one after the other, each for [every] milliseconds, then from the start. */
+data class PetMotion(val frames: List<PetFrame>, val every: Int)
+
+/** The pictures of [petMotion] go round by themselves; one hop is over when the widget takes it away again. */
+const val PET_TAP_MS = 1_000L
+
+/**
+ * By itself (M1) the pet blinks twice every four seconds, in hard steps; asleep or sad it stays still,
+ * so does the egg. [tapped] (T2): it hops with hearts, like in the game. A sad one only stirs, like
+ * there; the egg wobbles.
+ */
+fun petMotion(mood: PetMood, egg: Boolean, tapped: Boolean): PetMotion {
+    val hearts = if (mood == PetMood.PLEASED && !egg) 0 else null
+    val still = PetFrame(eyesClosed = mood == PetMood.ASLEEP && !egg, hearts = hearts)
+    if (tapped) {
+        val steps = if (egg || mood == PetMood.SAD) {
+            listOf(PetFrame(side = -1), PetFrame(), PetFrame(side = 1))
+        } else {
+            listOf(PetFrame(up = 1, hearts = 0), PetFrame(hearts = 1), PetFrame(up = 1, hearts = 1), PetFrame(hearts = 2), PetFrame(hearts = 2))
+        }
+        // Standing still for long enough that the hop doesn't begin again before the widget is redrawn.
+        return PetMotion(steps + List(20) { PetFrame(hearts = hearts) }, 120)
+    }
+    if (egg || mood == PetMood.ASLEEP || mood == PetMood.SAD) return PetMotion(listOf(still), 0)
+    val shut = still.copy(eyesClosed = true)
+    return PetMotion(List(13) { still } + listOf(shut, still, shut), 250)
+}

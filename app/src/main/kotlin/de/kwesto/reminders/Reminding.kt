@@ -18,6 +18,7 @@ import de.kwesto.data.CheckOff
 import de.kwesto.data.CheckOffAnswer
 import de.kwesto.data.KeptReminders
 import de.kwesto.data.KwestoServer
+import de.kwesto.data.PET_PLEASED_MS
 import de.kwesto.data.Reminder
 import de.kwesto.data.ReminderAnswer
 import de.kwesto.data.ReminderFetch
@@ -34,11 +35,13 @@ import de.kwesto.data.laterDue
 import de.kwesto.data.nextAlarm
 import de.kwesto.data.parseReminders
 import de.kwesto.data.stickyView
+import de.kwesto.data.xpRose
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
 import de.kwesto.widget.BossWidget
 import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
+import de.kwesto.widget.PetWidget
 import de.kwesto.widget.RightNowWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +113,7 @@ object Reminding {
         settings.editLater { emptyList() }
         settings.saveGoalNotified(null)
         settings.saveEncounterNotified(null)
+        settings.savePetPleased(0)
         Notices.encounterGone(context)
         Notifications.sticky(context, null, 0)
         redrawWidgets(context, freshList = true)   // logged out: the widgets show "Open the game"
@@ -123,8 +127,15 @@ object Reminding {
     private suspend fun redrawWidgets(context: Context, freshList: Boolean) {
         if (freshList) RightNowWidget.freshList(context) else RightNowWidget.redraw(context)
         HeroWidget.redraw(context)
+        PetWidget.redraw(context)
         BossWidget.redraw(context)
         HabitWidgets.redraw(context, freshList)
+    }
+
+    /** XP went up since the [last] answer, so a quest was finished: the widget "pet" is pleased for a while. */
+    private suspend fun petPleased(settings: Settings, last: ReminderAnswer?, answer: ReminderAnswer, now: Long) {
+        // Another game or account may have more XP too: that's nobody's finished quest.
+        if (last?.game == answer.game && xpRose(last?.hero, answer.hero)) settings.savePetPleased(now + PET_PLEASED_MS)
     }
 
     /** The lasting notification was swiped away: shown again from the kept answer (no server, at once). */
@@ -206,6 +217,7 @@ object Reminding {
                 val answer = parseReminders(fetch.text, now) ?: return true.also { debug("answer unreadable") }
                 debug("plan: " + answer.reminders.joinToString(", ") { "${it.kind} ${clock(it.time)}" }.ifEmpty { "nothing" })
                 val kept = settings.loadReminders()
+                petPleased(settings, kept.answer, answer, now)
                 dayClock(fetch.text, now)?.let { settings.saveNewestDay(it.day) }   // offline ticks: no earlier day after this
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
@@ -274,6 +286,7 @@ object Reminding {
         fresh?.let { newBadges(context, it) }   // e.g. from the day change's auto battle
         fresh?.let { goalReached(context, settings, it) }
         fresh?.let { encounterWaits(context, settings, it) }
+        fresh?.let { petPleased(settings, keptAnswer, it, now) }
         val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
         settings.saveReminders(
             if (fetch is ReminderFetch.Ok && fresh != null) {
@@ -352,7 +365,7 @@ object Reminding {
             val cookie = SessionCookie.header(origin) ?: return ReminderFetch.LoggedOut
             KwestoServer(appUserAgent(context))
                 .reminders(
-                    origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context),
+                    origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context) || PetWidget.placed(context),
                     boss = BossWidget.placed(context), habits = HabitWidgets.placed(context),
                 )
         } catch (e: CancellationException) {

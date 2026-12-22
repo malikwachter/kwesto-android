@@ -103,6 +103,10 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
 | `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg), colors of a sad pet | a new pet |
 | `…/ui/theme/GameSprites.kt` | the bosses and the encounters, copied from `sprites.js`, with the visiting people's colors | a new boss or encounter |
+| `…/data/PetWidget.kt` | the widget "pet": its mood by the clock and the XP, when it changes, how it moves (`petMotion`) | sleeping hours, how long it is pleased |
+| `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, closed eyes, hearts, "z z" | a new pet: its closed eyes |
+| `…/widget/PetWidget.kt` | the widget "pet" (Glance): drawing, the hop, its receiver, the redraw by the clock | look of the widget |
+| `res/xml/pet_widget.xml`, `res/layout/pet_*.xml` | the widget "pet"'s size and description; the ViewFlipper with its moving picture | first size |
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
 | `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
 | `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
@@ -148,7 +152,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
-| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero` or `boss` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero`, `boss`, `habits`, `habit` or `pet` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `app-lock` | ⚙ "App" → "App lock" (server 0.12+): `on` = true/false, or `after` = seconds (0, 60, 300, 1800) | on: Android's unlock dialog once, only then on (cancelled: stays off); off: at once. Answers with new capabilities |
 | `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
@@ -344,6 +348,24 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
   `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
   screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
   Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`).
+
+## Home screen widget "pet" (needs a server from v0.9)
+
+The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget.kt`, pictures in
+`ui/theme/PetScene.kt`). Look: draft P3 with M1 and T2, decided 2026-12-22.
+
+- **Its values** are the hero's: while one is placed, `Reminding` asks with `hero=1`.
+- **Mood** (`petMood`), the first that fits: sad (the server's `sad`), pleased for 30 minutes after a
+  finished quest, asleep from 22:00 to 7:00 on the phone's clock, else happy. A finished quest is seen
+  by the XP: more than in the last answer (`xpRose`, `Settings.savePetPleased`), so it works wherever
+  the quest was ticked. Without a pet: the egg, no moods.
+- **Redrawing:** with every new answer, and when the mood changes by the clock: `PetMoodWorker`
+  (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
+- **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,
+  through `AndroidRemoteViews`): the launcher turns the pictures of `petMotion` over by itself, only
+  while the home screen shows, without the app running. A launcher that doesn't: the pet stands still.
+- **Taps:** the pet hops with hearts (a sad one only stirs, the egg wobbles), its name opens the game.
+- **⚙ "App" in the page** gets it as `pet`; a page that doesn't know the key leaves it out.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
 

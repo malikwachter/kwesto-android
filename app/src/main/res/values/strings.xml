@@ -335,6 +335,13 @@
     <string name="widget_now_description">Today\'s quests, to check off on the home screen</string>
     <string name="widget_hero_name">Hero</string>
     <string name="widget_hero_description">Level, HP, XP, gold and your pet</string>
+    <string name="widget_pet_name">Pet</string>
+    <string name="widget_pet_description">Your pet on its meadow. Tap it!</string>
+    <string name="pet_egg">Egg</string>
+    <string name="pet_happy">happy</string>
+    <string name="pet_pleased">pleased</string>
+    <string name="pet_asleep">asleep</string>
+    <string name="pet_sad">sad</string>
     <string name="widget_boss_name">Boss &amp; encounter</string>
     <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
     <string name="widget_habits_name">Habits</string>

@@ -12,7 +12,7 @@
 <li>Das Spiel ist immer die Version, die dein Server hat</li>
 <li>Import und Export deines Spiels, Links öffnen im Browser</li>
 <li>Erinnerungen als Benachrichtigung ohne Google-Push, mit „Erledigt“ und „Später“; neues Abzeichen, Sparziel erreicht, Zufallsbegegnung</li>
-<li>Widgets für den Startbildschirm: „Gerade dran“, „Held“ und „Boss &amp; Begegnung“</li>
+<li>Widgets für den Startbildschirm: „Gerade dran“, „Held“, „Haustier“ und „Boss &amp; Begegnung“</li>
 <li>Offline: Haken warten und werden später gesendet; zum Aktualisieren nach unten ziehen</li>
 <li>Folgt den Farbschemata des Servers, dunkel und hell</li>
 <li>Deutsch und Englisch</li>

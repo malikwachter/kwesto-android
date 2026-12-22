@@ -1,0 +1,90 @@
+package de.kwesto.data
+
+import de.kwesto.ui.theme.PET_SPRITES
+import de.kwesto.ui.theme.SPRITES
+import de.kwesto.ui.theme.petRows
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+class PetWidgetTest {
+    private val zone = ZoneId.of("Europe/Berlin")
+    private val pet = HeroPet("fox", "Pip", 4, sad = false)
+    private fun at(time: String) = LocalDateTime.parse("2026-12-22T$time").atZone(zone).toInstant().toEpochMilli()
+    private fun mood(time: String, pet: HeroPet? = this.pet, pleasedUntil: Long = 0) = petMood(pet, pleasedUntil, at(time), zone)
+
+    @Test
+    fun theMoodFollowsTheClock() {
+        assertEquals(PetMood.HAPPY, mood("07:00"))
+        assertEquals(PetMood.HAPPY, mood("21:59"))
+        assertEquals(PetMood.ASLEEP, mood("22:00"))
+        assertEquals(PetMood.ASLEEP, mood("06:59"))
+    }
+
+    @Test
+    fun sadWinsAndAFinishedQuestWakesIt() {
+        assertEquals(PetMood.PLEASED, mood("12:00", pleasedUntil = at("12:30")))
+        assertEquals(PetMood.PLEASED, mood("23:00", pleasedUntil = at("23:10")))
+        assertEquals(PetMood.HAPPY, mood("12:30", pleasedUntil = at("12:30")))
+        assertEquals(PetMood.SAD, mood("23:00", pet.copy(sad = true), at("23:10")))
+        assertEquals(PetMood.HAPPY, mood("23:00", pet = null))                    // the egg
+        assertEquals(PetMood.HAPPY, mood("12:00", pleasedUntil = at("18:00")))   // the clock was set back
+    }
+
+    @Test
+    fun theNextChange() {
+        assertEquals(at("22:00"), petChangesAt(0, at("12:00"), zone))
+        assertEquals(at("12:30"), petChangesAt(at("12:30"), at("12:00"), zone))
+        assertEquals(at("07:00"), petChangesAt(0, at("03:00"), zone))
+        assertEquals(at("07:00") + DAY_MS, petChangesAt(0, at("22:00"), zone))
+    }
+
+    @Test
+    fun onlyMoreXpPleases() {
+        val hero = HeroCard(3, 50, 100, 40, 50, 0, pet)
+        assertTrue(xpRose(hero, hero.copy(xp = 60)))
+        assertTrue(xpRose(hero, hero.copy(level = 4, xp = 5)))
+        assertFalse(xpRose(hero, hero))
+        assertFalse(xpRose(hero, hero.copy(xp = 40)))              // a tick taken back
+        assertFalse(xpRose(hero, hero.copy(level = 2, xp = 90)))   // a death
+        assertFalse(xpRose(null, hero))                            // the first answer
+    }
+
+    @Test
+    fun itBlinksOnlyAwake() {
+        val blink = petMotion(PetMood.HAPPY, egg = false, tapped = false)
+        assertEquals(2, blink.frames.count { it.eyesClosed })
+        assertEquals(4_000, blink.frames.size * blink.every)
+        assertEquals(listOf(PetFrame(eyesClosed = true)), petMotion(PetMood.ASLEEP, egg = false, tapped = false).frames)
+        assertEquals(listOf(PetFrame()), petMotion(PetMood.SAD, egg = false, tapped = false).frames)
+        assertEquals(listOf(PetFrame()), petMotion(PetMood.HAPPY, egg = true, tapped = false).frames)
+    }
+
+    @Test
+    fun aTapHopsOnceASadOneOnlyStirs() {
+        val hop = petMotion(PetMood.HAPPY, egg = false, tapped = true)
+        assertEquals(2, hop.frames.count { it.up > 0 })
+        assertTrue(hop.frames.any { it.hearts != null })
+        assertTrue(hop.frames.size * hop.every > 2 * PET_TAP_MS)   // no second hop before the widget redraws
+        listOf(petMotion(PetMood.SAD, egg = false, tapped = true), petMotion(PetMood.HAPPY, egg = true, tapped = true)).forEach {
+            assertTrue(it.frames.all { f -> f.up == 0 && f.hearts == null })
+            assertTrue(it.frames.any { f -> f.side != 0 })
+        }
+    }
+
+    @Test
+    fun everyPetCanCloseItsEyes() {
+        PET_SPRITES.forEach { name ->
+            val open = SPRITES.getValue(name)
+            val closed = petRows(name, eyesClosed = true)
+            assertNotEquals(name, open, closed)
+            assertEquals(name, open.map { it.length }, closed.map { it.length })
+            assertEquals(open, petRows(name, eyesClosed = false))
+        }
+        assertEquals(SPRITES.getValue("egg"), petRows("egg", eyesClosed = true))
+    }
+}

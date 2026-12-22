@@ -58,6 +58,7 @@ class Settings(private val context: Context) {
     private val lockOnKey = booleanPreferencesKey("lock_on")
     private val lockAfterKey = intPreferencesKey("lock_after")
     private val newestDayKey = stringPreferencesKey("newest_day")
+    private val petPleasedKey = longPreferencesKey("pet_pleased")
     private val goalKey = longPreferencesKey("goal_notified")
     private val encounterKey = longPreferencesKey("encounter_notified")
     private val backupFolderKey = stringPreferencesKey("backup_folder")
@@ -103,6 +104,15 @@ class Settings(private val context: Context) {
             it[shownKey] = kept.shown
             if (kept.seenBattle == null) it.remove(battleKey) else it[battleKey] = kept.seenBattle
         }
+    }
+
+    /** Until when the widget "pet" is pleased about a finished quest (data/PetWidget.kt); 0 = not. */
+    suspend fun petPleased(): Long = petPleasedFlow().first()
+
+    fun petPleasedFlow(): Flow<Long> = context.dataStore.data.map { it[petPleasedKey] ?: 0L }.distinctUntilChanged()
+
+    suspend fun savePetPleased(until: Long) {
+        context.dataStore.edit { it[petPleasedKey] = until }
     }
 
     /**
