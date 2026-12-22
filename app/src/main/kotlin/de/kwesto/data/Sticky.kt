@@ -11,7 +11,8 @@ import org.json.JSONObject
 /**
  * One quest of "right now", as the server ordered it. [group]: overdue, time, due or anytime.
  * [reason]: time (a daily's own time, at [time] on the phone's clock), deadline ([days] past it, 0 =
- * today) or milestone. [check]: the quest the window may check off (7c), null = only open the game.
+ * today), catch_up (a missed daily that came back, [days] since its date; servers from v0.13 on) or
+ * milestone. A reason this version doesn't know shows the title alone. [check]: the quest the window may check off (7c), null = only open the game.
  */
 data class StickyItem(
     val id: Long,
@@ -21,7 +22,10 @@ data class StickyItem(
     val time: Long? = null,
     val days: Int? = null,
     val check: Long? = null,
-)
+) {
+    /** Days past its date, null if it isn't: a to-do past its deadline or a missed daily to catch up on. */
+    val daysOver: Int? get() = days?.takeIf { it > 0 && (reason == "deadline" || reason == "catch_up") }
+}
 
 /** The day's numbers once nothing is open (or the day is closed): for the celebration. */
 data class DayDone(

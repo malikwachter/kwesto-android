@@ -29,8 +29,8 @@ internal class StickyNotification(private val context: Context, private val view
         item.reason == "time" && item.time != null && item.time <= now ->
             context.getString(R.string.remind_sticky_since, item.title, clock(item.time))
         item.reason == "time" && item.time != null -> context.getString(R.string.remind_sticky_at, item.title, clock(item.time))
-        item.reason == "deadline" && (item.days ?: 0) > 0 ->
-            res.getQuantityString(R.plurals.remind_sticky_days_over, item.days!!, item.title, item.days)
+        item.daysOver != null ->
+            res.getQuantityString(R.plurals.remind_sticky_days_over, item.daysOver!!, item.title, item.daysOver)
         item.reason == "deadline" -> context.getString(R.string.remind_sticky_due, item.title)
         item.reason == "milestone" -> context.getString(R.string.remind_sticky_milestone, item.title)
         else -> item.title

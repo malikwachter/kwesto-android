@@ -271,8 +271,9 @@ the switches per kind in its ⚙); the app knows no game rule.
   lasting notification opens it when there is a list or the celebration (`windowOpens`), else the game
   at today (old servers, closed, empty). One list in one card: the server's groups under a tiny dotted
   separator (`groupRuns`), a stripe like the game's cards (`rowStripe`: red striped = overdue, gold =
-  due today), the time on the right (`rowTime`: "since 14:00", "2 d.", "in 20 min", "22:00"), the
-  battle as its own line above, "+ n more in the game" below. A box checks a daily or to-do off
+  due today), the time on the right (`rowTime`: "since 14:00", "2 d.", "in 20 min", "22:00"; a missed
+  daily to catch up on, `reason: "catch_up"` from server 0.13 on, reads like a late to-do:
+  `StickyItem.daysOver`), the battle as its own line above, "+ n more in the game" below. A box checks a daily or to-do off
   (`Reminding.checkFromWindow`, the same `POST …/check` as "Done", with `sticky.day`, so a window left
   open over the day change can't check off the new day's daily); then the server is asked again, the
   row shows "+12 XP" (`earnedXp`: quest and streak bonus) and the next one moves up. Nothing to check

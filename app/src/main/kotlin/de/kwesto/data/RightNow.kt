@@ -44,8 +44,7 @@ fun rowTime(item: StickyItem, now: Long, countdown: Boolean = true): RowTime? {
             // rounded up: 30 seconds left still says "in 1 min", never "in 0 min"
             RowTime.InMinutes(((time - now + 59_999) / 60_000).toInt())
         item.reason == "time" && time != null -> RowTime.At(time)
-        item.reason == "deadline" && (item.days ?: 0) > 0 -> RowTime.DaysOver(item.days!!)
-        else -> null
+        else -> item.daysOver?.let(RowTime::DaysOver)
     }
 }
 
