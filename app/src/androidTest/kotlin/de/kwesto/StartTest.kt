@@ -49,6 +49,19 @@ class StartTest : DeviceTest() {
     }
 
     @Test
+    fun backLeavesATopicInTheSettingsFirst() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        see(PracticeServer.OPEN_TOPIC).click()
+        see(PracticeServer.TOPIC)
+
+        device.pressBack()
+        gone(PracticeServer.TOPIC)
+        assertNotNull("The game must still be there", device.findObject(saying(PracticeServer.GAME)))
+    }
+
+    @Test
     fun backClosesThePopupFirstThenLeavesTheApp() {
         logInQuietly()
         openApp()

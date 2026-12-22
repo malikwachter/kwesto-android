@@ -123,8 +123,10 @@ class PracticeServer : AutoCloseable {
         const val GAME = "Practice game"
         const val POPUP = "Practice popup"
         const val OPEN_POPUP = "Open popup"
+        const val TOPIC = "Practice topic"
+        const val OPEN_TOPIC = "Open settings"
 
-        /** The page: like the real one it closes its popup on back (kwestoBack) and does jumps (#go=…). */
+        /** The page: like the real one it closes its popup or leaves its topic on back (kwestoBack) and does jumps (#go=…). */
         private val PAGE = """
             <!doctype html>
             <html data-theme="glut" lang="en">
@@ -138,13 +140,22 @@ class PracticeServer : AutoCloseable {
               <h1>$GAME</h1>
               <p id="where">jump: none</p>
               <button onclick="document.getElementById('box').showModal()">$OPEN_POPUP</button>
+              <button onclick="topic(true)">$OPEN_TOPIC</button>
+              <p id="topic" hidden>$TOPIC</p>
               <dialog id="box"><p>$POPUP</p></dialog>
               <script>
                 globalThis.kwestoJumps = ["new", "today", "battle"];
+                const step = document.getElementById("topic");
+                const topic = (open) => {
+                  step.hidden = !open;
+                  document.dispatchEvent(new Event("kwestoback"));
+                };
+                globalThis.kwestoCanGoBack = () => !step.hidden;
                 globalThis.kwestoBack = () => {
                   const box = document.getElementById("box");
-                  if (!box.open) return false;
-                  box.close();
+                  if (box.open) { box.close(); return true; }
+                  if (step.hidden) return false;
+                  topic(false);
                   return true;
                 };
                 const jump = () => {

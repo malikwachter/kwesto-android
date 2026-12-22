@@ -23,7 +23,8 @@ package de.kwesto.ui.web
  * - "pull": at each touch, whether pulling down there may reload the page (`ok`): not in an open
  *   popup or menu, the battle, or a box that is scrolled. Only changes.
  *
- * - "open": something the page closes on back is open or not (a popup, the ☰ menu, the battle);
+ * - "open": something the page closes on back is open or not (a popup, the ☰ menu, the battle), or its
+ *   settings can go one step back (server 0.13+, `globalThis.kwestoCanGoBack`);
  *   only with a server that has `globalThis.kwestoBack` (0.10+). Only changes.
  *
  * It also leaves `globalThis.__kwestoCovered()` for the app: true while a popup or menu is open
@@ -125,11 +126,15 @@ internal const val PAGE_SCRIPT = """
     const battle = document.getElementById("battle");
     let open = null;
     const tellOpen = () => {
-      const now = covered() || (battle !== null && !battle.hidden);
+      const now = covered() || (battle !== null && !battle.hidden) || globalThis.kwestoCanGoBack?.() === true;
       if (now !== open) { open = now; send({ type: "open", open: now }); }
     };
     new MutationObserver(tellOpen).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open", "hidden"] });
     document.addEventListener("toggle", tellOpen, true);   // the ☰ popover; "toggle" doesn't bubble, capture sees it
+    // Server 0.13+: the settings have steps on a narrow page (topic -> overview). The page says when they
+    // changed; turning the phone may make it wide, then there are none.
+    document.addEventListener("kwestoback", tellOpen);
+    addEventListener("resize", tellOpen);
     tellOpen();
   }
 
