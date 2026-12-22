@@ -13,6 +13,7 @@ import de.kwesto.data.KwestoServer
 import de.kwesto.data.QueueSend
 import de.kwesto.data.QueuedCheck
 import de.kwesto.data.QueuedTap
+import de.kwesto.data.RefusedTap
 import de.kwesto.data.Settings
 import de.kwesto.data.dayClock
 import de.kwesto.data.queueRefusal
@@ -114,12 +115,17 @@ object CheckQueueing {
             sent.tryEmit(check to result)
             answered++
         }
-        // A refused tap (too old, a pause day, the habit deleted) is dropped: the widget's next list shows the truth.
+        // A refused tap (too old, a pause day, the habit deleted) is dropped, and the habit widgets say so:
+        // its "waiting" was shown as coming, so it must not just vanish.
         for (tap in taps.takeIf { reached }.orEmpty()) {
             val result = server.queuedTap(origin, cookie, tap)
             Reminding.debug("queue: tap answer ${(result as? QueueSend.Refused)?.error ?: result}")
             if (result == QueueSend.NoServer) break
             settings.editTaps { list -> list.filter { it.id != tap.id } }
+            if (result is QueueSend.Refused) {
+                val today = settings.countDayNow(settings.loadReminders(), System.currentTimeMillis())
+                settings.saveTapRefused(RefusedTap(tap.quest, today, result.error))
+            }
             answered++
         }
         if (answered > 0) Reminding.soon(context)   // the lists and the lasting notification change

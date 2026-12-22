@@ -105,3 +105,22 @@ fun tapsFromJson(text: String?): List<QueuedTap> = runCatching {
     val list = JSONArray(text ?: return emptyList())
     List(list.length()) { list.getJSONObject(it) }.map { QueuedTap(it.getLong("quest"), it.getString("day"), it.getString("id")) }
 }.getOrDefault(emptyList())
+
+/**
+ * A waiting tap the server refused once it arrived (a pause day, the day closed meanwhile, too old,
+ * the habit deleted): it is gone from the queue, so the widget says so instead of just counting back.
+ * [seen]: the game day the answer came on; the note stays for that day, or until the next tap.
+ */
+data class RefusedTap(val quest: Long, val seen: String?, val error: String)
+
+/** Still worth showing on game day [today]? A day unknown on either side: shown, better once too often. */
+fun refusedNow(refused: RefusedTap?, today: String?): RefusedTap? =
+    refused?.takeIf { it.seen == null || today == null || it.seen == today }
+
+fun refusedToJson(refused: RefusedTap): String =
+    JSONObject().put("quest", refused.quest).put("seen", refused.seen ?: JSONObject.NULL).put("error", refused.error).toString()
+
+fun refusedFromJson(text: String?): RefusedTap? = runCatching {
+    val json = JSONObject(text ?: return null)
+    RefusedTap(json.getLong("quest"), if (json.isNull("seen")) null else json.getString("seen"), json.getString("error"))
+}.getOrNull()

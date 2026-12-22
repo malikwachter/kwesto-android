@@ -93,4 +93,17 @@ class HabitWidgetTest {
         assertFalse(answer(null).let { it.habits != null })
         assertTrue(parseReminders(text, receivedAt = 0)!!.habits != null)
     }
+
+    @Test
+    fun aRefusedTapIsKeptForItsDay() {
+        val refused = RefusedTap(7, "2026-12-20", "error.day_paused")
+        assertEquals(refused, refusedFromJson(refusedToJson(refused)))
+        assertEquals(RefusedTap(7, null, "error.x"), refusedFromJson(refusedToJson(RefusedTap(7, null, "error.x"))))
+        assertNull(refusedFromJson("broken"))
+        assertNull(refusedFromJson(null))
+        assertEquals(refused, refusedNow(refused, "2026-12-20"))
+        assertNull(refusedNow(refused, "2026-12-21"))   // the next day: old news
+        assertEquals(refused, refusedNow(refused, null))
+        assertNull(refusedNow(null, "2026-12-20"))
+    }
 }

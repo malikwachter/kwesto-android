@@ -53,6 +53,7 @@ class Settings(private val context: Context) {
     private val exactKey = booleanPreferencesKey("exact_asked")
     private val queueKey = stringPreferencesKey("check_queue")
     private val tapsKey = stringPreferencesKey("tap_queue")
+    private val tapRefusedKey = stringPreferencesKey("tap_refused")
     private val lockOnKey = booleanPreferencesKey("lock_on")
     private val lockAfterKey = intPreferencesKey("lock_after")
     private val newestDayKey = stringPreferencesKey("newest_day")
@@ -150,6 +151,13 @@ class Settings(private val context: Context) {
             val taps = change(tapsFromJson(it[tapsKey]))
             if (taps.isEmpty()) it.remove(tapsKey) else it[tapsKey] = tapsToJson(taps)
         }
+    }
+
+    /** The last waiting tap the server refused (data/HabitWidget.kt RefusedTap), as it changes; null = none. */
+    fun tapRefusedFlow(): Flow<RefusedTap?> = context.dataStore.data.map { refusedFromJson(it[tapRefusedKey]) }.distinctUntilChanged()
+
+    suspend fun saveTapRefused(refused: RefusedTap?) {
+        context.dataStore.edit { if (refused == null) it.remove(tapRefusedKey) else it[tapRefusedKey] = refusedToJson(refused) }
     }
 
     /** The app lock (data/AppLock.kt): on, and after how many seconds in the background it locks again. */

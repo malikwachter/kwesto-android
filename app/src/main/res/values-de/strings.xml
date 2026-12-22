@@ -337,6 +337,13 @@
     <string name="habits_waiting">wartet</string>
     <string name="habits_queued">Gemerkt. Zählt für heute, sobald der Server wieder da ist.</string>
     <string name="habits_failed">Zählen ging nicht. Versuch es im Spiel.</string>
+    <string name="habits_refused">Ein wartender Tipp hat nicht gezählt.</string>
+    <string name="habits_refused_paused">Ein wartender Tipp hat nicht gezählt: Pausentag.</string>
+    <string name="habits_refused_closed">Ein wartender Tipp hat nicht gezählt: Der Tag war abgeschlossen.</string>
+    <string name="habits_short_failed">ging nicht</string>
+    <string name="habits_short_paused">Pause</string>
+    <string name="habits_short_closed">Tag zu</string>
+    <string name="habits_short_refused">zählt nicht</string>
     <string name="habits_old_server">Braucht einen neueren Server</string>
     <string name="habits_old_server_short">Neuerer Server nötig</string>
     <string name="habits_none_chosen">Keine Gewohnheit gewählt. Antippen zum Auswählen.</string>

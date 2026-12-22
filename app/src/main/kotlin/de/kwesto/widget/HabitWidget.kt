@@ -51,6 +51,7 @@ import de.kwesto.R
 import de.kwesto.data.HabitItem
 import de.kwesto.data.HabitWeek
 import de.kwesto.data.KwestoServer
+import de.kwesto.data.RefusedTap
 import de.kwesto.data.Settings
 import de.kwesto.data.TapAnswer
 import de.kwesto.data.TapBadge
@@ -60,6 +61,7 @@ import de.kwesto.data.dayClock
 import de.kwesto.data.gameDayAt
 import de.kwesto.data.habitWeek
 import de.kwesto.data.pausedNow
+import de.kwesto.data.refusedNow
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.shownHabits
 import de.kwesto.data.waitingTaps
@@ -89,6 +91,8 @@ data class TapUndo(val day: String?, val at: Long)
  * What the habit widgets remember for a moment, only while the app's process lives: the rows being
  * sent ([busy]), each row's badge and ↶ ([badges], [undo]), the habit as the last tap's answer said
  * ([fresh], until the server's next list) and a line that something didn't work ([error]).
+ * A waiting tap refused later is kept on the phone instead (Settings.tapRefusedFlow): the list that
+ * follows its answer would wipe a mark here at once.
  */
 data class HabitMarks(
     val busy: Set<Long> = emptySet(),
@@ -96,6 +100,7 @@ data class HabitMarks(
     val undo: Map<Long, TapUndo> = emptyMap(),
     val fresh: Map<Long, HabitItem> = emptyMap(),
     val error: Int? = null,
+    val errorQuest: Long? = null,   // whose tap [error] is about: the one-button widget only speaks for its own habit
 )
 
 /** Both habit widgets together: they share the server's list, the marks and the taps. */
@@ -119,7 +124,7 @@ object HabitWidgets {
 
     /** A new answer is kept: draw again. [freshList]: the server's list is the truth now, the taps' answers go. */
     suspend fun redraw(context: Context, freshList: Boolean = false) {
-        if (freshList) MARKS.update { it.copy(fresh = emptyMap(), error = null) }
+        if (freshList) MARKS.update { it.copy(fresh = emptyMap(), error = null, errorQuest = null) }
         HabitListWidget().updateAll(context)
         HabitButtonWidget().updateAll(context)
     }
@@ -127,7 +132,8 @@ object HabitWidgets {
     /** One tap on [quest]: sent at once, or kept for later without a server. */
     suspend fun tap(context: Context, quest: Long) {
         if (quest in MARKS.value.busy) return   // one request per row at a time
-        MARKS.update { it.copy(busy = it.busy + quest, error = null) }
+        MARKS.update { it.copy(busy = it.busy + quest, error = null, errorQuest = quest) }
+        Settings(context).saveTapRefused(null)   // a new tap: the note about an older one has been seen
         redraw(context)
         val answer = send(context, quest, undo = false)
         MARKS.update { it.copy(busy = it.busy - quest) }
@@ -163,7 +169,7 @@ object HabitWidgets {
     suspend fun undo(context: Context, quest: Long) {
         val undo = MARKS.value.undo[quest] ?: return
         if (quest in MARKS.value.busy) return
-        MARKS.update { it.copy(busy = it.busy + quest, badges = it.badges - quest, undo = it.undo - quest, error = null) }
+        MARKS.update { it.copy(busy = it.busy + quest, badges = it.badges - quest, undo = it.undo - quest, error = null, errorQuest = quest) }
         redraw(context)
         val unqueued = undo.day != null && CheckQueueing.undoTap(context, quest, undo.day)
         if (!unqueued) {
@@ -213,6 +219,7 @@ private class HabitScreen(
     val rows: List<HabitItem>,
     val waiting: Map<Long, Int>,
     val blocked: Int?,   // pause day or closed day: the words, and no tapping
+    val refused: RefusedTap?,   // a waiting tap of one of this widget's habits that the server refused
     val known: Boolean,  // the server sent habits at all
     val chosen: Boolean, // the widget has a choice
 )
@@ -223,6 +230,7 @@ private fun habitScreen(context: Context, chosenText: String?): HabitScreen {
     val kept by remember { settings.remindersFlow() }.collectAsState(null)
     val taps by remember { settings.tapsFlow() }.collectAsState(emptyList())
     val marks by HabitWidgets.marks.collectAsState()
+    val lastRefused by remember { settings.tapRefusedFlow() }.collectAsState(null)
     val now = System.currentTimeMillis()
     val habits = kept?.answer?.habits
     val chosen = chosenOf(chosenText)
@@ -235,7 +243,8 @@ private fun habitScreen(context: Context, chosenText: String?): HabitScreen {
         habits?.closed == true && today != null && today == clock?.day -> R.string.remind_sticky_closed
         else -> null
     }
-    return HabitScreen(rows, rows.associate { it.id to waitingTaps(taps, it.id, today) }, blocked, habits != null, chosen.isNotEmpty())
+    val refused = refusedNow(lastRefused, today)?.takeIf { it.quest in chosen }
+    return HabitScreen(rows, rows.associate { it.id to waitingTaps(taps, it.id, today) }, blocked, refused, habits != null, chosen.isNotEmpty())
 }
 
 /** The list (draft L1): one row per chosen habit, it scrolls. */
@@ -287,7 +296,7 @@ class HabitButtonWidget : GlanceAppWidget() {
             Frame(colors) {
                 when {
                     loggedOut -> Small(context.getString(R.string.widget_logged_out), colors, openGame(context, "today"))
-                    else -> SmallBody(screen, colors) { item -> OneButton(item, screen.waiting[item.id] ?: 0, marks, screen.blocked != null, colors) }
+                    else -> SmallBody(screen, colors) { item -> OneButton(item, screen.waiting[item.id] ?: 0, marks, screen, colors) }
                 }
             }
         }
@@ -325,7 +334,7 @@ private fun ColumnScope.Body(screen: HabitScreen, marks: HabitMarks, c: KwestoCo
         }
         else -> {
             list()
-            val line = screen.blocked ?: marks.error
+            val line = screen.blocked ?: marks.error ?: screen.refused?.let(::refusedLine)
             line?.let {
                 Text(context.getString(it), GlanceModifier.padding(top = 4.dp), style = text(if (screen.blocked != null) c.muted else c.red, 11), maxLines = 2)
             }
@@ -395,6 +404,13 @@ private fun BadgeText(badge: TapBadge, c: KwestoColors) {
     Box(GlanceModifier.width(4.dp)) {}
 }
 
+/** Why a waiting tap did not count, as far as the widgets have words for it. */
+private fun refusedLine(refused: RefusedTap): Int = when (refused.error) {
+    "error.day_paused" -> R.string.habits_refused_paused
+    "error.day_closed" -> R.string.habits_refused_closed
+    else -> R.string.habits_refused
+}
+
 /** + (good, jade), − (bad, red) or ↶ right after a tap. [off]: busy or no taps today. */
 @Composable
 private fun TapButton(item: HabitItem, canUndo: Boolean, off: Boolean, c: KwestoColors, width: Dp, height: Dp = width) {
@@ -446,9 +462,17 @@ private fun ColumnScope.Small(words: String, c: KwestoColors, action: Action) {
 
 /** Draft L3: the title, one big button, today's taps and the week below. */
 @Composable
-private fun ColumnScope.OneButton(item: HabitItem, waiting: Int, marks: HabitMarks, blocked: Boolean, c: KwestoColors) {
+private fun ColumnScope.OneButton(item: HabitItem, waiting: Int, marks: HabitMarks, screen: HabitScreen, c: KwestoColors) {
     val context = LocalContext.current
     val badge = marks.badges[item.id]
+    val blocked = screen.blocked != null
+    // No room for a line here: one word below the button says why a tap doesn't or didn't count.
+    val problem = when (screen.blocked ?: marks.error?.takeIf { marks.errorQuest == item.id }) {
+        R.string.remind_sticky_paused -> R.string.habits_short_paused
+        R.string.remind_sticky_closed -> R.string.habits_short_closed
+        R.string.habits_failed -> R.string.habits_short_failed
+        else -> if (screen.refused?.quest == item.id) R.string.habits_short_refused else null   // "saved, waits" shows as "waiting"
+    }
     Column(GlanceModifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(item.title, GlanceModifier.fillMaxWidth(), style = text(if (blocked) c.muted else c.text, 10, align = TextAlign.Center), maxLines = 1)
         Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
@@ -460,10 +484,16 @@ private fun ColumnScope.OneButton(item: HabitItem, waiting: Int, marks: HabitMar
                 is TapBadge.Free -> context.getString(R.string.habits_badge_free, badge.left, badge.limit)
                 else -> context.getString(R.string.habits_badge_attack)
             }
+            problem != null -> context.getString(problem)
             waiting > 0 -> context.getString(R.string.habits_waiting)
             else -> listOfNotNull("×${item.taps + waiting}", weekText(habitWeek(item, waiting))).joinToString(" ")
         }
-        Text(under, GlanceModifier.fillMaxWidth(), style = text(if (badge == TapBadge.Attack) c.red else c.gold, 10, bold = true, align = TextAlign.Center), maxLines = 1)
+        val tone = when {
+            badge != null && badge != TapBadge.Counted -> if (badge == TapBadge.Attack) c.red else c.gold
+            problem != null -> if (blocked) c.muted else c.red
+            else -> c.gold
+        }
+        Text(under, GlanceModifier.fillMaxWidth(), style = text(tone, 10, bold = true, align = TextAlign.Center), maxLines = 1)
     }
 }
 

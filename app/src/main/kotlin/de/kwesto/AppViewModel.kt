@@ -345,6 +345,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         Reminding.stop(getApplication())
         settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
         settings.editTaps { emptyList() }   // nor its offline habit taps
+        settings.saveTapRefused(null)
         settings.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
         // The page's stored data too: the page clears its game state on its own log out, the app's log out
         // (error card, no server) may come without the page. That state is in the service worker's cache;
