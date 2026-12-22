@@ -1,0 +1,7 @@
+Habit widgets and an app lock.
+- Widget "Habits": tap a habit from the home screen, with a short undo; as a list or as one button
+- Taps without a network wait and count for their day
+- Optional app lock with fingerprint, face or the device PIN, set in the game's settings
+- Labels for TalkBack and larger tap areas in widgets and native screens
+- Fixes for reconnecting, for logging in after another account, and for a replaced game
+Habit widgets and the app lock need server 0.12.

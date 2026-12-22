@@ -1,0 +1,7 @@
+Gewohnheiten als Widget und eine App-Sperre.
+- Widget „Gewohnheiten“: Gewohnheit vom Homescreen antippen, kurz rückgängig; als Liste oder als ein Knopf
+- Tipps ohne Netz warten und zählen für ihren Tag
+- App-Sperre mit Fingerabdruck, Gesicht oder Geräte-PIN, einstellbar in den Einstellungen des Spiels
+- Beschriftungen für TalkBack und größere Tippflächen in Widgets und nativen Seiten
+- Korrekturen beim Wiederverbinden, beim Anmelden nach einem anderen Konto und nach einem ersetzten Spiel
+Gewohnheiten-Widgets und App-Sperre brauchen Server 0.12.
