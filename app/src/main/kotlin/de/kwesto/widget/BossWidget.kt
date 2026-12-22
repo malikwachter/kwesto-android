@@ -45,7 +45,7 @@ import de.kwesto.data.encounterDaysLeft
 import de.kwesto.data.encounterSprite
 import de.kwesto.data.heroLayout
 import de.kwesto.data.schemeOrDefault
-import de.kwesto.reminders.Notifications
+import de.kwesto.reminders.Notices
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.KwestoColors
@@ -136,9 +136,7 @@ private fun ColumnScope.Full(boss: BossCard, encounter: Encounter?, now: Long, c
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(bossName(context, boss.key).uppercase(), GlanceModifier.defaultWeight(), style = text(c.gold, 13, bold = true), maxLines = 1)
-        Box(GlanceModifier.background(c.border).padding(2.dp).clickable(actionRunCallback<ReloadAction>())) {
-            Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
-        }
+        ReloadButton(actionRunCallback<ReloadAction>(), c)
     }
     Box(GlanceModifier.fillMaxWidth().defaultWeight().background(c.border).padding(2.dp)) {
         Box(GlanceModifier.fillMaxSize().background(c.panelLight).padding(4.dp), contentAlignment = Alignment.Center) {
@@ -183,7 +181,7 @@ private fun Wide(boss: BossCard, encounter: Encounter?, now: Long, c: KwestoColo
         val picture = encounter?.let { encounterSprite(it.key, ALL_SPRITES.keys) }
         if (picture != null) {
             Spacer(GlanceModifier.width(6.dp))
-            Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(picture, 1, c) }
+            Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(picture, 1, c, say = encounter?.let { encounterWaits(context, it.key) }) }
         }
     }
 }
@@ -202,11 +200,11 @@ private fun ColumnScope.Tile(boss: BossCard, encounter: Encounter?, now: Long, c
         Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { Sprite(name, dot, c) }
         encounter?.let { encounterSprite(it.key, ALL_SPRITES.keys) }?.let {
             Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-                Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(it, 1, c) }
+                Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(it, 1, c, say = encounterWaits(context, encounter.key)) }
             }
         }
     }
-    Bar(null, boss.hp, boss.hpMax, c.red, c)
+    Bar(null, boss.hp, boss.hpMax, c.red, c, say = barWords(context, R.string.hero_hp, boss.hp, boss.hpMax))
     Text(statusText(context, boss), style = text(statusColor(boss, c), 11, bold = boss.battleAt != null), maxLines = 1)
 }
 
@@ -270,4 +268,4 @@ private val BOSS_NAMES = mapOf(
 
 /** "Räuber wartet", the same words as the encounter's notification. */
 private fun encounterWaits(context: Context, key: String): String =
-    Notifications.encounterTitle(context, key)
+    Notices.encounterTitle(context, key)

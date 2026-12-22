@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.kwesto.R
+import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.KwestoTheme
 import de.kwesto.ui.theme.PixelButton
@@ -88,6 +89,7 @@ private fun share(context: Context, report: String) {
         .setType("text/plain")
         .putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.crash_subject))
         .putExtra(Intent.EXTRA_TEXT, report)
+    AppLockGate.openingOwnScreen()
     runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.crash_share))) }
 }
 

@@ -160,9 +160,7 @@ private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, phase: PhaseShown?
             PhaseChip(phase, c)
             Spacer(GlanceModifier.width(6.dp))
         }
-        Box(GlanceModifier.background(c.border).padding(2.dp).clickable(actionRunCallback<ReloadAction>())) {
-            Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
-        }
+        ReloadButton(actionRunCallback<ReloadAction>(), c)
     }
     Box(GlanceModifier.fillMaxWidth().defaultWeight().background(c.border).padding(2.dp)) {
         Row(
@@ -171,7 +169,7 @@ private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, phase: PhaseShown?
         ) {
             Sprite("hero", 3, c)   // 20 × 23: about as tall as the old one at 4
             Spacer(GlanceModifier.width(10.dp))
-            Sprite(petSprite(hero.pet, PET_SPRITES), 3, c, dim = hero.pet?.sad == true)
+            Sprite(petSprite(hero.pet, PET_SPRITES), 3, c, dim = hero.pet?.sad == true, say = hero.pet?.name)
         }
     }
     Spacer(GlanceModifier.height(4.dp))
@@ -209,8 +207,9 @@ private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, paused: Boole
         val dot = minOf((size.width.value - 30) / rows[0].length, (size.height.value - 60) / rows.size).toInt().coerceIn(1, 6)
         CompactSprite(hero, compact, dot, c)
     }
-    Bar(null, hero.hp, hero.hpMax, c.red, c)
-    Bar(null, hero.xp, hero.xpNeeded, c.green, c)
+    val context = LocalContext.current
+    Bar(null, hero.hp, hero.hpMax, c.red, c, say = barWords(context, R.string.hero_hp, hero.hp, hero.hpMax))
+    Bar(null, hero.xp, hero.xpNeeded, c.green, c, say = barWords(context, R.string.hero_xp, hero.xp, hero.xpNeeded))
 }
 
 /** An older server (no `hero`) or not asked yet: only the way into the game. [loggedOut]: asks for a login. */
@@ -268,7 +267,10 @@ private fun PhaseChip(phase: PhaseShown, c: KwestoColors) {
     val icon = pixelBitmap(rows, mapOf('x' to c.ink), dot)
     Box(GlanceModifier.background(c.border).padding(2.dp)) {
         Row(GlanceModifier.background(if (rest) c.green else c.gold).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(ImageProvider(icon), contentDescription = null, modifier = GlanceModifier.size(rows[0].length.dp, rows.size.dp))
+            Image(
+                ImageProvider(icon), contentDescription = context.getString(if (rest) R.string.phase_rest else R.string.phase_boost),
+                modifier = GlanceModifier.size(rows[0].length.dp, rows.size.dp),
+            )
             Spacer(GlanceModifier.width(3.dp))
             Text(context.getString(R.string.phase_days_short, phase.days), style = text(c.ink, 9, bold = true), maxLines = 1)
         }
@@ -289,5 +291,6 @@ private fun compactName(hero: HeroCard, compact: HeroCompact): String =
 
 @Composable
 private fun CompactSprite(hero: HeroCard, compact: HeroCompact, dot: Int, c: KwestoColors) {
-    Sprite(compactName(hero, compact), dot, c, dim = compact == HeroCompact.PET && hero.pet?.sad == true)
+    // The pet by its name; the hero needs no words (the level beside it says whose it is).
+    Sprite(compactName(hero, compact), dot, c, dim = compact == HeroCompact.PET && hero.pet?.sad == true, say = if (compact == HeroCompact.PET) hero.pet?.name else null)
 }

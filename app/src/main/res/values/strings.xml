@@ -66,7 +66,7 @@
     <string name="mode_login">Log in</string>
     <string name="mode_signup">New account</string>
     <string name="signup_title">Create account</string>
-    <string name="signup_name_hint">Letters, digits and . _ - (up to 30). Others see it on the leaderboard.</string>
+    <string name="signup_name_hint">Letters, digits and . _ - (up to 30).</string>
     <string name="signup_password_hint">At least 8 characters.</string>
     <string name="password_repeat">Repeat password</string>
     <string name="signup_go">Start the adventure</string>
@@ -337,6 +337,33 @@
     <string name="widget_hero_description">Level, HP, XP, gold and your pet</string>
     <string name="widget_boss_name">Boss &amp; encounter</string>
     <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
+    <string name="widget_habits_name">Habits</string>
+    <string name="widget_habits_description">Tap your habits without opening the game</string>
+    <string name="widget_habit_name">One habit</string>
+    <string name="widget_habit_description">One habit as one big button</string>
+    <string name="habits_week_days">%1$d/%2$d d</string>
+    <string name="habits_week_free" tools:ignore="PluralsCandidate">%1$d/%2$d free</string>
+    <string name="habits_badge_free" tools:ignore="PluralsCandidate">free %1$d/%2$d</string>
+    <string name="habits_badge_attack">attack</string>
+    <string name="habits_waiting">waiting</string>
+    <string name="habits_queued">Saved. It counts for today once the server is back.</string>
+    <string name="habits_failed">Could not count it. Try it in the game.</string>
+    <string name="habits_refused">A waiting tap did not count.</string>
+    <string name="habits_refused_paused">A waiting tap did not count: pause day.</string>
+    <string name="habits_refused_closed">A waiting tap did not count: the day was closed.</string>
+    <string name="habits_short_failed">failed</string>
+    <string name="habits_short_paused">paused</string>
+    <string name="habits_short_closed">closed</string>
+    <string name="habits_short_refused">not counted</string>
+    <string name="habits_old_server">Needs a newer server</string>
+    <string name="habits_old_server_short">Newer server needed</string>
+    <string name="habits_none_chosen">No habit chosen. Tap to choose.</string>
+    <string name="habits_none_chosen_short">Tap to choose</string>
+    <string name="habits_all_gone">Your habits are gone. Tap to choose.</string>
+    <string name="habits_choose">Choose habits</string>
+    <string name="habits_choose_one">Choose a habit</string>
+    <string name="habits_choose_unknown">The habits come once the app reaches the server. Done places the widget anyway.</string>
+    <string name="habits_choose_empty">No habits yet. Make one in the game.</string>
     <string name="boss_no_hits">No hits</string>
     <string name="boss_no_battle">No battle tonight</string>
     <string name="boss_in_hours">in %d h</string>
@@ -423,4 +450,12 @@
     <string name="badge_travellers" tools:ignore="PluralsCandidate">Travellers (%d met)</string>
     <string name="badge_wheel_of_year">Wheel of the year</string>
     <string name="badge_good_intentions">Good intentions</string>
+    <string name="lock_prompt_title">Unlock Kwesto</string>
+    <string name="lock_locked">Locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="habits_count">Count: %s</string>
+    <string name="habits_undo">Undo: %s</string>
+    <string name="habits_kind_good">Good habit</string>
+    <string name="habits_kind_bad">Bad habit</string>
 </resources>

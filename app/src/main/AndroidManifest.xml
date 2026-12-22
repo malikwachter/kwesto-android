@@ -17,6 +17,9 @@
     <!-- Android 16+: the lasting notification may be highlighted in the status bar ("live update"),
          only if the player switches it on in ⚙. A normal permission, the player can still turn it off. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- The app lock (ui/lock/AppLockGate.kt): Android's fingerprint/face dialog. A normal permission,
+         granted at install; nothing is used unless the player switches the lock on in ⚙ → App. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <!-- allowBackup off: the login cookie is a key to the account and must not end up in a cloud backup. -->
     <application
@@ -150,11 +153,49 @@
                 android:resource="@xml/boss_widget" />
         </receiver>
 
+        <!-- The home screen widgets "habits" (a list) and "one habit" (one button), widget/HabitWidget.kt.
+             Exported like "right now": a tap only counts one of the player's own habits, logged in. -->
+        <receiver
+            android:name=".widget.HabitListWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_habits_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/habit_list_widget" />
+        </receiver>
+        <receiver
+            android:name=".widget.HabitButtonWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_habit_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/habit_button_widget" />
+        </receiver>
+
         <!-- Its settings (widget/HeroWidgetSettings.kt), opened by the launcher when placing or holding
              the widget. Exported: the launcher is another app. It only changes the look of one of our
              own widgets "hero"; any other widget number closes it at once. -->
         <activity
             android:name=".widget.HeroWidgetSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kwesto.Later">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- The habit widgets' choice of habits (widget/HabitWidgetSettings.kt), opened like the hero's
+             settings. It only changes one of our own habit widgets; any other widget number closes it. -->
+        <activity
+            android:name=".widget.HabitWidgetSettingsActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:taskAffinity=""

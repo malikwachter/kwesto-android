@@ -25,6 +25,8 @@ import de.kwesto.data.Settings
 import de.kwesto.data.dayClock
 import de.kwesto.data.dueNow
 import de.kwesto.data.encounterStep
+import de.kwesto.data.gameOf
+import de.kwesto.data.gameReplaced
 import de.kwesto.data.goalStep
 import de.kwesto.data.keepShown
 import de.kwesto.data.knownBattle
@@ -35,12 +37,14 @@ import de.kwesto.data.stickyView
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
 import de.kwesto.widget.BossWidget
+import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.RightNowWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -106,7 +110,7 @@ object Reminding {
         settings.editLater { emptyList() }
         settings.saveGoalNotified(null)
         settings.saveEncounterNotified(null)
-        Notifications.encounterGone(context)
+        Notices.encounterGone(context)
         Notifications.sticky(context, null, 0)
         redrawWidgets(context, freshList = true)   // logged out: the widgets show "Open the game"
     }
@@ -120,6 +124,7 @@ object Reminding {
         if (freshList) RightNowWidget.freshList(context) else RightNowWidget.redraw(context)
         HeroWidget.redraw(context)
         BossWidget.redraw(context)
+        HabitWidgets.redraw(context, freshList)
     }
 
     /** The lasting notification was swiped away: shown again from the kept answer (no server, at once). */
@@ -221,6 +226,25 @@ object Reminding {
         }
     }
 
+    /**
+     * Another game than last time (an import, a new game; data/HabitWidget.kt gameReplaced): what the
+     * phone keeps by quest id goes, before a widget can tap or a queue can send the wrong quest.
+     */
+    private suspend fun gameSeen(context: Context, settings: Settings, game: String?) {
+        if (game == null) return
+        if (gameReplaced(settings.game(), game)) forgetGame(context, settings)
+        settings.saveGame(game)
+    }
+
+    /** What the phone keeps by quest id, gone: the habit widgets' choices, the waiting ticks and taps. */
+    internal suspend fun forgetGame(context: Context, settings: Settings) {
+        debug("another game: the habit widgets' choices and the waiting ticks and taps go")
+        settings.editQueue { emptyList() }
+        settings.editTaps { emptyList() }
+        settings.saveTapRefused(null)
+        HabitWidgets.forgetChoices(context)
+    }
+
     /** The alarm went off: what is still true now is shown, then the alarm for the next time. */
     suspend fun alarm(context: Context) {
         val settings = Settings(context)
@@ -272,7 +296,7 @@ object Reminding {
      */
     private suspend fun newBadges(context: Context, answer: ReminderAnswer) {
         val news = answer.badges ?: return
-        if (gameInFront || !Notifications.badges(context, news)) return
+        if (gameInFront || !Notices.badges(context, news)) return
         val origin = Settings(context).load().origin ?: return
         val seen = withTimeoutOrNull(SEEN_WAIT) {
             try {
@@ -293,7 +317,7 @@ object Reminding {
      */
     private suspend fun goalReached(context: Context, settings: Settings, answer: ReminderAnswer) {
         val step = goalStep(answer.goal, settings.goalNotified(), quiet = gameInFront)
-        if (step.show && !Notifications.goal(context, answer.goal!!)) return
+        if (step.show && !Notices.goal(context, answer.goal!!)) return
         settings.saveGoalNotified(step.keep)
     }
 
@@ -304,8 +328,8 @@ object Reminding {
      */
     private suspend fun encounterWaits(context: Context, settings: Settings, answer: ReminderAnswer) {
         val step = encounterStep(answer.encounter, settings.encounterNotified(), quiet = gameInFront)
-        if (step.remove) Notifications.encounterGone(context)
-        if (step.show && !Notifications.encounter(context, answer.encounter!!)) return
+        if (step.remove) Notices.encounterGone(context)
+        if (step.show && !Notices.encounter(context, answer.encounter!!)) return
         settings.saveEncounterNotified(step.keep)
     }
 
@@ -329,7 +353,7 @@ object Reminding {
             KwestoServer(appUserAgent(context))
                 .reminders(
                     origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context),
-                    boss = BossWidget.placed(context),
+                    boss = BossWidget.placed(context), habits = HabitWidgets.placed(context),
                 )
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end
@@ -345,6 +369,8 @@ object Reminding {
                 ReminderFetch.Failed -> "not reached"
             },
         )
+        // First the game's id: what waits for a game that was replaced meanwhile must not be sent at all.
+        if (result is ReminderFetch.Ok) gameSeen(context, settings, runCatching { gameOf(JSONObject(result.text)) }.getOrNull())
         // The server answers: waiting offline ticks go now, not only when WorkManager tries again (after
         // a network came back its first try often finds no name lookup yet, the next one is a minute later).
         if (result is ReminderFetch.Ok && CheckQueueing.waiting(context)) CheckQueueing.send(context)

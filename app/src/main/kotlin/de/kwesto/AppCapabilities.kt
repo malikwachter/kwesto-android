@@ -9,8 +9,12 @@ import de.kwesto.data.Settings
 import de.kwesto.data.WidgetState
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
+import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.widget.BossWidget
 import de.kwesto.widget.BossWidgetReceiver
+import de.kwesto.widget.HabitButtonWidgetReceiver
+import de.kwesto.widget.HabitListWidgetReceiver
+import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.HeroWidgetReceiver
 import de.kwesto.widget.RightNowWidget
@@ -29,6 +33,8 @@ object AppCapabilities {
         "right_now" to RightNowWidgetReceiver::class.java,
         "hero" to HeroWidgetReceiver::class.java,
         "boss" to BossWidgetReceiver::class.java,
+        "habits" to HabitListWidgetReceiver::class.java,
+        "habit" to HabitButtonWidgetReceiver::class.java,
     )
 
     private val _widgetsChanged = MutableStateFlow(0L)
@@ -50,8 +56,11 @@ object AppCapabilities {
                 WidgetState("right_now", RightNowWidget.placed(context), add),
                 WidgetState("hero", HeroWidget.placed(context), add),
                 WidgetState("boss", BossWidget.placed(context), add),   // a page before 0.10 leaves it out
+                WidgetState("habits", HabitWidgets.placedList(context), add),   // pages before 0.12 leave these out
+                WidgetState("habit", HabitWidgets.placedButton(context), add),
             ),
             backup = Settings(context).backupState(),
+            lock = AppLockGate.state(context),
         )
     }
 

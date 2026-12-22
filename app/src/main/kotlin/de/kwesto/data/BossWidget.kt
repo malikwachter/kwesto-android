@@ -59,7 +59,6 @@ fun bossWakeUps(boss: BossCard?): List<Long> {
     return (1..BOSS_WAKE_HOURS).map { at - it * HOUR_MS } + (at - HOUR_MS / 2) + at
 }
 
-private const val HOUR_MS = 60 * 60_000L
 private const val BOSS_WAKE_HOURS = 36
 
 /** "in 4 h" (whole hours, rounded down), "in 40 min" below an hour, NOW once it is due. */
@@ -83,5 +82,3 @@ fun countdown(at: Long, now: Long): Countdown {
  * is the phone's time of the day change after which it leaves.
  */
 fun encounterDaysLeft(until: Long, now: Long): Int = maxOf(1, ((until - now + DAY_MS - 1) / DAY_MS).toInt())
-
-private const val DAY_MS = 24 * 60 * 60_000L

@@ -86,10 +86,11 @@ internal fun rememberPullRefresh(
 
     // Offline: is the server back? Only then the page loads again: a reload without it would replace
     // the shown page with an error. With a popup open only the page's own check runs (nothing typed is
-    // lost). False: still unreachable.
+    // lost). False: still unreachable. Only a real Kwesto answer counts as back: a hotel's login page or
+    // a wrong certificate would else reload the page every few seconds instead of backing off.
     val server = remember { KwestoServer(appUserAgent(context)) }
     suspend fun backOnline(): Boolean {
-        if (server.check(origin) is CheckResult.Unreachable || stopped()) return false
+        if (server.check(origin) !is CheckResult.Ok || stopped()) return false
         // Waiting ticks first. Their answers reach the page (kwestoQueueDone), which then loads the game
         // itself: a reload now would lose the messages it shows for them.
         if (!connection.noGame && CheckQueueing.send(context) > 0) {

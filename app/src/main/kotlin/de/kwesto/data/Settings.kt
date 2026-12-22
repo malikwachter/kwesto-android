@@ -52,6 +52,11 @@ class Settings(private val context: Context) {
     private val askedKey = booleanPreferencesKey("notify_asked")
     private val exactKey = booleanPreferencesKey("exact_asked")
     private val queueKey = stringPreferencesKey("check_queue")
+    private val tapsKey = stringPreferencesKey("tap_queue")
+    private val tapRefusedKey = stringPreferencesKey("tap_refused")
+    private val gameKey = stringPreferencesKey("game")
+    private val lockOnKey = booleanPreferencesKey("lock_on")
+    private val lockAfterKey = intPreferencesKey("lock_after")
     private val newestDayKey = stringPreferencesKey("newest_day")
     private val goalKey = longPreferencesKey("goal_notified")
     private val encounterKey = longPreferencesKey("encounter_notified")
@@ -133,6 +138,50 @@ class Settings(private val context: Context) {
             val queue = change(queueFromJson(it[queueKey]))
             if (queue.isEmpty()) it.remove(queueKey) else it[queueKey] = queueToJson(queue)
         }
+    }
+
+    /** Habit taps waiting for the server (data/HabitWidget.kt). Only on this phone, like the ticks. */
+    suspend fun loadTaps(): List<QueuedTap> = tapsFromJson(context.dataStore.data.first()[tapsKey])
+
+    /** The waiting taps as they change: the habit widgets count them and mark them "waiting". */
+    fun tapsFlow(): Flow<List<QueuedTap>> = context.dataStore.data.map { tapsFromJson(it[tapsKey]) }.distinctUntilChanged()
+
+    /** Changes the waiting taps in one step, like [editQueue]. */
+    suspend fun editTaps(change: (List<QueuedTap>) -> List<QueuedTap>) {
+        context.dataStore.edit {
+            val taps = change(tapsFromJson(it[tapsKey]))
+            if (taps.isEmpty()) it.remove(tapsKey) else it[tapsKey] = tapsToJson(taps)
+        }
+    }
+
+    /** The last waiting tap the server refused (data/HabitWidget.kt RefusedTap), as it changes; null = none. */
+    fun tapRefusedFlow(): Flow<RefusedTap?> = context.dataStore.data.map { refusedFromJson(it[tapRefusedKey]) }.distinctUntilChanged()
+
+    suspend fun saveTapRefused(refused: RefusedTap?) {
+        context.dataStore.edit { if (refused == null) it.remove(tapRefusedKey) else it[tapRefusedKey] = refusedToJson(refused) }
+    }
+
+    /**
+     * The game's id of the last answer (data/HabitWidget.kt gameReplaced), null = none seen. Kept over a
+     * log out: another account is another game, its ids mean other quests too.
+     */
+    suspend fun game(): String? = context.dataStore.data.first()[gameKey]
+
+    suspend fun saveGame(id: String) {
+        context.dataStore.edit { it[gameKey] = id }
+    }
+
+    /** The app lock (data/AppLock.kt): on, and after how many seconds in the background it locks again. */
+    suspend fun lockOn(): Boolean = context.dataStore.data.first()[lockOnKey] == true
+
+    suspend fun lockAfter(): Int = lockAfterOf(context.dataStore.data.first()[lockAfterKey])
+
+    suspend fun saveLockOn(on: Boolean) {
+        context.dataStore.edit { it[lockOnKey] = on }
+    }
+
+    suspend fun saveLockAfter(seconds: Int) {
+        context.dataStore.edit { it[lockAfterKey] = lockAfterOf(seconds) }
     }
 
     /** The latest game day the app has seen (a clock set back never goes before it). */

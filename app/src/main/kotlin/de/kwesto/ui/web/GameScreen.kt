@@ -9,7 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.util.Base64
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -57,51 +57,40 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.app.ActivityCompat
-import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import de.kwesto.AppCapabilities
 import de.kwesto.AppNews
-import de.kwesto.AppShortcuts
 import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
 import de.kwesto.R
 import de.kwesto.backup.FolderBackups
 import de.kwesto.data.Jump
-import de.kwesto.data.NewBadge
-import de.kwesto.data.NotifyChange
-import de.kwesto.data.QueuedCheck
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.Settings
 import de.kwesto.data.keepAwakeLeft
-import de.kwesto.data.keepAwakeUntil
-import de.kwesto.data.notifyChange
 import de.kwesto.data.pageInfo
 import de.kwesto.data.pauseEnds
 import de.kwesto.data.pausedNow
 import de.kwesto.data.queueWaitingScript
 import de.kwesto.data.reach
-import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
-import de.kwesto.share.BadgeShare
 import de.kwesto.ui.about.AboutDialog
+import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
 import de.kwesto.ui.theme.PixelLink
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 
 /** A call into the page, set once the WebView exists (see `capabilities` in [GameScreen]). */
@@ -110,12 +99,15 @@ private class PageCall {
 }
 
 /** A file from the page's export, waiting for the player to pick where it goes. */
-private class PendingDownload(val name: String, val bytes: ByteArray)
+internal class PendingDownload(val name: String, val bytes: ByteArray)
 
 /**
  * The game: the server's own page in a WebView, logged in with the cookie the native login stored.
  * The app adds what a browser tab would do itself: links to other sites open in the browser,
  * files can be picked (import) and saved (export), the back button goes back in the page.
+ * [covered]: the app lock's screen lies over the game (MainActivity). The page then rests as in the
+ * background, takes no keys and is hidden from TalkBack, and the app's own dialogs wait. [locked]:
+ * covered by the lock for sure, not only blank while the lock setting is still being read at the start.
  */
 @Composable
 fun GameScreen(
@@ -126,6 +118,9 @@ fun GameScreen(
     onScheme: (String) -> Unit,
     jump: Jump?,
     onJumpDone: () -> Unit,
+    covered: Boolean = false,
+    locked: Boolean = false,
+    freshLogin: Boolean = false,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -227,88 +222,41 @@ fun GameScreen(
         }
     }
 
+    // What the page's messages may change here (Bridge.kt). Built once: everything it holds is remembered
+    // itself or reads the newest value when called.
+    val host = remember { BridgeHost(
+        context = context,
+        activity = activity,
+        scope = scope,
+        connection = connection,
+        pullGate = pullGate,
+        onLoggedOut = { currentOnLoggedOut() },
+        onNewsSeen = { currentOnNewsSeen() },
+        onAbout = { about = true },
+        onScheme = { currentOnScheme(it) },
+        tellCapabilities = ::tellCapabilities,
+        // Only called inside Bridge.kt's SDK check; lint wants the check right around the permission.
+        askNotify = { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) },
+        pickBackupFolder = {
+            AppLockGate.openingOwnScreen()
+            runCatching { pickBackupFolder.launch(null) }   // a phone without a folder picker: nothing
+        },
+        onKeepAwake = { awakeUntil = it },
+        onPageOpen = { pageOpen = it },
+        onPageColor = { pageColor = it },
+        onDownload = {
+            pending = it
+            AppLockGate.openingOwnScreen()
+            saveFile.launch(it.name)
+        },
+    ) }
+
     val webView = remember(origin, generation) {
         createWebView(
             context = context,
             origin = origin,
             onMessage = { message ->
-                when (message.optString("type")) {
-                    "logged-out" -> currentOnLoggedOut()
-                    "app-news-seen" -> currentOnNewsSeen()
-                    "app-about" -> about = true
-                    // "Advanced" in ⚙'s notifications: Android's own settings (permission, sound per channel).
-                    "app-notifications" -> Notifications.openSettings(context)
-                    // ⚙ "App" (server 0.9+): the page asks what the app can do, "Change" and "Add" there.
-                    "capabilities" -> tellCapabilities()
-                    "app-permission" -> when (message.optString("which")) {
-                        "notify" -> scope.launch {
-                            // The SDK check right around the permission: lint only accepts it there.
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && notifyChange(
-                                    needsPermission = true,
-                                    allowed = Notifications.allowed(context),
-                                    asked = Settings(context).notifyAsked(),
-                                    rationale = activity != null &&
-                                        ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS),
-                                ) == NotifyChange.DIALOG
-                            ) {
-                                Settings(context).saveNotifyAsked()
-                                askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                Notifications.openSettings(context)   // below Android 13 too: no permission there
-                            }
-                        }
-                        // Android 12+ only (the page shows no line below): its page "Alarms & reminders".
-                        "exact" -> openExactAlarmSettings(context)
-                    }
-                    "app-widget" -> AppCapabilities.pinWidget(context, message.optString("key"))
-                    "app-backup" -> when (message.optString("do")) {
-                        "folder" -> runCatching { pickBackupFolder.launch(null) }   // a phone without a folder picker: nothing
-                        "off" -> scope.launch {
-                            FolderBackups.stop(context)
-                            tellCapabilities()
-                        }
-                    }
-                    // Something was saved in the page: a reminder may have a new time.
-                    "changed" -> Reminding.soon(context)
-                    // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
-                    "scheme" -> currentOnScheme(message.optString("scheme"))
-                    "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
-                    "keep-awake" -> awakeUntil = keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime())
-                    "reach" -> {
-                        connection.reach = reach(message)
-                        // The page reaches the server again: waiting ticks go at once (see Reminding.fetch).
-                        if (connection.reach.ok) scope.launch { if (CheckQueueing.waiting(context)) CheckQueueing.send(context) }
-                        // Only the game's page itself sends this, so it is up. A cold start without network can
-                        // fail once (WebView's error page) and then still come up from the service worker:
-                        // the stored game then shows with the offline bar, not the error card.
-                        connection.loadFailed = false
-                    }
-                    // A tick in the page found no server (server 0.10+): it waits in the app, or the page hears why not.
-                    "queue-check" -> {
-                        val check = QueuedCheck(message.optLong("id"), message.optString("day"))
-                        scope.launch { CheckQueueing.add(context, check.quest, check.day) }
-                    }
-                    "open" -> pageOpen = message.optBoolean("open")
-                    "pull" -> pullGate.ok = message.optBoolean("ok", true)
-                    "theme-color" -> parseColor(message.optString("color"))?.let { pageColor = it }
-                    // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.
-                    "share-badge" -> scope.launch {
-                        val badge = NewBadge(
-                            message.optString("key"), message.optInt("step"), message.optString("day"), message.optInt("tier"),
-                        )
-                        val share = withContext(Dispatchers.Default) { runCatching { BadgeShare.intent(context, badge) }.getOrNull() }
-                        share?.let { runCatching { context.startActivity(it) } }
-                    }
-                    "download" -> runCatching {
-                        PendingDownload(
-                            name = message.optString("name").ifBlank { "kwesto.json" },
-                            bytes = Base64.decode(message.optString("data"), Base64.DEFAULT),
-                        )
-                    }.getOrNull()?.let {
-                        pending = it
-                        saveFile.launch(it.name)
-                    }
-                }
+                handleBridgeMessage(message, host)
             },
             onHistoryChange = { canGoBack = it },
             onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
@@ -336,6 +284,7 @@ fun GameScreen(
             onFileChooser = { callback, types ->
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
+                AppLockGate.openingOwnScreen()
                 pickFile.launch(types)
             },
         )
@@ -346,7 +295,26 @@ fun GameScreen(
     val pageInfo = remember(news) { pageInfo(BuildConfig.VERSION_NAME, news.news, news.all, Notifications.canPromote) }
     DisposableEffect(webView, pageInfo) {
         val handler = if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;", setOf(origin))
+            // Debug builds only: which caches a new page finds, before its own scripts run and again a moment
+            // later (deleting stored data takes a while), and whether a service worker serves the page. For
+            // checking on a phone what a log out leaves (AppViewModel.forgetAccount); read with the debug log.
+            val cacheCount = if (BuildConfig.DEBUG) {
+                " (() => { const say = (when) => globalThis.caches?.keys().then((k) => console.log('kwesto debug: caches " +
+                    "' + when + ': [' + k.join(', ') + '], ' + (navigator.serviceWorker?.controller ? 'worker' : 'no worker')));" +
+                    " say('at start'); setTimeout(() => say('after 3 s'), 3000); })();"
+            } else {
+                ""
+            }
+            // After a login in the app the page's stored answers go, once per WebView (a reload without a
+            // network still needs the new ones): the page does that at its own login, which the app's login
+            // replaces. "kw-api" is the server's name for them (its core.js, forgetStored).
+            val forget = if (freshLogin) {
+                " try { if (!sessionStorage.getItem('kwestoFresh')) { sessionStorage.setItem('kwestoFresh', '1');" +
+                    " globalThis.caches?.delete('kw-api'); } } catch (e) {}"
+            } else {
+                ""
+            }
+            WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;$forget$cacheCount", setOf(origin))
         } else {
             null
         }
@@ -367,6 +335,30 @@ fun GameScreen(
 
     DisposableEffect(webView) {
         onDispose { webView.destroy() }
+    }
+
+    // Under the app lock the page rests as in the background: it sees itself hidden (its battle sound
+    // stops, its animations wait) and fetches the game anew once unlocked. The cover only hides it
+    // from the eye, so here it also loses the keyboard (a focused button would still take Enter) and
+    // TalkBack (a WebView brings its own accessibility tree).
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(webView, covered) {
+        webView.importantForAccessibility =
+            if (covered) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        webView.isFocusable = !covered
+        webView.isFocusableInTouchMode = !covered
+        // Uncovered, the keyboard and TalkBack find the page again without a first touch.
+        if (covered) webView.clearFocus() else webView.requestFocus()
+        onDispose {}
+    }
+    // Only when really locked: at every start the game is covered for a moment while the lock setting
+    // is read, and a pause and resume then would make the page fetch the game twice.
+    DisposableEffect(webView, locked) {
+        if (!rendererStopped) {
+            if (locked) webView.onPause()
+            else if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) webView.onResume()
+        }
+        onDispose {}
     }
 
     // The answer goes into the shown page; an older server has no kwestoAppCapabilities, nothing happens.
@@ -400,7 +392,7 @@ fun GameScreen(
         Reminding.soon(context)
         if (!rendererStopped) {
             webView.resumeTimers()
-            webView.onResume()
+            if (!locked) webView.onResume()   // under the lock the page stays at rest, see below
         }
         // Back from Android's settings, the permission may have changed: ⚙ "App" shows it, unasked.
         tellCapabilities()
@@ -456,8 +448,9 @@ fun GameScreen(
                 }
             }
         }
-        if (about) AboutDialog(onDismiss = { about = false })
-        if (askExact) ExactAlarmDialog(onDone = { askExact = false })
+        // Dialogs are windows of their own and would lie above the lock screen: they wait below it.
+        if (about && !covered) AboutDialog(onDismiss = { about = false })
+        if (askExact && !covered) ExactAlarmDialog(onDone = { askExact = false })
         if (connection.noGame || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
@@ -613,8 +606,3 @@ internal fun openOutside(context: Context, url: Uri) {
 }
 
 internal fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-
-/** The texts in a list from the page; missing (an older server): an empty list. */
-private fun JSONArray?.strings(): List<String> = if (this == null) emptyList() else List(length()) { optString(it) }
-
-private fun parseColor(value: String): Color? = runCatching { Color(value.trim().toColorInt()) }.getOrNull()

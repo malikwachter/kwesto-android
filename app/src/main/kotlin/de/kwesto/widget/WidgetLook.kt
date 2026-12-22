@@ -26,6 +26,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -76,6 +78,28 @@ internal fun ColumnScope.LoggedOut(c: KwestoColors) {
     }
     GameButton(context.getString(R.string.widget_log_in), "today", c)
 }
+
+/** Words for TalkBack on a part that has none of its own (a symbol, a picture, a bar without numbers). */
+internal fun GlanceModifier.say(words: String?): GlanceModifier =
+    if (words == null) this else semantics { contentDescription = words }
+
+/**
+ * ↻ in a widget's header: [action] asks the server again. TalkBack says "Refresh" (the arrow alone
+ * means nothing read aloud).
+ */
+@Composable
+internal fun ReloadButton(action: Action, c: KwestoColors) {
+    val context = LocalContext.current
+    // The tappable area reaches around the visible button (36 dp, draft "tap areas" V2): it looks the same.
+    Box(GlanceModifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp).clickable(action).say(context.getString(R.string.widget_refresh))) {
+        Box(GlanceModifier.background(c.border).padding(2.dp)) {
+            Text("↻", GlanceModifier.background(c.panelLight).padding(horizontal = 5.dp), style = text(c.gold, 13, bold = true))
+        }
+    }
+}
+
+/** "HP 37/50": a bar read aloud, also the thin ones without numbers. */
+internal fun barWords(context: Context, label: Int, value: Int, max: Int): String = "${context.getString(label)} $value/$max"
 
 /** A gold button that opens the game at the jump [go]. */
 @Composable
@@ -133,8 +157,9 @@ internal fun Frame(c: KwestoColors, modifier: GlanceModifier = GlanceModifier, c
  * has no numbers. Glance has no boxes of any width, so the bar is Android's progress bar in a frame.
  */
 @Composable
-internal fun Bar(label: String?, value: Int, max: Int, color: Color, c: KwestoColors) {
-    Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun Bar(label: String?, value: Int, max: Int, color: Color, c: KwestoColors, say: String? = null) {
+    // A thin bar has no words of its own: [say] ("HP 37/50") is what TalkBack reads.
+    Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp).say(say), verticalAlignment = Alignment.CenterVertically) {
         if (label != null) Text(label, GlanceModifier.width(24.dp), style = text(c.muted, 10, bold = true))
         Box(GlanceModifier.defaultWeight().background(c.border).padding(2.dp)) {
             LinearProgressIndicator(
@@ -155,12 +180,12 @@ internal fun Bar(label: String?, value: Int, max: Int, color: Color, c: KwestoCo
  * launcher never has to stretch it (stretching would blur the hard pixel edges).
  */
 @Composable
-internal fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false) {
+internal fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false, say: String? = null) {
     val rows = ALL_SPRITES.getValue(name)
     val density = LocalContext.current.resources.displayMetrics.density
     val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim, name), maxOf(1, (dot * density).toInt()))
     Image(
-        ImageProvider(bitmap), contentDescription = null,
+        ImageProvider(bitmap), contentDescription = say,   // null: only decoration, the words are beside it
         modifier = GlanceModifier.size((rows[0].length * dot).dp, (rows.size * dot).dp),
     )
 }

@@ -83,6 +83,12 @@ enum class CheckOff { DONE, DAY_OVER, FAILED, OFFLINE, QUEUED }
 /** A check-off and the XP it brought (data/RightNow.kt earnedXp), for the window's badge. */
 data class CheckOffAnswer(val result: CheckOff, val xp: Int = 0)
 
+/** What came of a habit widget's tap. PAUSED / CLOSED: the server says no taps today (pause day, day closed). */
+enum class TapResult { DONE, PAUSED, CLOSED, FAILED, OFFLINE }
+
+/** [item]: the habit after the tap (null: an older server, or no answer). */
+data class TapAnswer(val result: TapResult, val badge: TapBadge = TapBadge.Counted, val item: HabitItem? = null)
+
 /** The answer of [KwestoServer.export], for the folder backup (data/FolderBackup.kt). */
 sealed interface ExportFetch {
     data class Ok(val file: ExportFile) : ExportFetch
@@ -209,9 +215,10 @@ class KwestoServer(private val userAgent: String) {
      */
     suspend fun reminders(
         origin: String, cookie: String, home: Boolean = false, hero: Boolean = false, boss: Boolean = false,
+        habits: Boolean = false,
     ): ReminderFetch = withContext(Dispatchers.IO) {
         try {
-            val response = request("$origin/api/widget" + widgetQuery(home, hero, boss), body = null, cookie = cookie, quick = true)
+            val response = request("$origin/api/widget" + widgetQuery(home, hero, boss, habits), body = null, cookie = cookie, quick = true)
             when {
                 response.status == 200 && response.json != null -> ReminderFetch.Ok(response.text)
                 // Only the server's own JSON answer counts: a proxy in front of it may answer 404 or 401
@@ -249,9 +256,11 @@ class KwestoServer(private val userAgent: String) {
      * Sends a tick that waited offline (server 0.10+): it counts for its own [day]. The server's no
      * (day too old, a kind that can't wait, …) comes back as its key; no answer or no login: try later.
      */
-    suspend fun queuedCheck(origin: String, cookie: String, check: QueuedCheck): QueueSend = withContext(Dispatchers.IO) {
+    suspend fun queuedCheck(origin: String, cookie: String, check: QueuedCheck, game: String? = null): QueueSend = withContext(Dispatchers.IO) {
         try {
-            val body = JSONObject().put("done", true).put("day", check.day).put("queued", true).toString()
+            // [game]: the game it was ticked in, so a server with another game by now refuses it (ERROR_OTHER_GAME).
+            val body = JSONObject().put("done", true).put("day", check.day).put("queued", true)
+                .apply { game?.let { put("game", it) } }.toString()
             val response = request("$origin/api/quests/${check.quest}/check", body = body, cookie = cookie, quick = true)
             when {
                 response.status == 200 -> QueueSend.Counted
@@ -261,6 +270,46 @@ class KwestoServer(private val userAgent: String) {
             }
         } catch (e: IOException) {
             debugQueue("no answer: ${e.javaClass.simpleName}")
+            QueueSend.NoServer
+        }
+    }
+
+    /**
+     * A habit widget's tap (server 0.12+, older ones answer without `habit`): one tap for today, or with
+     * [undo] one back. The answer brings the habit as it is now, so the widget needs no second request.
+     */
+    suspend fun tap(origin: String, cookie: String, quest: Long, undo: Boolean = false): TapAnswer = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().apply { if (undo) put("undo", true) }.toString()
+            val response = request("$origin/api/quests/$quest/tap", body = body, cookie = cookie, quick = true)
+            when {
+                response.status == 200 -> TapAnswer(
+                    TapResult.DONE, tapBadge(response.json),
+                    response.json?.optJSONObject("habit")?.let { runCatching { parseHabitItem(it) }.getOrNull() },
+                )
+                response.error == "error.day_paused" -> TapAnswer(TapResult.PAUSED)
+                response.error == "error.day_closed" -> TapAnswer(TapResult.CLOSED)
+                else -> TapAnswer(TapResult.FAILED)   // logged out, habit gone: the game shows why
+            }
+        } catch (_: IOException) {
+            TapAnswer(TapResult.OFFLINE)
+        }
+    }
+
+    /** Sends a tap that waited offline (server 0.12+): it counts for its own day, its id only once. */
+    suspend fun queuedTap(origin: String, cookie: String, tap: QueuedTap, game: String? = null): QueueSend = withContext(Dispatchers.IO) {
+        try {
+            val body = JSONObject().put("queued", true).put("day", tap.day).put("tap", tap.id)
+                .apply { game?.let { put("game", it) } }.toString()
+            val response = request("$origin/api/quests/${tap.quest}/tap", body = body, cookie = cookie, quick = true)
+            when {
+                response.status == 200 -> QueueSend.Counted
+                response.status == 400 && response.error.isNotEmpty() ->
+                    QueueSend.Refused(response.error, response.json?.optJSONObject("params")?.toString())
+                else -> QueueSend.NoServer.also { debugQueue("tap: status ${response.status}") }
+            }
+        } catch (e: IOException) {
+            debugQueue("tap: no answer: ${e.javaClass.simpleName}")
             QueueSend.NoServer
         }
     }
