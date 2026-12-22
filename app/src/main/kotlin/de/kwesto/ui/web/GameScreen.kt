@@ -294,10 +294,13 @@ fun GameScreen(
     val pageInfo = remember(news) { pageInfo(BuildConfig.VERSION_NAME, news.news, news.all, Notifications.canPromote) }
     DisposableEffect(webView, pageInfo) {
         val handler = if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            // Debug builds only: how many caches a new page finds, before its own scripts run. For checking
-            // on a phone that a log out left none (AppViewModel.forgetAccount); read with the debug log.
+            // Debug builds only: which caches a new page finds, before its own scripts run and again a moment
+            // later (deleting stored data takes a while), and whether a service worker serves the page. For
+            // checking on a phone what a log out leaves (AppViewModel.forgetAccount); read with the debug log.
             val cacheCount = if (BuildConfig.DEBUG) {
-                " globalThis.caches?.keys().then((k) => console.log('kwesto debug: ' + k.length + ' page caches at start'));"
+                " (() => { const say = (when) => globalThis.caches?.keys().then((k) => console.log('kwesto debug: caches " +
+                    "' + when + ': [' + k.join(', ') + '], ' + (navigator.serviceWorker?.controller ? 'worker' : 'no worker')));" +
+                    " say('at start'); setTimeout(() => say('after 3 s'), 3000); })();"
             } else {
                 ""
             }
