@@ -18,6 +18,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppLockTest : DeviceTest() {
     private var pinSet = false
+    private val prompt = By.text(text(R.string.lock_prompt_title))
 
     /** There is only something to unlock with when the device has a screen lock: a PIN, for this test. */
     @Before
@@ -53,6 +54,11 @@ class AppLockTest : DeviceTest() {
         device.pressBack()
         assertTrue("Back must leave the app", device.wait(Until.gone(By.pkg(context.packageName).depth(0)), WAIT))
         openApp()
+        // If Android ended the screen meanwhile, a new one starts and asks by itself again: cancelled too.
+        if (device.wait(Until.hasObject(prompt), 5_000) == true) {
+            Thread.sleep(1_000)
+            device.pressBack()
+        }
         see(text(R.string.lock_locked))
         assertFalse("The game shows through the lock", device.hasObject(saying(PracticeServer.GAME)))
 
@@ -64,7 +70,7 @@ class AppLockTest : DeviceTest() {
     }
 
     private fun dialogOpens() {
-        see(By.text(text(R.string.lock_prompt_title)), "Android's unlock dialog")
+        see(prompt, "Android's unlock dialog")
         Thread.sleep(1_000)   // it slides in; keys pressed before that are lost
     }
 

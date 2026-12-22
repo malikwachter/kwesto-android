@@ -33,8 +33,9 @@ class WidgetsTest : DeviceTest() {
 
     @Before
     fun startHost() {
-        // Only launchers may place widgets; the emulator's shell can allow it to others.
-        device.executeShellCommand("appwidget grantbind --package ${context.packageName} --user current")
+        // Only launchers may place widgets; the emulator's shell can allow it to others. User 0 is the
+        // emulator's only one ("current" makes this command crash on new Android versions).
+        device.executeShellCommand("appwidget grantbind --package ${context.packageName} --user 0")
         main { host = AppWidgetHost(context, HOST).apply { startListening() } }
     }
 
@@ -45,7 +46,7 @@ class WidgetsTest : DeviceTest() {
             host.stopListening()
             host.deleteHost()   // its widgets go with it
         }
-        device.executeShellCommand("appwidget revokebind --package ${context.packageName} --user current")
+        device.executeShellCommand("appwidget revokebind --package ${context.packageName} --user 0")
     }
 
     /** Places the widget of [receiver], [width] × [height] dp. */
