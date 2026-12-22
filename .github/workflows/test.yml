@@ -20,8 +20,8 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6   # checks the wrapper and caches the downloads
-      - name: Unit tests, lint and a debug build
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Unit tests, lint, a debug build and the device tests (only built, they need an emulator)
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
       - name: Lint report
         if: failure()
         uses: actions/upload-artifact@v7

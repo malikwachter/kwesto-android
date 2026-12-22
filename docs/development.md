@@ -11,6 +11,7 @@ You need JDK 21 and the Android SDK (Android Studio brings both).
 ./gradlew assembleDebug           # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest       # unit tests
 ./gradlew lintDebug               # Android lint
+./gradlew connectedDebugAndroidTest   # device tests, with an emulator running (see "Device tests")
 ```
 
 Or open the folder in Android Studio and press Run.
@@ -128,9 +129,22 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
+| `app/src/androidTest/` | device tests: `DeviceTest.kt` (what all of them need), `PracticeServer.kt` (the stand-in server), one file per topic | a screen, notification or widget changes |
 | `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
 | `.github/workflows/` | tests on every push, release on every version tag or by hand | CI and releases |
+
+## Device tests
+
+`app/src/androidTest/` presses the real buttons of the debug app on an emulator and reads its real
+screen: the login and "back", the app lock, notifications (daily, battle report, week review) and the
+widgets. A small server inside the test (`PracticeServer.kt`) answers the app, so no Kwesto server is needed.
+
+- **Emulator only.** The tests log the debug app out, change its settings, and the app lock test sets
+  the screen lock PIN 1234 and removes it again. On a phone they stop before touching anything.
+- The widget tests play the launcher themselves (Android's `AppWidgetHost`), your home screen stays as it is.
+- The test libraries (AndroidX Test, UI Automator) are only in the test APK, never in the app.
+- The workflow on GitHub only builds the device tests, so they keep compiling; it does not run them.
 
 ## The bridge between page and app
 
