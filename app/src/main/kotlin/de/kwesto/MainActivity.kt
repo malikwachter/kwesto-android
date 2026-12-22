@@ -99,7 +99,7 @@ private fun App(model: AppViewModel) {
     // a window of its own and would lie above the lock screen, so it waits until the game is unlocked.
     if (!covered) crash?.let { CrashDialog(it, onDone = model::onCrashSeen) }
     Box(Modifier.fillMaxSize()) {
-        Box(if (covered) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) { Screens(model, screen, covered) }
+        Box(if (covered) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) { Screens(model, screen, covered, locked == true) }
         when {
             !covered -> {}
             locked == true -> LockScreen()
@@ -109,7 +109,7 @@ private fun App(model: AppViewModel) {
 }
 
 @Composable
-private fun Screens(model: AppViewModel, screen: Screen, covered: Boolean) {
+private fun Screens(model: AppViewModel, screen: Screen, covered: Boolean, locked: Boolean) {
     val login by model.login.collectAsStateWithLifecycle()
     val news by model.news.collectAsStateWithLifecycle()
     val jump by model.jump.collectAsStateWithLifecycle()
@@ -142,6 +142,7 @@ private fun Screens(model: AppViewModel, screen: Screen, covered: Boolean) {
             jump = jump,
             onJumpDone = model::onJumpDone,
             covered = covered,
+            locked = locked,
         )
     }
 }

@@ -106,7 +106,8 @@ internal class PendingDownload(val name: String, val bytes: ByteArray)
  * The app adds what a browser tab would do itself: links to other sites open in the browser,
  * files can be picked (import) and saved (export), the back button goes back in the page.
  * [covered]: the app lock's screen lies over the game (MainActivity). The page then rests as in the
- * background, takes no keys and is hidden from TalkBack, and the app's own dialogs wait.
+ * background, takes no keys and is hidden from TalkBack, and the app's own dialogs wait. [locked]:
+ * covered by the lock for sure, not only blank while the lock setting is still being read at the start.
  */
 @Composable
 fun GameScreen(
@@ -118,6 +119,7 @@ fun GameScreen(
     jump: Jump?,
     onJumpDone: () -> Unit,
     covered: Boolean = false,
+    locked: Boolean = false,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -332,11 +334,16 @@ fun GameScreen(
             if (covered) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         webView.isFocusable = !covered
         webView.isFocusableInTouchMode = !covered
-        if (covered) {
-            webView.clearFocus()
-            if (!rendererStopped) webView.onPause()
-        } else if (!rendererStopped && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            webView.onResume()
+        // Uncovered, the keyboard and TalkBack find the page again without a first touch.
+        if (covered) webView.clearFocus() else webView.requestFocus()
+        onDispose {}
+    }
+    // Only when really locked: at every start the game is covered for a moment while the lock setting
+    // is read, and a pause and resume then would make the page fetch the game twice.
+    DisposableEffect(webView, locked) {
+        if (!rendererStopped) {
+            if (locked) webView.onPause()
+            else if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) webView.onResume()
         }
         onDispose {}
     }
@@ -372,7 +379,7 @@ fun GameScreen(
         Reminding.soon(context)
         if (!rendererStopped) {
             webView.resumeTimers()
-            if (!covered) webView.onResume()   // under the lock the page stays at rest, see below
+            if (!locked) webView.onResume()   // under the lock the page stays at rest, see below
         }
         // Back from Android's settings, the permission may have changed: ⚙ "App" shows it, unasked.
         tellCapabilities()
