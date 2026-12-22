@@ -106,4 +106,16 @@ class HabitWidgetTest {
         assertEquals(refused, refusedNow(refused, null))
         assertNull(refusedNow(null, "2026-12-20"))
     }
+
+    @Test
+    fun anotherGameIsSeenByItsId() {
+        fun game(text: String) = parseReminders(text, receivedAt = 0)!!.game
+        assertEquals("0123456789abcdef", game("""{"reminders": [], "game": "0123456789abcdef"}"""))
+        assertNull(game("""{"reminders": []}"""))   // an older server
+        assertNull(game("""{"reminders": [], "game": null}"""))
+        assertTrue(gameReplaced("a", "b"))
+        assertFalse(gameReplaced("a", "a"))
+        assertFalse(gameReplaced(null, "b"))   // the first answer with an id
+        assertFalse(gameReplaced("a", null))   // an older server in between
+    }
 }

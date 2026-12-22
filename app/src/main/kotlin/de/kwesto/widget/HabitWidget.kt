@@ -28,6 +28,7 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.currentState
@@ -127,6 +128,16 @@ object HabitWidgets {
         if (freshList) MARKS.update { it.copy(fresh = emptyMap(), error = null, errorQuest = null) }
         HabitListWidget().updateAll(context)
         HabitButtonWidget().updateAll(context)
+    }
+
+    /** The game was replaced (data/HabitWidget.kt gameReplaced): every widget asks to choose again. */
+    suspend fun forgetChoices(context: Context) {
+        runCatching {
+            val manager = GlanceAppWidgetManager(context)
+            val ids = manager.getGlanceIds(HabitListWidget::class.java) + manager.getGlanceIds(HabitButtonWidget::class.java)
+            ids.forEach { id -> updateAppWidgetState(context, id) { it.remove(CHOSEN) } }
+        }
+        MARKS.value = HabitMarks()
     }
 
     /** One tap on [quest]: sent at once, or kept for later without a server. */

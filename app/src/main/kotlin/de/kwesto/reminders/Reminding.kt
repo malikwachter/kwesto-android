@@ -25,6 +25,7 @@ import de.kwesto.data.Settings
 import de.kwesto.data.dayClock
 import de.kwesto.data.dueNow
 import de.kwesto.data.encounterStep
+import de.kwesto.data.gameReplaced
 import de.kwesto.data.goalStep
 import de.kwesto.data.keepShown
 import de.kwesto.data.knownBattle
@@ -203,6 +204,7 @@ object Reminding {
                 val answer = parseReminders(fetch.text, now) ?: return true.also { debug("answer unreadable") }
                 debug("plan: " + answer.reminders.joinToString(", ") { "${it.kind} ${clock(it.time)}" }.ifEmpty { "nothing" })
                 val kept = settings.loadReminders()
+                gameSeen(context, settings, answer)
                 dayClock(fetch.text, now)?.let { settings.saveNewestDay(it.day) }   // offline ticks: no earlier day after this
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
@@ -223,6 +225,22 @@ object Reminding {
         }
     }
 
+    /**
+     * Another game than last time (an import, a new game; data/HabitWidget.kt gameReplaced): what the
+     * phone keeps by quest id goes, before a widget can tap or a queue can send the wrong quest.
+     */
+    private suspend fun gameSeen(context: Context, settings: Settings, answer: ReminderAnswer) {
+        val game = answer.game ?: return
+        if (gameReplaced(settings.game(), game)) {
+            debug("another game: the habit widgets' choices and the waiting ticks and taps go")
+            settings.editQueue { emptyList() }
+            settings.editTaps { emptyList() }
+            settings.saveTapRefused(null)
+            HabitWidgets.forgetChoices(context)
+        }
+        settings.saveGame(game)
+    }
+
     /** The alarm went off: what is still true now is shown, then the alarm for the next time. */
     suspend fun alarm(context: Context) {
         val settings = Settings(context)
@@ -240,6 +258,7 @@ object Reminding {
         val fetch = withTimeoutOrNull(ALARM_WAIT) { asking.await() } ?: ReminderFetch.Failed
         if (fetch == ReminderFetch.LoggedOut || fetch == ReminderFetch.Unsupported) return stop(context)
         val fresh = (fetch as? ReminderFetch.Ok)?.let { parseReminders(it.text, now) }
+        fresh?.let { gameSeen(context, settings, it) }
         val due = dueNow(keptAnswer, fresh, now, kept.shown, kept.seenBattle)
         debug("ALARM went off: shows " + (due + laterNow).joinToString(", ") { it.kind }.ifEmpty { "nothing (done meanwhile?)" } +
             (if (fresh == null) ", server not reached: kept plan" else "") +

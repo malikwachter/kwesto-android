@@ -78,6 +78,7 @@ data class ReminderAnswer(
     val phase: Phase? = null,
     val dayChangeWake: Long? = null,
     val habits: Habits? = null,
+    val game: String? = null,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -139,7 +140,9 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     // time started after closing the day begins tomorrow, and only the next answer brings its chip.
     // The habit widgets too: a new day starts every habit at 0 taps.
     val dayChangeWake = if (paused || phase != null || hero != null || habits != null) clock?.until else null
-    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits)
+    // The game's id (servers from 0.12 on): new after an import or a new game, see [gameReplaced].
+    val game = if (json.isNull("game")) null else json.optString("game").takeIf { it.isNotEmpty() }
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits, game)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */

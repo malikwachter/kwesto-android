@@ -54,6 +54,7 @@ class Settings(private val context: Context) {
     private val queueKey = stringPreferencesKey("check_queue")
     private val tapsKey = stringPreferencesKey("tap_queue")
     private val tapRefusedKey = stringPreferencesKey("tap_refused")
+    private val gameKey = stringPreferencesKey("game")
     private val lockOnKey = booleanPreferencesKey("lock_on")
     private val lockAfterKey = intPreferencesKey("lock_after")
     private val newestDayKey = stringPreferencesKey("newest_day")
@@ -158,6 +159,16 @@ class Settings(private val context: Context) {
 
     suspend fun saveTapRefused(refused: RefusedTap?) {
         context.dataStore.edit { if (refused == null) it.remove(tapRefusedKey) else it[tapRefusedKey] = refusedToJson(refused) }
+    }
+
+    /**
+     * The game's id of the last answer (data/HabitWidget.kt gameReplaced), null = none seen. Kept over a
+     * log out: another account is another game, its ids mean other quests too.
+     */
+    suspend fun game(): String? = context.dataStore.data.first()[gameKey]
+
+    suspend fun saveGame(id: String) {
+        context.dataStore.edit { it[gameKey] = id }
     }
 
     /** The app lock (data/AppLock.kt): on, and after how many seconds in the background it locks again. */

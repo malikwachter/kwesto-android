@@ -124,3 +124,12 @@ fun refusedFromJson(text: String?): RefusedTap? = runCatching {
     val json = JSONObject(text ?: return null)
     RefusedTap(json.getLong("quest"), if (json.isNull("seen")) null else json.getString("seen"), json.getString("error"))
 }.getOrNull()
+
+/**
+ * The game behind the login is another one than the last answer's (an import, also of the own backup,
+ * or a new game): every quest has a new id then. What the phone keeps by id (the habit widgets'
+ * choices, the waiting ticks and taps) would point at nothing or, since ids are handed out again, at
+ * another quest. An older server sends no id ([now] null), a first answer knows none ([known] null):
+ * nothing is replaced then.
+ */
+fun gameReplaced(known: String?, now: String?): Boolean = known != null && now != null && known != now
