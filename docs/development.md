@@ -319,9 +319,10 @@ Written with Jetpack Glance (`widget/RightNowWidget.kt`, rules in `data/HomeWidg
   then the row is hidden (`WidgetMarks.gone`) and WorkManager asks for the next list
   (`Reminding.soon`). It runs inside a short broadcast: the quick timeouts (4 s + 4 s) and the badge fit.
   Failed or day over: a red line under the list. `WidgetMarks` live in memory only.
-- **Look:** the scheme's colors (`SchemeColors`) and shape from boxes inside boxes (a widget draws
-  no real shadows or dotted lines): thick frame with a hard shadow, Siegel's double line, thin
-  lines for Kohle, Arcade, Verlies. Header "RIGHT NOW · 9" opens the game, ↻ asks the server now.
+- **Look:** the scheme's colors (`SchemeColors`) and shape from boxes on top of each other (a widget
+  draws no real shadows or dotted lines): thick frame, Siegel's double line, thin lines for Kohle,
+  Arcade, Verlies. Launchers round widgets off, so `Frame` cuts the corners itself in pixel steps
+  (`CORNER_STEPS`), just inside a 16 dp rounding, and has no hard shadow. Header "RIGHT NOW · 9" opens the game, ↻ asks the server now.
 
 ## Home screen widget "hero" (needs a server from v0.9)
 
