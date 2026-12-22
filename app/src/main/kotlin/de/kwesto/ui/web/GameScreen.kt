@@ -292,7 +292,14 @@ fun GameScreen(
     val pageInfo = remember(news) { pageInfo(BuildConfig.VERSION_NAME, news.news, news.all, Notifications.canPromote) }
     DisposableEffect(webView, pageInfo) {
         val handler = if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;", setOf(origin))
+            // Debug builds only: how many caches a new page finds, before its own scripts run. For checking
+            // on a phone that a log out left none (AppViewModel.forgetAccount); read with the debug log.
+            val cacheCount = if (BuildConfig.DEBUG) {
+                " globalThis.caches?.keys().then((k) => console.log('kwesto debug: ' + k.length + ' page caches at start'));"
+            } else {
+                ""
+            }
+            WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;$cacheCount", setOf(origin))
         } else {
             null
         }
