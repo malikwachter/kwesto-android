@@ -256,8 +256,8 @@ private fun countdownText(context: Context, left: Countdown): String = when (lef
     Countdown.Now -> context.getString(R.string.boss_now)
 }
 
-/** The boss's name (the page's boss.<key>); a boss this app doesn't know yet: "Boss". */
-private fun bossName(context: Context, key: String): String =
+/** The boss's name (the page's boss.<key>); a boss this app doesn't know yet: "Boss". Also for the battle report. */
+internal fun bossName(context: Context, key: String): String =
     BOSS_NAMES[key]?.let(context::getString) ?: context.getString(R.string.boss_unknown)
 
 private val BOSS_NAMES = mapOf(

@@ -214,6 +214,32 @@
     </plurals>
     <string name="remind_review_boss">Boss: %1$d von %2$d HP</string>
     <string name="remind_review_empty">Heute endet die Woche.</string>
+    <!-- Battle report (servers from 0.13 on): title, then one line each, only those there are -->
+    <string name="report_defeated">%1$s besiegt!</string>
+    <string name="report_holds_out">%1$s hält stand</string>
+    <string name="report_damage">Ausgeteilt %1$d · eingesteckt %2$d</string>
+    <string name="report_hp">HP %1$d/%2$d</string>
+    <string name="report_loot">Beute: %1$s</string>
+    <string name="report_xp">%1$d XP</string>
+    <string name="report_gold">%1$d Gold</string>
+    <plurals name="report_items">
+        <item quantity="one">%d Gegenstand</item>
+        <item quantity="other">%d Gegenstände</item>
+    </plurals>
+    <string name="report_level_up">Neues Level: %1$d</string>
+    <string name="report_level_lost">Level %1$d → %2$d</string>
+    <string name="report_gold_lost">%1$d Gold verloren</string>
+    <!-- Week review of the finished week (servers from 0.13 on) -->
+    <string name="review_title">Deine Woche: %1$d %%</string>
+    <plurals name="review_quests">
+        <item quantity="one">%d Quest</item>
+        <item quantity="other">%d Quests</item>
+    </plurals>
+    <plurals name="review_bosses">
+        <item quantity="one">%d Boss besiegt</item>
+        <item quantity="other">%d Bosse besiegt</item>
+    </plurals>
+    <string name="review_before">Woche davor: %1$d %%</string>
     <plurals name="remind_sticky_text">
         <item quantity="one">%d Quest heute offen</item>
         <item quantity="other">%d Quests heute offen</item>

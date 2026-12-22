@@ -217,6 +217,8 @@ the switches per kind in its ⚙); the app knows no game rule.
   A quest done meanwhile reminds no more. Offline the kept answer counts; older than 15 minutes
   nothing shows. "Battle result" shows only for a new auto battle of that day (the app remembers the
   newest event id; the first answer ever only remembers it).
+  With `last_auto_battle.report` (`data/BattleReport.kt`) it tells damage, loot, level-up or what a
+  death cost, with the boss or the fallen hero as its picture; without one (older server) one line.
 - **Restart and update:** Android forgets alarms; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` set it
   again from the kept answer and ask once soon. So does allowing exact alarms
   (`SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`).
@@ -241,7 +243,8 @@ the switches per kind in its ⚙); the app knows no game rule.
   in front of it (while the server restarts) is "failed", the plan stays and is tried again later.
 - Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
   `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
-  (done %, streak, boss HP without its name: boss names live in the page; no "later", it is news).
+  (the finished week: done %, quests, bosses, streak, the week before; from an older server the
+  running week: done %, streak, boss HP; no "later", it is news).
   Kinds the server may add later are left out.
 - **Lasting display "right now"** (`sticky`, channel quiet, `IMPORTANCE_LOW`): an ongoing notification
   with what to do next today. The server picks and orders the quests (`sticky.items`, groups and places),
