@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The app's own lock screen (draft A, "like the login"): the hero, the title, a card "Locked" with
- * UNLOCK. It lies over the game, which keeps running below (no reload after unlocking). Android's
+ * UNLOCK. It lies over the game, which rests below (no reload after unlocking). Android's
  * dialog comes up by itself when the screen shows; after cancelling it, UNLOCK asks again. Back leaves
  * the app instead of reaching the game.
  */

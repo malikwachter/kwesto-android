@@ -106,8 +106,9 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
 | `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
 | `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
-| `…/data/HabitWidget.kt` | the habit widgets: reading `habits`, the week line, which habits a widget shows, a tap's badge, the waiting taps | – |
-| `…/widget/HabitWidget.kt` | the widgets "habits" (list) and "one habit" (one button), Glance: drawing, taps, ↶, receivers | look of the widgets, how long ↶ stays (`UNDO_MS`) |
+| `…/data/HabitWidget.kt` | the habit widgets: reading `habits`, the week line, which habits a widget shows, a tap's badge, the waiting taps, a refused tap's note, a replaced game | – |
+| `…/widget/HabitWidget.kt` | the widgets "habits" (list) and "one habit" (one button), Glance: drawing, receivers | look of the widgets |
+| `…/widget/HabitTaps.kt` | what both habit widgets share: one tap and its ↶, the marks kept for a moment, the two button actions | how long ↶ stays (`UNDO_MS`) |
 | `…/widget/HabitWidgetSettings.kt` | a habit widget's choice of habits when placing or holding it | – |
 | `res/xml/habit_list_widget.xml`, `habit_button_widget.xml` | the habit widgets' sizes, choice window and description for the launcher | first size |
 | `…/ui/theme/Seals.kt` | the badges' wax seals copied from `sprites.js` (frame, crown, ribbons, tier colors, a symbol per badge) | a new badge |
@@ -389,6 +390,15 @@ kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot
   counts for its own day once sent (`"queued": true`, `day`, `tap` id, the server takes up to 3 days
   back). The row counts it already, marked "waiting"; ↶ on a waiting tap takes it out unsent. A bad
   tap sent after that day's battle counts in the limit but attacks no more.
+- **A waiting tap the server refuses** (pause day, day closed meanwhile, too old, habit deleted) is
+  kept as a note (`RefusedTap`, `Settings.tapRefusedFlow`): the widget with that habit says "A waiting
+  tap did not count" for the rest of that game day or until the next tap.
+- **The one-button widget** has no room for a line: one word below the button says why a tap doesn't
+  or didn't count ("failed", "paused", "closed", "not counted").
+- **A replaced game** (an import, also of the own backup, or a new game): every quest gets a new id.
+  `/api/widget` carries the game's id as `game` (server 0.12+); when it differs from the last one
+  (`gameReplaced`, `Reminding.gameSeen`), the widgets' choices, the waiting ticks and the waiting taps
+  go, and the widgets ask to choose again. An older server sends none: nothing happens.
 - **⚙ "App" in the page** lists them as `habits` and `habit`; a page that doesn't know the keys leaves
   them out.
 
@@ -490,12 +500,12 @@ Once a day the app saves the game with its settings (`POST /api/export` with `"s
 Optional: opening the game asks for the fingerprint, the face or the phone's PIN (`ui/lock/`, rules in `data/AppLock.kt`). Kept on the phone only (`lock_on`, `lock_after`): it guards this phone, not the account.
 
 - **Unlocking:** Android's own dialog, no extra library. Android 10+: the platform's `BiometricPrompt`, with the phone's PIN, pattern or password always allowed too (`BIOMETRIC_WEAK | DEVICE_CREDENTIAL`, on Android 10 `setDeviceCredentialAllowed`), so nobody is locked out. Below Android 10: the phone's PIN screen (`createConfirmDeviceCredentialIntent`). Permission `USE_BIOMETRIC` (normal, at install).
-- **When:** a new start of the app is locked; back from the background after "lock again after" (immediately, 1, 5, 30 min, default 1 min) too. Turning the phone or the unlock dialog itself is no leaving. The settings are read once per process (`AppLockGate.load`), so coming back decides before the game's first frame; until known, the screen stays blank.
-- **The screen** (`LockScreen`, draft A "like the login"): hero, title, card "Locked" with UNLOCK over the game, which keeps running below (taps and TalkBack don't reach it). The dialog comes up by itself; cancelled, UNLOCK asks again; back leaves the app. The login screen has no lock.
-- **Recent apps:** with the lock on, a blank card (`setRecentsScreenshotEnabled(false)`, Android 13+); screenshots in the app still work. Below Android 13 nothing is hidden.
+- **When:** a new start of the app is locked; back from the background after "lock again after" (immediately, 1, 5, 30 min, default 1 min) too. Turning the phone or the unlock dialog itself is no leaving. A screen the app opens itself (file picker for the import, export, folder picker, share sheet; `AppLockGate.openingOwnScreen`) counts as away only after 2 minutes (`OWN_SCREEN_GRACE`), so "immediately" doesn't ask twice for one import. The settings are read once per process (`AppLockGate.load`), so coming back decides before the game's first frame; until known, the screen stays blank.
+- **The screen** (`LockScreen`, draft A "like the login"): hero, title, card "Locked" with UNLOCK over the game, which rests below as in the background (`GameScreen`, `covered`): the WebView is paused (the page sees itself hidden, its battle sound stops), takes no keys and is hidden from TalkBack; taps don't reach it. The app's own dialogs (About, exact alarms, crash note) are windows of their own and wait until it is unlocked. The dialog comes up by itself; cancelled, UNLOCK asks again; back leaves the app. The login screen has no lock.
+- **Recent apps:** with the lock on, a blank card (`setRecentsScreenshotEnabled(false)`, Android 13+); screenshots in the app still work. Below Android 13 `FLAG_SECURE` blanks the card, which also blocks screenshots while the lock is on.
 - **No screen lock on the phone:** the page gets `can: false` and greys the switch; a screen lock removed later opens the app (nothing could unlock it).
 - **Widgets and notifications** stay as they are: the phone's own lock screen guards them. Opening the game from them asks to unlock.
-- **⚙ "App" in the page:** `capabilities` carries `lock: {can, on, after}`; a page before 0.12 shows no row.
+- **⚙ "App" in the page:** `capabilities` carries `lock: {can, on, after, choices}` (`choices`: the "lock again after" seconds, so the page draws the app's list); a page before 0.12 shows no row.
 
 ## Sign-up (needs a server that offers it)
 
