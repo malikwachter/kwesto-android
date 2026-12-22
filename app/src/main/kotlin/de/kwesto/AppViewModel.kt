@@ -347,15 +347,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         settings.editTaps { emptyList() }   // nor its offline habit taps
         settings.saveTapRefused(null)
         settings.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
-        // The page's stored data too: the page clears its game state on its own log out, the app's log out
-        // (error card, no server) may come without the page. That state is in the service worker's cache;
-        // whether deleteOrigin empties Cache Storage as well is not checked on a phone yet. If not, the page
-        // empties it at the next login.
+        // The page's stored data too. Its game state lies in the service worker's cache, and deleteOrigin
+        // leaves that one alone (seen on a phone): the page empties it on its own log out, and for the app's
+        // log out without the page (error card, no server) the next login does (freshLogin).
         runCatching { WebStorage.getInstance().deleteOrigin(origin) }
     }
 
+    /**
+     * The game was entered by a login in this run of the app, not by a start with a session that was still
+     * good. The game screen then throws the page's stored answers away once: they may be another account's.
+     */
+    var freshLogin = false
+        private set
+
     /** Logged in (or signed up): the cookie into the WebView's store, nothing secret kept, the game. */
     private suspend fun enterGame(origin: String, name: String, cookie: String) {
+        freshLogin = true
         // The cookie may have run out at the start (no log out seen): another account than the last one
         // must not get the last one's waiting ticks or newest day. The same account keeps them.
         val account = accountId(origin, name)

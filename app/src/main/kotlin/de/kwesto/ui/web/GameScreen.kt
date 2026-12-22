@@ -120,6 +120,7 @@ fun GameScreen(
     onJumpDone: () -> Unit,
     covered: Boolean = false,
     locked: Boolean = false,
+    freshLogin: Boolean = false,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -304,7 +305,16 @@ fun GameScreen(
             } else {
                 ""
             }
-            WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;$cacheCount", setOf(origin))
+            // After a login in the app the page's stored answers go, once per WebView (a reload without a
+            // network still needs the new ones): the page does that at its own login, which the app's login
+            // replaces. "kw-api" is the server's name for them (its core.js, forgetStored).
+            val forget = if (freshLogin) {
+                " try { if (!sessionStorage.getItem('kwestoFresh')) { sessionStorage.setItem('kwestoFresh', '1');" +
+                    " globalThis.caches?.delete('kw-api'); } } catch (e) {}"
+            } else {
+                ""
+            }
+            WebViewCompat.addDocumentStartJavaScript(webView, "globalThis.kwestoApp = $pageInfo;$forget$cacheCount", setOf(origin))
         } else {
             null
         }

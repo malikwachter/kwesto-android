@@ -143,6 +143,7 @@ private fun Screens(model: AppViewModel, screen: Screen, covered: Boolean, locke
             onJumpDone = model::onJumpDone,
             covered = covered,
             locked = locked,
+            freshLogin = model.freshLogin,
         )
     }
 }
