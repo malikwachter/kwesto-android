@@ -18,6 +18,9 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read          # every job only reads the code, unless it asks for more itself (the release job does)
+
 jobs:
   tests:
     uses: ./.github/workflows/test.yml
