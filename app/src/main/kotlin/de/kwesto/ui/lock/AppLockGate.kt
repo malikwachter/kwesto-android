@@ -15,6 +15,7 @@ import de.kwesto.R
 import de.kwesto.data.LockState
 import de.kwesto.data.Settings
 import de.kwesto.data.lockAfterOf
+import de.kwesto.data.OWN_SCREEN_OPENS_MS
 import de.kwesto.data.lockedAgain
 import de.kwesto.data.lockedAtStart
 import kotlinx.coroutines.CompletableDeferred
@@ -35,12 +36,16 @@ object AppLockGate {
     val locked: StateFlow<Boolean?> = _locked
 
     private val _on = MutableStateFlow(false)
-    /** The lock is on: MainActivity hides the game in the recent apps then (Android 13+). */
+    /** The lock is on: MainActivity hides the game in the recent apps then. */
     val on: StateFlow<Boolean> = _on
 
     private var after = 0
     private var loaded = false
     private var stoppedAt: Long? = null
+    private var stoppedForOwn = false
+
+    /** When the app last opened a screen of its own (elapsedRealtime), see [openingOwnScreen]. */
+    @Volatile private var ownScreenAt: Long? = null
 
     /** Android's unlock dialog is up: the game "leaving" for it is no leaving. */
     @Volatile private var prompting = false
@@ -66,14 +71,26 @@ object AppLockGate {
     fun started(context: Context) {
         if (!loaded) return   // the start itself: load() decides
         val can = canLock(context)
-        if (lockedAgain(_on.value && can, after, stoppedAt, SystemClock.elapsedRealtime())) _locked.value = true
+        if (lockedAgain(_on.value && can, after, stoppedAt, SystemClock.elapsedRealtime(), stoppedForOwn)) _locked.value = true
         if (!_on.value || !can) _locked.value = false   // a screen lock removed meanwhile: nothing could unlock
         stoppedAt = null
     }
 
     /** The game went to the background (not for its own unlock dialog). */
     fun stopped() {
-        if (!prompting) stoppedAt = SystemClock.elapsedRealtime()
+        if (prompting) return
+        val now = SystemClock.elapsedRealtime()
+        stoppedAt = now
+        stoppedForOwn = ownScreenAt?.let { now - it < OWN_SCREEN_OPENS_MS } == true
+        ownScreenAt = null
+    }
+
+    /**
+     * The app is about to open a screen of its own over the game (file picker, folder picker, share
+     * sheet): the leaving that follows gets the grace time (data/AppLock.kt lockedAgain).
+     */
+    fun openingOwnScreen() {
+        ownScreenAt = SystemClock.elapsedRealtime()
     }
 
     /** Asks Android's dialog; unlocked on success. Cancelled: stays locked, the button asks again. */

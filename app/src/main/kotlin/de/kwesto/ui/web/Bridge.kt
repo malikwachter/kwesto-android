@@ -136,7 +136,10 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
                 message.optString("key"), message.optInt("step"), message.optString("day"), message.optInt("tier"),
             )
             val share = withContext(Dispatchers.Default) { runCatching { BadgeShare.intent(context, badge) }.getOrNull() }
-            share?.let { runCatching { context.startActivity(it) } }
+            share?.let {
+                AppLockGate.openingOwnScreen()
+                runCatching { context.startActivity(it) }
+            }
         }
         "download" -> runCatching {
             PendingDownload(

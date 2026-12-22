@@ -36,4 +36,20 @@ class AppLockTest {
         assertEquals(Triple(false, false, 60), fields(LockState(can = false, on = true)))
         assertEquals(Triple(true, true, 300), fields(LockState(can = true, on = true, after = 300)))
     }
+
+    @Test
+    fun anOwnScreenGetsAGraceTime() {
+        // "Immediately": back from the file picker within two minutes asks nothing, later it does.
+        assertFalse(lockedAgain(on = true, after = 0, stoppedAt = 0, now = 119_999, ownScreen = true))
+        assertTrue(lockedAgain(on = true, after = 0, stoppedAt = 0, now = 120_000, ownScreen = true))
+        // A longer chosen time stays as it is.
+        assertFalse(lockedAgain(on = true, after = 300, stoppedAt = 0, now = 299_999, ownScreen = true))
+        assertTrue(lockedAgain(on = true, after = 300, stoppedAt = 0, now = 300_000, ownScreen = true))
+    }
+
+    @Test
+    fun thePageGetsTheChoices() {
+        val json = LockState(can = true, on = true, after = 60).json()
+        assertEquals(LOCK_AFTER_CHOICES, List(json.getJSONArray("choices").length()) { json.getJSONArray("choices").getInt(it) })
+    }
 }

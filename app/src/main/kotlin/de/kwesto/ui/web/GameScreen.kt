@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -60,6 +61,7 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -82,6 +84,7 @@ import de.kwesto.data.reach
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.about.AboutDialog
+import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
@@ -102,6 +105,8 @@ internal class PendingDownload(val name: String, val bytes: ByteArray)
  * The game: the server's own page in a WebView, logged in with the cookie the native login stored.
  * The app adds what a browser tab would do itself: links to other sites open in the browser,
  * files can be picked (import) and saved (export), the back button goes back in the page.
+ * [covered]: the app lock's screen lies over the game (MainActivity). The page then rests as in the
+ * background, takes no keys and is hidden from TalkBack, and the app's own dialogs wait.
  */
 @Composable
 fun GameScreen(
@@ -112,6 +117,7 @@ fun GameScreen(
     onScheme: (String) -> Unit,
     jump: Jump?,
     onJumpDone: () -> Unit,
+    covered: Boolean = false,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -213,8 +219,9 @@ fun GameScreen(
         }
     }
 
-    // What the page's messages may change here (Bridge.kt). Built once with the WebView, like its other callbacks.
-    val host = BridgeHost(
+    // What the page's messages may change here (Bridge.kt). Built once: everything it holds is remembered
+    // itself or reads the newest value when called.
+    val host = remember { BridgeHost(
         context = context,
         activity = activity,
         scope = scope,
@@ -227,15 +234,19 @@ fun GameScreen(
         tellCapabilities = ::tellCapabilities,
         // Only called inside Bridge.kt's SDK check; lint wants the check right around the permission.
         askNotify = { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) },
-        pickBackupFolder = { runCatching { pickBackupFolder.launch(null) } },   // a phone without a folder picker: nothing
+        pickBackupFolder = {
+            AppLockGate.openingOwnScreen()
+            runCatching { pickBackupFolder.launch(null) }   // a phone without a folder picker: nothing
+        },
         onKeepAwake = { awakeUntil = it },
         onPageOpen = { pageOpen = it },
         onPageColor = { pageColor = it },
         onDownload = {
             pending = it
+            AppLockGate.openingOwnScreen()
             saveFile.launch(it.name)
         },
-    )
+    ) }
 
     val webView = remember(origin, generation) {
         createWebView(
@@ -270,6 +281,7 @@ fun GameScreen(
             onFileChooser = { callback, types ->
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
+                AppLockGate.openingOwnScreen()
                 pickFile.launch(types)
             },
         )
@@ -303,6 +315,25 @@ fun GameScreen(
         onDispose { webView.destroy() }
     }
 
+    // Under the app lock the page rests as in the background: it sees itself hidden (its battle sound
+    // stops, its animations wait) and fetches the game anew once unlocked. The cover only hides it
+    // from the eye, so here it also loses the keyboard (a focused button would still take Enter) and
+    // TalkBack (a WebView brings its own accessibility tree).
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(webView, covered) {
+        webView.importantForAccessibility =
+            if (covered) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        webView.isFocusable = !covered
+        webView.isFocusableInTouchMode = !covered
+        if (covered) {
+            webView.clearFocus()
+            if (!rendererStopped) webView.onPause()
+        } else if (!rendererStopped && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            webView.onResume()
+        }
+        onDispose {}
+    }
+
     // The answer goes into the shown page; an older server has no kwestoAppCapabilities, nothing happens.
     capabilities.call = {
         scope.launch {
@@ -334,7 +365,7 @@ fun GameScreen(
         Reminding.soon(context)
         if (!rendererStopped) {
             webView.resumeTimers()
-            webView.onResume()
+            if (!covered) webView.onResume()   // under the lock the page stays at rest, see below
         }
         // Back from Android's settings, the permission may have changed: ⚙ "App" shows it, unasked.
         tellCapabilities()
@@ -390,8 +421,9 @@ fun GameScreen(
                 }
             }
         }
-        if (about) AboutDialog(onDismiss = { about = false })
-        if (askExact) ExactAlarmDialog(onDone = { askExact = false })
+        // Dialogs are windows of their own and would lie above the lock screen: they wait below it.
+        if (about && !covered) AboutDialog(onDismiss = { about = false })
+        if (askExact && !covered) ExactAlarmDialog(onDone = { askExact = false })
         if (connection.noGame || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
@@ -547,6 +579,3 @@ internal fun openOutside(context: Context, url: Uri) {
 }
 
 internal fun toast(context: Context, text: Int) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-
-/** The texts in a list from the page; missing (an older server): an empty list. */
-

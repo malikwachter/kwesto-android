@@ -1,5 +1,6 @@
 package de.kwesto.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -23,16 +24,26 @@ fun lockAfterOf(seconds: Int?): Int = seconds?.takeIf { it in LOCK_AFTER_CHOICES
  * fingerprint); without one there is nothing to unlock with, so the page greys the switch.
  */
 data class LockState(val can: Boolean, val on: Boolean, val after: Int = LOCK_AFTER_DEFAULT) {
+    /** [LOCK_AFTER_CHOICES] go along as "choices", so the page draws the app's list instead of keeping its own. */
     fun json(): JSONObject = JSONObject().put("can", can).put("on", on && can).put("after", after)
+        .put("choices", JSONArray(LOCK_AFTER_CHOICES))
 }
 
 /**
  * Back in front: locked again? Only if the lock is on and the game was in the background (left at
  * [stoppedAt], elapsedRealtime) for [after] seconds or more. Null: it never left, e.g. the phone
- * turned, or Android's unlock dialog itself.
+ * turned, or Android's unlock dialog itself. [ownScreen]: it left for a screen the app opened itself
+ * (file picker, folder picker, share sheet); that counts as away only after [OWN_SCREEN_GRACE], so
+ * "immediately" doesn't ask twice for one import, but a phone left lying in the picker still locks.
  */
-fun lockedAgain(on: Boolean, after: Int, stoppedAt: Long?, now: Long): Boolean =
-    on && stoppedAt != null && now - stoppedAt >= after * 1000L
+fun lockedAgain(on: Boolean, after: Int, stoppedAt: Long?, now: Long, ownScreen: Boolean = false): Boolean =
+    on && stoppedAt != null && now - stoppedAt >= (if (ownScreen) maxOf(after, OWN_SCREEN_GRACE) else after) * 1000L
+
+/** Seconds a screen the app opened itself may take before coming back asks to unlock. */
+const val OWN_SCREEN_GRACE = 120
+
+/** A screen the app opens is in front within moments; a "leaving" later than this is the player's own. */
+const val OWN_SCREEN_OPENS_MS = 5_000L
 
 /**
  * Locked at the start of the app? With the lock on, yes: a new process knows of no unlock. A screen

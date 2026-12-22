@@ -3,6 +3,7 @@ package de.kwesto
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -37,10 +38,18 @@ class MainActivity : ComponentActivity() {
         AppLockGate.unlocker = Unlocker(this)
         lifecycleScope.launch {
             AppLockGate.load(applicationContext)
-            // With the lock on, the recent apps show a blank card instead of the game (Android 13+);
-            // screenshots inside the app keep working (unlike FLAG_SECURE).
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                AppLockGate.on.collect { setRecentsScreenshotEnabled(!it) }
+            // With the lock on, the recent apps show a blank card instead of the game. Android 13+ has a
+            // switch for just that, screenshots inside the app keep working. Below, only FLAG_SECURE
+            // blanks the card, which also blocks screenshots while the lock is on: the lock's promise
+            // counts more.
+            AppLockGate.on.collect { on ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setRecentsScreenshotEnabled(!on)
+                } else if (on) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
             }
         }
         // Started by a shortcut or a share. Not again after turning the phone (savedInstanceState):
@@ -82,14 +91,15 @@ class MainActivity : ComponentActivity() {
 private fun App(model: AppViewModel) {
     val screen by model.screen.collectAsStateWithLifecycle()
     val crash by model.crash.collectAsStateWithLifecycle()
-    // Above whichever screen shows: after a crash the app asks once, then plays on as usual.
-    crash?.let { CrashDialog(it, onDone = model::onCrashSeen) }
     val locked by AppLockGate.locked.collectAsStateWithLifecycle()
-    // The app lock (ui/lock/) lies over the game, which keeps running below. Null: not known yet, blank.
-    // The login has nothing to guard.
+    // The app lock (ui/lock/) lies over the game, which rests below (GameScreen, `covered`). Null: not
+    // known yet, blank. The login has nothing to guard.
     val covered = locked != false && screen != Screen.Login
+    // Above whichever screen shows: after a crash the app asks once, then plays on as usual. A dialog is
+    // a window of its own and would lie above the lock screen, so it waits until the game is unlocked.
+    if (!covered) crash?.let { CrashDialog(it, onDone = model::onCrashSeen) }
     Box(Modifier.fillMaxSize()) {
-        Box(if (covered) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) { Screens(model, screen) }
+        Box(if (covered) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) { Screens(model, screen, covered) }
         when {
             !covered -> {}
             locked == true -> LockScreen()
@@ -99,7 +109,7 @@ private fun App(model: AppViewModel) {
 }
 
 @Composable
-private fun Screens(model: AppViewModel, screen: Screen) {
+private fun Screens(model: AppViewModel, screen: Screen, covered: Boolean) {
     val login by model.login.collectAsStateWithLifecycle()
     val news by model.news.collectAsStateWithLifecycle()
     val jump by model.jump.collectAsStateWithLifecycle()
@@ -131,6 +141,7 @@ private fun Screens(model: AppViewModel, screen: Screen) {
             onScheme = model::onScheme,
             jump = jump,
             onJumpDone = model::onJumpDone,
+            covered = covered,
         )
     }
 }
