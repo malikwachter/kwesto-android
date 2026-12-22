@@ -159,10 +159,11 @@ private fun ChooseDialog(habits: List<HabitItem>?, start: List<Long>, single: Bo
                     }
                 }
             }
-            // In the game's order, whatever order they were ticked in.
+            // In the game's order, whatever order they were ticked in. Without a list (offline, logged
+            // out) nothing was chosen here: Done only closes, the widget keeps the choice it had.
             PixelButton(
                 stringResource(R.string.hero_settings_done),
-                { onDone(habits.orEmpty().map { it.id }.filter { it in chosen }) },
+                { if (habits == null) onCancel() else onDone(habits.map { it.id }.filter { it in chosen }) },
                 Modifier.fillMaxWidth(),
             )
         }
