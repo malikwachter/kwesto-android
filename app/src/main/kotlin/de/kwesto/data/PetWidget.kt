@@ -61,11 +61,10 @@ const val PET_TAP_MS = 1_000L
 /**
  * By itself (M1) the pet blinks twice every four seconds, in hard steps; asleep or sad it stays still,
  * so does the egg. [tapped] (T2): it hops with hearts, like in the game. A sad one only stirs, like
- * there; the egg wobbles.
+ * there; the egg wobbles. Hearts only come with a tap, a pleased pet has none standing above it.
  */
 fun petMotion(mood: PetMood, egg: Boolean, tapped: Boolean): PetMotion {
-    val hearts = if (mood == PetMood.PLEASED && !egg) 0 else null
-    val still = PetFrame(eyesClosed = mood == PetMood.ASLEEP && !egg, hearts = hearts)
+    val still = PetFrame(eyesClosed = mood == PetMood.ASLEEP && !egg)
     if (tapped) {
         val steps = if (egg || mood == PetMood.SAD) {
             listOf(PetFrame(side = -1), PetFrame(), PetFrame(side = 1))
@@ -73,7 +72,7 @@ fun petMotion(mood: PetMood, egg: Boolean, tapped: Boolean): PetMotion {
             listOf(PetFrame(up = 1, hearts = 0), PetFrame(hearts = 1), PetFrame(up = 1, hearts = 1), PetFrame(hearts = 2), PetFrame(hearts = 2))
         }
         // Standing still for long enough that the hop doesn't begin again before the widget is redrawn.
-        return PetMotion(steps + List(20) { PetFrame(hearts = hearts) }, 120)
+        return PetMotion(steps + List(20) { PetFrame() }, 120)
     }
     if (egg || mood == PetMood.ASLEEP || mood == PetMood.SAD) return PetMotion(listOf(still), 0)
     val shut = still.copy(eyesClosed = true)

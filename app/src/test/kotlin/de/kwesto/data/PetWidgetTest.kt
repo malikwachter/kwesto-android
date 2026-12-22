@@ -65,6 +65,14 @@ class PetWidgetTest {
     }
 
     @Test
+    fun heartsOnlyComeWithATapAndGoAgain() {
+        PetMood.entries.forEach { mood ->
+            assertTrue(petMotion(mood, egg = false, tapped = false).frames.all { it.hearts == null })
+            assertEquals(null, petMotion(mood, egg = false, tapped = true).frames.last().hearts)
+        }
+    }
+
+    @Test
     fun aTapHopsOnceASadOneOnlyStirs() {
         val hop = petMotion(PetMood.HAPPY, egg = false, tapped = true)
         assertEquals(2, hop.frames.count { it.up > 0 })

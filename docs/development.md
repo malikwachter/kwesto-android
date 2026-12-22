@@ -382,6 +382,7 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
   through `AndroidRemoteViews`): the launcher turns the pictures of `petMotion` over by itself, only
   while the home screen shows, without the app running. A launcher that doesn't: the pet stands still.
 - **Taps:** the pet hops with hearts (a sad one only stirs, the egg wobbles), its name opens the game.
+  Hearts only come with a tap; being pleased shows no standing ones, it only keeps the pet awake at night.
 - **⚙ "App" in the page** gets it as `pet`; a page that doesn't know the key leaves it out.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
