@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import de.kwesto.data.ERROR_OTHER_GAME
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.QueueSend
 import de.kwesto.data.QueuedCheck
@@ -105,31 +106,44 @@ object CheckQueueing {
         val cookie = runCatching { SessionCookie.header(origin) }.getOrNull()
             ?: return 0.also { Reminding.debug("queue: no login cookie") }
         val server = KwestoServer(appUserAgent(context))
+        // The game everything waiting was made in: the last one the app saw (a replaced game empties the
+        // queues, Reminding.gameSeen). The server refuses what belongs to another game (server 0.12+).
+        val game = settings.game()
         var answered = 0
         var reached = true
         for (check in queue) {
-            val result = server.queuedCheck(origin, cookie, check)
+            val result = server.queuedCheck(origin, cookie, check, game)
             Reminding.debug("queue: answer ${(result as? QueueSend.Refused)?.error ?: result}")
             if (result == QueueSend.NoServer) { reached = false; break }
             settings.editQueue { list -> list - check }
             sent.tryEmit(check to result)
             answered++
+            if (otherGame(result)) return@withLock answered.also { otherGame(context, settings) }
         }
         // A refused tap (too old, a pause day, the habit deleted) is dropped, and the habit widgets say so:
         // its "waiting" was shown as coming, so it must not just vanish.
         for (tap in taps.takeIf { reached }.orEmpty()) {
-            val result = server.queuedTap(origin, cookie, tap)
+            val result = server.queuedTap(origin, cookie, tap, game)
             Reminding.debug("queue: tap answer ${(result as? QueueSend.Refused)?.error ?: result}")
             if (result == QueueSend.NoServer) break
             settings.editTaps { list -> list.filter { it.id != tap.id } }
+            answered++
+            if (otherGame(result)) return@withLock answered.also { otherGame(context, settings) }
             if (result is QueueSend.Refused) {
                 val today = settings.countDayNow(settings.loadReminders(), System.currentTimeMillis())
                 settings.saveTapRefused(RefusedTap(tap.quest, today, result.error))
             }
-            answered++
         }
         if (answered > 0) Reminding.soon(context)   // the lists and the lasting notification change
         answered
+    }
+
+    private fun otherGame(result: QueueSend) = (result as? QueueSend.Refused)?.error == ERROR_OTHER_GAME
+
+    /** The server has another game than the waiting ones were made in: none of them means anything there. */
+    private suspend fun otherGame(context: Context, settings: Settings) {
+        Reminding.forgetGame(context, settings)
+        Reminding.soon(context)   // the new game's id, the widgets' new lists
     }
 
     /** Anything waiting? Then WorkManager sends it as soon as there is a network. */

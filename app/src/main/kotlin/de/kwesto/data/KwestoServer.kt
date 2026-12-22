@@ -256,9 +256,11 @@ class KwestoServer(private val userAgent: String) {
      * Sends a tick that waited offline (server 0.10+): it counts for its own [day]. The server's no
      * (day too old, a kind that can't wait, …) comes back as its key; no answer or no login: try later.
      */
-    suspend fun queuedCheck(origin: String, cookie: String, check: QueuedCheck): QueueSend = withContext(Dispatchers.IO) {
+    suspend fun queuedCheck(origin: String, cookie: String, check: QueuedCheck, game: String? = null): QueueSend = withContext(Dispatchers.IO) {
         try {
-            val body = JSONObject().put("done", true).put("day", check.day).put("queued", true).toString()
+            // [game]: the game it was ticked in, so a server with another game by now refuses it (ERROR_OTHER_GAME).
+            val body = JSONObject().put("done", true).put("day", check.day).put("queued", true)
+                .apply { game?.let { put("game", it) } }.toString()
             val response = request("$origin/api/quests/${check.quest}/check", body = body, cookie = cookie, quick = true)
             when {
                 response.status == 200 -> QueueSend.Counted
@@ -295,9 +297,10 @@ class KwestoServer(private val userAgent: String) {
     }
 
     /** Sends a tap that waited offline (server 0.12+): it counts for its own day, its id only once. */
-    suspend fun queuedTap(origin: String, cookie: String, tap: QueuedTap): QueueSend = withContext(Dispatchers.IO) {
+    suspend fun queuedTap(origin: String, cookie: String, tap: QueuedTap, game: String? = null): QueueSend = withContext(Dispatchers.IO) {
         try {
-            val body = JSONObject().put("queued", true).put("day", tap.day).put("tap", tap.id).toString()
+            val body = JSONObject().put("queued", true).put("day", tap.day).put("tap", tap.id)
+                .apply { game?.let { put("game", it) } }.toString()
             val response = request("$origin/api/quests/${tap.quest}/tap", body = body, cookie = cookie, quick = true)
             when {
                 response.status == 200 -> QueueSend.Counted

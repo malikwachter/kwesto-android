@@ -398,7 +398,11 @@ kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot
 - **A replaced game** (an import, also of the own backup, or a new game): every quest gets a new id.
   `/api/widget` carries the game's id as `game` (server 0.12+); when it differs from the last one
   (`gameReplaced`, `Reminding.gameSeen`), the widgets' choices, the waiting ticks and the waiting taps
-  go, and the widgets ask to choose again. An older server sends none: nothing happens.
+  go, and the widgets ask to choose again. An older server sends none: nothing happens. The id is
+  read before anything waiting is sent (`Reminding.fetch`), and every waiting tick and tap carries the
+  id of the game it was made in (`"game"`); a server that has another game by now refuses it with
+  `error.other_game`, and the app then forgets the same things (`Reminding.forgetGame`). That covers
+  the sends that ask no `/api/widget` first (WorkManager, the page's "server is back").
 - **⚙ "App" in the page** lists them as `habits` and `habit`; a page that doesn't know the keys leaves
   them out.
 

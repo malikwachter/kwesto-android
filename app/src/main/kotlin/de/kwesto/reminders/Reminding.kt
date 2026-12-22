@@ -25,6 +25,7 @@ import de.kwesto.data.Settings
 import de.kwesto.data.dayClock
 import de.kwesto.data.dueNow
 import de.kwesto.data.encounterStep
+import de.kwesto.data.gameOf
 import de.kwesto.data.gameReplaced
 import de.kwesto.data.goalStep
 import de.kwesto.data.keepShown
@@ -43,6 +44,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -204,7 +206,6 @@ object Reminding {
                 val answer = parseReminders(fetch.text, now) ?: return true.also { debug("answer unreadable") }
                 debug("plan: " + answer.reminders.joinToString(", ") { "${it.kind} ${clock(it.time)}" }.ifEmpty { "nothing" })
                 val kept = settings.loadReminders()
-                gameSeen(context, settings, answer)
                 dayClock(fetch.text, now)?.let { settings.saveNewestDay(it.day) }   // offline ticks: no earlier day after this
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
@@ -229,16 +230,19 @@ object Reminding {
      * Another game than last time (an import, a new game; data/HabitWidget.kt gameReplaced): what the
      * phone keeps by quest id goes, before a widget can tap or a queue can send the wrong quest.
      */
-    private suspend fun gameSeen(context: Context, settings: Settings, answer: ReminderAnswer) {
-        val game = answer.game ?: return
-        if (gameReplaced(settings.game(), game)) {
-            debug("another game: the habit widgets' choices and the waiting ticks and taps go")
-            settings.editQueue { emptyList() }
-            settings.editTaps { emptyList() }
-            settings.saveTapRefused(null)
-            HabitWidgets.forgetChoices(context)
-        }
+    private suspend fun gameSeen(context: Context, settings: Settings, game: String?) {
+        if (game == null) return
+        if (gameReplaced(settings.game(), game)) forgetGame(context, settings)
         settings.saveGame(game)
+    }
+
+    /** What the phone keeps by quest id, gone: the habit widgets' choices, the waiting ticks and taps. */
+    internal suspend fun forgetGame(context: Context, settings: Settings) {
+        debug("another game: the habit widgets' choices and the waiting ticks and taps go")
+        settings.editQueue { emptyList() }
+        settings.editTaps { emptyList() }
+        settings.saveTapRefused(null)
+        HabitWidgets.forgetChoices(context)
     }
 
     /** The alarm went off: what is still true now is shown, then the alarm for the next time. */
@@ -258,7 +262,6 @@ object Reminding {
         val fetch = withTimeoutOrNull(ALARM_WAIT) { asking.await() } ?: ReminderFetch.Failed
         if (fetch == ReminderFetch.LoggedOut || fetch == ReminderFetch.Unsupported) return stop(context)
         val fresh = (fetch as? ReminderFetch.Ok)?.let { parseReminders(it.text, now) }
-        fresh?.let { gameSeen(context, settings, it) }
         val due = dueNow(keptAnswer, fresh, now, kept.shown, kept.seenBattle)
         debug("ALARM went off: shows " + (due + laterNow).joinToString(", ") { it.kind }.ifEmpty { "nothing (done meanwhile?)" } +
             (if (fresh == null) ", server not reached: kept plan" else "") +
@@ -366,6 +369,8 @@ object Reminding {
                 ReminderFetch.Failed -> "not reached"
             },
         )
+        // First the game's id: what waits for a game that was replaced meanwhile must not be sent at all.
+        if (result is ReminderFetch.Ok) gameSeen(context, settings, runCatching { gameOf(JSONObject(result.text)) }.getOrNull())
         // The server answers: waiting offline ticks go now, not only when WorkManager tries again (after
         // a network came back its first try often finds no name lookup yet, the next one is a minute later).
         if (result is ReminderFetch.Ok && CheckQueueing.waiting(context)) CheckQueueing.send(context)

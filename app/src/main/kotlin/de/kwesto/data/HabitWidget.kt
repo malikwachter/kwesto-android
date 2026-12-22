@@ -133,3 +133,12 @@ fun refusedFromJson(text: String?): RefusedTap? = runCatching {
  * nothing is replaced then.
  */
 fun gameReplaced(known: String?, now: String?): Boolean = known != null && now != null && known != now
+
+/** The game's id in the server's answer (`game`, servers from 0.12 on), null = none sent. */
+fun gameOf(json: JSONObject): String? = if (json.isNull("game")) null else json.optString("game").takeIf { it.isNotEmpty() }
+
+/**
+ * A waiting tick or tap carries the game's id it was made in (`game`); a server that knows another
+ * game by now refuses it with this error instead of counting it for whatever quest has that id today.
+ */
+const val ERROR_OTHER_GAME = "error.other_game"

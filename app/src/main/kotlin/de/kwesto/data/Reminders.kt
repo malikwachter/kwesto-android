@@ -141,7 +141,7 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     // The habit widgets too: a new day starts every habit at 0 taps.
     val dayChangeWake = if (paused || phase != null || hero != null || habits != null) clock?.until else null
     // The game's id (servers from 0.12 on): new after an import or a new game, see [gameReplaced].
-    val game = if (json.isNull("game")) null else json.optString("game").takeIf { it.isNotEmpty() }
+    val game = gameOf(json)
     ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits, game)
 }.getOrNull()
 
