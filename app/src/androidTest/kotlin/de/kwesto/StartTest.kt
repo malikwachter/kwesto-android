@@ -1,7 +1,5 @@
 package de.kwesto
 
-import android.view.View
-import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -81,8 +79,6 @@ class StartTest : DeviceTest() {
 
     /** Runs [what] with the page's view, on the main thread as Android wants it. */
     private fun onPage(what: (WebView) -> Unit) {
-        fun all(view: View): Sequence<View> =
-            sequenceOf(view) + if (view is ViewGroup) (0 until view.childCount).asSequence().flatMap { all(view.getChildAt(it)) } else emptySequence()
         val open = activities()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             open.flatMap { all(it.window.decorView) }.filterIsInstance<WebView>().firstOrNull()?.let(what)

@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -18,6 +20,7 @@ import androidx.test.uiautomator.Until
 import androidx.work.WorkManager
 import de.kwesto.data.KeptReminders
 import de.kwesto.data.Settings
+import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.ui.web.SessionCookie
@@ -73,8 +76,8 @@ abstract class DeviceTest {
         withContext(Dispatchers.Main) { CookieManager.getInstance().removeAllCookies(null) }
         Reminding.stop(context)
         // Only the app's own question to the server: the widgets' drawing runs in WorkManager too.
-        WorkManager.getInstance(context).cancelUniqueWork("reminders-soon")
-        WorkManager.getInstance(context).cancelUniqueWork("check-queue")
+        WorkManager.getInstance(context).cancelUniqueWork(Reminding.WORK_SOON)
+        WorkManager.getInstance(context).cancelUniqueWork(CheckQueueing.WORK)
         settings.saveReminders(KeptReminders(null, 0, emptySet(), null))
         settings.saveExactAsked()   // the app's own question about exact alarms
         settings.saveNotifyAsked()
@@ -129,6 +132,10 @@ abstract class DeviceTest {
         }
         return open
     }
+
+    /** [view] and everything inside it. */
+    protected fun all(view: View): List<View> =
+        listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { all(view.getChildAt(it)) } else emptyList()
 
     protected fun text(id: Int, vararg values: Any): String = context.getString(id, *values)
 

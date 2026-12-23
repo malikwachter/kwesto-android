@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 
 /** The habit widgets: tapping, tapping without a server, and what becomes of the waiting taps. */
 @RunWith(AndroidJUnit4::class)
-class HabitWidgetsTest : WidgetTest() {
+class HabitWidgetsTest : WidgetHostTest() {
     private val count = text(R.string.habits_count, PracticeServer.HABIT_TITLE)
     private val undo = text(R.string.habits_undo, PracticeServer.HABIT_TITLE)
 

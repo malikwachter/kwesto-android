@@ -130,7 +130,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
-| `app/src/androidTest/` | device tests: `DeviceTest.kt` (what all of them need), `PracticeServer.kt` (the stand-in server), one file per topic | a screen, notification or widget changes |
+| `app/src/androidTest/` | device tests: `DeviceTest.kt` (what all of them need), `WidgetHostTest.kt` (the same for widgets), `PracticeServer.kt` (the stand-in server), one file per topic | a screen, notification or widget changes |
 | `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
 | `.github/workflows/` | tests on every push, release on every version tag or by hand | CI and releases |

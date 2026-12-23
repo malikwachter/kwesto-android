@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 
 /** The widgets that show something: hero, pet and boss. The habit widgets are in HabitWidgetsTest. */
 @RunWith(AndroidJUnit4::class)
-class WidgetsTest : WidgetTest() {
+class WidgetsTest : WidgetHostTest() {
     private fun answer(json: String) {
         logInQuietly()
         server.widget = json

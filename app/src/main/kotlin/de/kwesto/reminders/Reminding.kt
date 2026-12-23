@@ -67,7 +67,7 @@ object Reminding {
     private const val WORK = "reminders"
     private const val HOURS_BETWEEN = 3L   // the server looks 36 hours ahead: plenty of room for a missed one
     private const val ALARM_WAIT = 6_000L  // an alarm's receiver has 10 seconds in all
-    private const val WORK_SOON = "reminders-soon"
+    internal const val WORK_SOON = "reminders-soon"
     private const val WINDOW = 10 * 60_000L   // without exact alarms; Android makes shorter windows 10 minutes anyway
     private const val SEEN_WAIT = 3_000L   // "seen" after the badge notification, still inside the alarm's 10 seconds
 

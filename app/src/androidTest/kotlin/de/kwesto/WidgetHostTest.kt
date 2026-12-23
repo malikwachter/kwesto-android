@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -18,7 +17,7 @@ import org.junit.Before
  * places a widget, reads what Android delivers and taps on it. So it works with any launcher and leaves
  * the emulator's home screen alone.
  */
-abstract class WidgetTest : DeviceTest() {
+abstract class WidgetHostTest : DeviceTest() {
     private lateinit var host: AppWidgetHost
     protected val main = InstrumentationRegistry.getInstrumentation()::runOnMainSync
 
@@ -57,9 +56,6 @@ abstract class WidgetTest : DeviceTest() {
         }
         return view
     }
-
-    protected fun all(view: View): List<View> =
-        listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { all(view.getChildAt(it)) } else emptyList()
 
     /** Waits until the widget says all of [words], and gives back the part with the first of them. */
     protected fun AppWidgetHostView.says(vararg words: String): View {
