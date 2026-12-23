@@ -102,6 +102,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _scheme = MutableStateFlow<String?>(null)
     val scheme: StateFlow<String?> = _scheme.asStateFlow()
 
+    /** The saved scheme has been read (there may be none yet): from then on the first picture has the right colors. */
+    var schemeRead = false
+        private set
+
     /** The page said which scheme it shows: use it now and keep it for the next start. */
     fun onScheme(id: String) {
         val known = schemeOrDefault(id)
@@ -141,6 +145,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val saved = settings.load()
             // A scheme the page sent before this start finished wins over the saved one.
             if (_scheme.value == null) _scheme.value = settings.loadScheme()?.let(::schemeOrDefault)
+            schemeRead = true
             loadNews(saved.newsSeen)
             val origin = saved.origin
             when {

@@ -74,7 +74,7 @@
             android:name=".NewQuestTile"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_monochrome"
+            android:icon="@drawable/ic_new_quest"
             android:label="@string/shortcut_new"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

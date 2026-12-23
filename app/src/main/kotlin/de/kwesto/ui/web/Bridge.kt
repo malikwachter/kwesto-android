@@ -50,6 +50,7 @@ internal class BridgeHost(
     val pickBackupFolder: () -> Unit,
     val onKeepAwake: (Long) -> Unit,
     val onPageOpen: (Boolean) -> Unit,
+    val onPageShown: () -> Unit,
     val onPageColor: (Color) -> Unit,
     val onDownload: (PendingDownload) -> Unit,
 )
@@ -128,6 +129,7 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
             scope.launch { CheckQueueing.add(context, check.quest, check.day) }
         }
         "open" -> host.onPageOpen(message.optBoolean("open"))
+        "shown" -> host.onPageShown()
         "pull" -> host.pullGate.ok = message.optBoolean("ok", true)
         "theme-color" -> parseColor(message.optString("color"))?.let(host.onPageColor)
         // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.

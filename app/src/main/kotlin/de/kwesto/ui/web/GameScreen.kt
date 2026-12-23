@@ -74,6 +74,7 @@ import de.kwesto.backup.FolderBackups
 import de.kwesto.data.Jump
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
+import de.kwesto.data.START_MAX_AFTER_LOAD_MS
 import de.kwesto.data.Settings
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.pageInfo
@@ -118,6 +119,7 @@ fun GameScreen(
     onScheme: (String) -> Unit,
     jump: Jump?,
     onJumpDone: () -> Unit,
+    onShown: () -> Unit,
     covered: Boolean = false,
     locked: Boolean = false,
     freshLogin: Boolean = false,
@@ -128,6 +130,7 @@ fun GameScreen(
     val currentOnNewsSeen by rememberUpdatedState(onNewsSeen)
     val currentOnScheme by rememberUpdatedState(onScheme)
     val currentOnJumpDone by rememberUpdatedState(onJumpDone)
+    val currentOnShown by rememberUpdatedState(onShown)
 
     // The page's background (its theme-color), behind the status and navigation bar.
     val night = Kwesto.colors.night
@@ -144,6 +147,9 @@ fun GameScreen(
     var rendererStopped by remember { mutableStateOf(false) }
     // Can the server be reached, did the page load? Not: the offline bar or the error card shows (Reconnect.kt).
     val connection = remember { Connection() }
+    // For the start screen above (ui/start/StartHero.kt): the page has loaded, and it has drawn the game ("shown").
+    var pageLoaded by remember { mutableStateOf(false) }
+    var pageShown by remember { mutableStateOf(false) }
     // A pause day: the gold bar shows (data/PauseDay.kt), from the kept /api/widget answer. It goes at
     // the day change by itself (pauseTick), even before the next answer comes.
     val kept by remember { Settings(context).remindersFlow() }.collectAsState(initial = null)
@@ -243,6 +249,7 @@ fun GameScreen(
         },
         onKeepAwake = { awakeUntil = it },
         onPageOpen = { pageOpen = it },
+        onPageShown = { pageShown = true },
         onPageColor = { pageColor = it },
         onDownload = {
             pending = it
@@ -260,7 +267,10 @@ fun GameScreen(
             },
             onHistoryChange = { canGoBack = it },
             onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
-            onPageDone = { refreshDone.call() },
+            onPageDone = {
+                refreshDone.call()
+                pageLoaded = true
+            },
             // The ticks still waiting in the app get their "waiting for sync" mark back (a reopened app,
             // a reload): the page keeps those marks only in memory.
             onGamePage = { view ->
@@ -360,6 +370,16 @@ fun GameScreen(
         }
         onDispose {}
     }
+
+    // The start screen goes when the game shows, or when there is something else to see: the offline bar, the
+    // error card. A page that never says so gets a few seconds, an old WebView without the bridge none.
+    LaunchedEffect(pageLoaded) {
+        if (!pageLoaded) return@LaunchedEffect
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) delay(START_MAX_AFTER_LOAD_MS)
+        pageShown = true
+    }
+    val nothingToSee = !pageShown && connection.reach.ok && !connection.noGame && !rendererStopped
+    LaunchedEffect(nothingToSee) { if (!nothingToSee) currentOnShown() }
 
     // The answer goes into the shown page; an older server has no kwestoAppCapabilities, nothing happens.
     capabilities.call = {

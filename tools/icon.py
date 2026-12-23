@@ -1,9 +1,12 @@
-"""Creates the launcher icon as vector drawables from the pixel hero (the same one as the game's,
-SPRITES.hero and HERO_COLORS in the server's app/static/sprites.js). Vectors stay sharp at every size, so no PNG per screen density.
-Also the 512 px PNG that F-Droid shows in its store (fastlane/metadata).
+"""Creates the pictures Android itself shows, as vector drawables from the pixel hero (the same one as the game's,
+SPRITES.hero and HERO_COLORS in the server's app/static/sprites.js). Vectors stay sharp at every size, so no PNG per screen density:
+- the launcher icon, and the 512 px PNG that F-Droid shows in its store (fastlane/metadata)
+- the small one-color symbols: notifications, the Quick Settings tile "New quest"
+- the start screen: the hero, and one theme per color scheme (the colors come from ui/theme/Theme.kt)
 Standard library only.
 Run:  python3 tools/icon.py
 """
+import re
 import struct
 import zlib
 from pathlib import Path
@@ -20,6 +23,9 @@ HERO = ["......iiiiiiii......", ".....ihhhhhhhhi.....", "....ihhhhhhhhhhi....", 
         "...tsknnnnnnnnkst...", "...ttdccccccccdtt...", "......DCCCCCCD......", "......lLLkkLLl......",
         "......lLLkkLLl......", ".....fFFFkkFFFf.....", ".....ffffffffff....."]
 WIDTH = len(HERO[0])
+# The tile "New quest": a scroll with a plus, 12 x 12.
+SCROLL = [".xxxxxxxxxx.", "xx........xx", "xx........xx", ".x...xx...x.", ".x...xx...x.", ".x.xxxxxx.x.",
+          ".x.xxxxxx.x.", ".x...xx...x.", ".x...xx...x.", "xx........xx", "xx........xx", ".xxxxxxxxxx."]
 NIGHT = "#1C0A0E"   # the background: Glut, the server's default scheme (the name is older than that)
 
 # An adaptive icon is 108 x 108; Android shows at least the middle 66 x 66 (the rest may be cut
@@ -33,36 +39,111 @@ RES = ROOT / "app" / "src" / "main" / "res"
 STORE_ICON = ROOT / "fastlane" / "metadata" / "android" / "en-US" / "images" / "icon.png"
 
 
-def path_data(chars):
+def path_data(chars, rows=HERO, dot=DOT, left=LEFT, top=TOP):
     """One path per color: a small square for every pixel of these colors."""
     parts = []
-    for y, row in enumerate(HERO):
+    for y, row in enumerate(rows):
         for x, char in enumerate(row):
             if char in chars:
-                parts.append(f"M{LEFT + x * DOT},{TOP + y * DOT}h{DOT}v{DOT}h-{DOT}z")
+                parts.append(f"M{left + x * dot},{top + y * dot}h{dot}v{dot}h-{dot}z")
     return "".join(parts)
 
 
-def vector(paths):
+def vector(paths, size=SIZE, extra=""):
     body = "".join(f'\n    <path android:fillColor="{color}" android:pathData="{data}" />' for color, data in paths)
     return ('<?xml version="1.0" encoding="utf-8"?>\n'
             "<!-- Made by tools/icon.py, change it there. -->\n"
-            '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-            f'    android:width="{SIZE}dp" android:height="{SIZE}dp"\n'
-            f'    android:viewportWidth="{SIZE}" android:viewportHeight="{SIZE}">{body}\n</vector>\n')
+            f'<vector xmlns:android="http://schemas.android.com/apk/res/android"{extra}\n'
+            f'    android:width="{size}dp" android:height="{size}dp"\n'
+            f'    android:viewportWidth="{size}" android:viewportHeight="{size}">{body}\n</vector>\n')
 
 
 foreground = [(color, path_data(char)) for char, color in COLORS.items() if path_data(char)]
 # Themed icons (Android 13+): the launcher colors this one shape itself.
 # The edges (the darker tones around each part) and the black lines are left out, otherwise the
 # hero would be one flat blob.
-monochrome = [("#FFFFFFFF", path_data("sShHcCLFnw"))]
+SHAPE = "sShHcCLFnw"
+monochrome = [("#FFFFFFFF", path_data(SHAPE))]
+# The small symbols, 24 dp. Unlike the launcher's they are not cut off at the edge, so the hero may fill
+# them: one pixel is exactly one dp, on whole numbers, which keeps it sharp in the status bar.
+notification = [("#FFFFFFFF", path_data(SHAPE, dot=1, left=2, top=1))]
+new_quest = [("#FFFFFFFF", path_data("x", SCROLL, dot=2, left=0, top=0))]
 
 (RES / "drawable" / "ic_launcher_foreground.xml").write_text(vector(foreground))
 (RES / "drawable" / "ic_launcher_monochrome.xml").write_text(vector(monochrome))
+(RES / "drawable" / "ic_notification.xml").write_text(vector(notification, 24))
+(RES / "drawable" / "ic_new_quest.xml").write_text(vector(new_quest, 24))
 (RES / "values" / "ic_launcher_background.xml").write_text(
     '<?xml version="1.0" encoding="utf-8"?>\n<!-- Made by tools/icon.py, change it there. -->\n'
     f'<resources>\n    <color name="ic_launcher_background">{NIGHT}</color>\n</resources>\n')
+
+
+# The start screen (Android 12+ draws it before the app runs, older ones show it as the window's
+# background). Android's canvas for it is 288 dp, of which a circle of 192 dp is surely visible. The app then
+# draws the same picture at the same place and lets it hop (ui/start/StartHero.kt: START_DOT, the shadow).
+START, START_DOT = 288, 6
+START_LEFT = (START - WIDTH * START_DOT) // 2
+START_TOP = (START - len(HERO) * START_DOT) // 2
+
+
+def start_hero(colors, shadow):
+    """The hero and its shadow, a line of ten pixels just below the feet."""
+    y = START_TOP + (len(HERO) + 1) * START_DOT
+    line = f"M{(START - 10 * START_DOT) // 2},{y}h{10 * START_DOT}v{START_DOT}h-{10 * START_DOT}z"
+    data = ((color, path_data(char, dot=START_DOT, left=START_LEFT, top=START_TOP)) for char, color in colors.items())
+    # Lint finds more than 200 dp too big for a vector, but Android wants 288 dp here.
+    return vector([(shadow, line)] + [(color, d) for color, d in data if d], START,
+                  '\n    xmlns:tools="http://schemas.android.com/tools" tools:ignore="VectorRaster"')
+
+
+def schemes():
+    """{id: {night, border, dark, tones}} read from Theme.kt, so no color is written down twice."""
+    source = (ROOT / "app/src/main/kotlin/de/kwesto/ui/theme/Theme.kt").read_text(encoding="utf-8")
+    sets = dict(re.findall(r"^val (\w+Colors) = KwestoColors\((.*?)^\)", source, re.M | re.S))
+    found = {}
+    for key, name in re.findall(r'"(\w+)" to (\w+Colors)', source):
+        body = sets[name]
+        color = lambda field: "#" + re.search(rf"\b{field} = Color\(0xFF(\w{{6}})\)", body)[1]
+        tones = re.search(r"pixelTones = listOf\((.*)\)", body)
+        found[key] = {"night": color("night"), "border": color("border"), "dark": "isDark = true" in body,
+                      "tones": ["#" + t for t in re.findall(r"0xFF(\w{6})", tones[1])] if tones else None}
+    return found
+
+
+def tone(color, tones):
+    """The same limits as toTones() in Pixel.kt and sprites.js."""
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+              for c in (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))]
+    light = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    return tones[0 if light < 0.03 else 1 if light < 0.12 else 2 if light < 0.4 else 3]
+
+
+SCHEMES = schemes()
+HANDHELD = SCHEMES["handheld"]
+(RES / "drawable" / "ic_start_hero.xml").write_text(start_hero(COLORS, "#99000000"))
+(RES / "drawable" / "ic_start_hero_handheld.xml").write_text(
+    start_hero({char: tone(color, HANDHELD["tones"]) for char, color in COLORS.items()}, HANDHELD["border"]))
+
+
+def start_theme(key, scheme):
+    hero = "ic_start_hero_handheld" if scheme["tones"] else "ic_start_hero"
+    light = "false" if scheme["dark"] else "true"   # dark status bar symbols on a light background
+    return (f'    <style name="Theme.Kwesto.Start.{key.capitalize()}">\n'
+            f'        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_{key}</item>\n'
+            f'        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/{hero}</item>\n'
+            f'        <item name="android:windowLightStatusBar">{light}</item>\n'
+            f'        <item name="android:windowLightNavigationBar" tools:targetApi="27">{light}</item>\n'
+            f'    </style>\n')
+
+
+(RES / "values" / "start.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n<!-- Made by tools/icon.py, change it there. -->\n'
+    '<resources xmlns:tools="http://schemas.android.com/tools">\n'
+    "    <!-- The start screen's background per color scheme: \"night\" in ui/theme/Theme.kt. -->\n"
+    + "".join(f'    <color name="start_{key}">{scheme["night"]}</color>\n' for key, scheme in SCHEMES.items())
+    + "\n    <!-- Only for the start screen (ui/start/StartHero.kt, useStartScheme): the app itself keeps Theme.Kwesto. -->\n"
+    '    <style name="Theme.Kwesto.Start" />\n'
+    + "".join(start_theme(key, scheme) for key, scheme in SCHEMES.items()) + "</resources>\n")
 
 
 def png(path, size, content_share):

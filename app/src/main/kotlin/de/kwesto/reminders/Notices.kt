@@ -43,7 +43,7 @@ object Notices {
         )
         val top = topBadge(news)
         val builder = NotificationCompat.Builder(context, channel(BADGE))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setLargeIcon(BadgeShare.seal(top, maxOf(1, (3 * density).toInt())))
             .setContentIntent(tap)
             .setAutoCancel(true)
@@ -109,7 +109,7 @@ object Notices {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, channel(kind))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icon.py, change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M2,0h2v2h-2zM4,0h2v2h-2zM6,0h2v2h-2zM8,0h2v2h-2zM10,0h2v2h-2zM12,0h2v2h-2zM14,0h2v2h-2zM16,0h2v2h-2zM18,0h2v2h-2zM20,0h2v2h-2zM0,2h2v2h-2zM2,2h2v2h-2zM20,2h2v2h-2zM22,2h2v2h-2zM0,4h2v2h-2zM2,4h2v2h-2zM20,4h2v2h-2zM22,4h2v2h-2zM2,6h2v2h-2zM10,6h2v2h-2zM12,6h2v2h-2zM20,6h2v2h-2zM2,8h2v2h-2zM10,8h2v2h-2zM12,8h2v2h-2zM20,8h2v2h-2zM2,10h2v2h-2zM6,10h2v2h-2zM8,10h2v2h-2zM10,10h2v2h-2zM12,10h2v2h-2zM14,10h2v2h-2zM16,10h2v2h-2zM20,10h2v2h-2zM2,12h2v2h-2zM6,12h2v2h-2zM8,12h2v2h-2zM10,12h2v2h-2zM12,12h2v2h-2zM14,12h2v2h-2zM16,12h2v2h-2zM20,12h2v2h-2zM2,14h2v2h-2zM10,14h2v2h-2zM12,14h2v2h-2zM20,14h2v2h-2zM2,16h2v2h-2zM10,16h2v2h-2zM12,16h2v2h-2zM20,16h2v2h-2zM0,18h2v2h-2zM2,18h2v2h-2zM20,18h2v2h-2zM22,18h2v2h-2zM0,20h2v2h-2zM2,20h2v2h-2zM20,20h2v2h-2zM22,20h2v2h-2zM2,22h2v2h-2zM4,22h2v2h-2zM6,22h2v2h-2zM8,22h2v2h-2zM10,22h2v2h-2zM12,22h2v2h-2zM14,22h2v2h-2zM16,22h2v2h-2zM18,22h2v2h-2zM20,22h2v2h-2z" />
+</vector>

@@ -163,7 +163,7 @@ object Notifications {
             context, STICKY.hashCode(), tapIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         fun base(title: String) = NotificationCompat.Builder(context, channel(STICKY))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentIntent(tap)
             .setOngoing(true)
@@ -213,7 +213,7 @@ object Notifications {
 
     private fun builder(context: Context, reminder: Reminder, title: String, text: String, tap: PendingIntent) =
         NotificationCompat.Builder(context, channel(reminder.kind))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(tap)

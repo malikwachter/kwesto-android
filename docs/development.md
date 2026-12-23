@@ -56,6 +56,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`), each with its shape (`SchemeShape`: standard, Rubin, Verlies, Arcade, Handheld, Siegel, Kohle) and fonts | look |
 | `…/data/Scheme.kt` | the scheme ids and the fallback (Glut) | look |
 | `…/ui/theme/Pixel.kt` | pixel parts: card (`pixelFrame`) and button drawn in the scheme's shape like the page's `html[data-theme]` rules, link, hero, eye; pixel art in four tones for Handheld (`toTones`, like `sprites.js`) | new pixel parts |
+| `…/ui/start/StartHero.kt`, `…/data/StartScreen.kt` | the start screen: the hopping hero, the start theme per scheme; its steps and times | how it hops |
+| `res/values/start.xml`, `res/drawable/ic_start_hero*.xml`, `start_window.xml` | Android's own part of the start: colors, themes, the hero standing still; the first two made by `tools/icon.py` | – |
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
 | `…/data/AppLock.kt` | app lock rules: the "lock again after" choices, when it locks again, what the page gets | the choices, default time |
 | `…/ui/lock/AppLockGate.kt` | app lock while the app runs: locked or not, the page's switch, Android's unlock dialog (`Unlocker`) | – |
@@ -131,7 +133,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `app/src/androidTest/` | device tests: `DeviceTest.kt` (what all of them need), `WidgetHostTest.kt` (the same for widgets), `PracticeServer.kt` (the stand-in server), one file per topic | a screen, notification or widget changes |
-| `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
+| `tools/icon.py` | makes from the pixel hero: the launcher icon, the small symbols (notifications, the tile "New quest"), the start screen's hero and its themes (colors read from `Theme.kt`) | change one of them, or a scheme's background |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
 | `.github/workflows/` | tests on every push, release on every version tag or by hand | CI and releases |
 
@@ -174,6 +176,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
 | `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and not before the newest game day seen (the server's, a waiting tick's, or one the app counted on to itself at an alarm, a page load or a tick: `Settings.countDayNow`; a guard against a clock set back by mistake, the server takes late ticks up to 3 days) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
 | `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`), or ⚙ can go one step back (server 0.13+, `kwestoCanGoBack()`, asked again at the page's event `kwestoback`) | back calls `kwestoBack()` first (closes the topmost, or one step back in ⚙), with nothing open Android's own back with its preview |
+| `shown` | the page has drawn the game for the first time (its frame `#app` starts hidden, in every server version) | the start screen goes (`ui/start/StartHero.kt`) |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
@@ -190,6 +193,23 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
 
+## Start screen
+
+One picture in two parts (draft S1, decided 2026-12-23), so nothing jumps between them:
+
+- **Android's part**, before the app runs: the hero standing still, 6 dp per pixel, in the middle. From
+  Android 12 on it is the system's start screen on the scheme's background: the app hands over a theme of
+  `res/values/start.xml` (`useStartScheme`), Android remembers it for the next start. Up to Android 11 it is
+  the window's background (`start_window.xml`), always Glut: there is no way to change it before the app runs.
+  It stays until the saved scheme has been read (`MainActivity.waitForScheme`), some milliseconds.
+- **The app's part** (`StartHero`) draws the same at the same place and lets the hero hop after 0.4 s, until
+  the page says `shown`, the server can't be reached or the page didn't load. It never makes the start longer.
+  A page that loads but never says `shown` gets 5 s. With Android's animations off the hero stands still.
+  Under the app lock the lock screen shows instead.
+
+After a change of a scheme's `night` or of the hero: `python3 tools/icon.py` (`StartHeroTest` notices a
+forgotten color).
+
 ## Shortcuts and sharing (needs a server from v0.8)
 
 The page knows jumps behind the `#` of its address: `/#go=new&title=…&note=…` opens the quest
@@ -201,7 +221,7 @@ the server, so shared text isn't in its log. The app:
   `activity-alias` of `MainActivity`, off in the manifest) stays off.
 - offers a Quick Settings tile "New quest" (`NewQuestTile.kt`, a `TileService`, off in the manifest
   like the share target and switched with it): a tap opens `/#go=new`, on the lock screen only after
-  unlocking. Android 14+ needs a `PendingIntent` for that. Its icon is the themed (monochrome) app icon.
+  unlocking. Android 14+ needs a `PendingIntent` for that. Its icon is a scroll with a plus (`ic_new_quest`).
 - turns text shared from another app (`ACTION_SEND`, `text/plain`) into a new quest: the subject
   is the title and the text the note; without a subject the first line is the title
   (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
