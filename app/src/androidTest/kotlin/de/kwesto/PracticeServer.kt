@@ -177,6 +177,7 @@ class PracticeServer : AutoCloseable {
         const val BATTLE_OFF = "Battle ends"
         const val STORE = "Store answers"
         const val LOG_OUT = "Leave account"
+        const val OPEN_FORM = "New entry"
         const val STORED = "stored answers: yes"
         const val NOT_STORED = "stored answers: no"
 
@@ -199,11 +200,20 @@ class PracticeServer : AutoCloseable {
               <button onclick="tell({type: 'app-about'})">$SHOW_ABOUT</button>
               <button onclick="tell({type: 'keep-awake', on: true})">$BATTLE_ON</button>
               <button onclick="tell({type: 'keep-awake', on: false})">$BATTLE_OFF</button>
+              <button onclick="openForm()">$OPEN_FORM</button>
               <button onclick="store()">$STORE</button>
               <button onclick="document.getElementById('login').hidden = false">$LOG_OUT</button>
               <p id="stored">stored answers: ?</p>
               <p id="topic" hidden>$TOPIC</p>
               <dialog id="box"><p>$POPUP</p></dialog>
+              <!-- Like the real quest form: longer than the screen, its buttons stick to the bottom edge. -->
+              <dialog id="entry" style="padding:0">
+                <div id="form" style="max-height:92dvh;overflow-y:auto;scroll-padding-bottom:5rem">
+                  <div style="height:150vh"></div>
+                  <textarea id="note" style="display:block;height:5rem"></textarea>
+                  <div id="ok" style="position:sticky;bottom:0;height:3rem;background:#888">OK</div>
+                </div>
+              </dialog>
               <script>
                 globalThis.kwestoJumps = ["new", "today", "battle"];
                 const tell = (message) => KwestoApp.postMessage(JSON.stringify(message));
@@ -219,6 +229,11 @@ class PracticeServer : AutoCloseable {
                 showStored();
                 // Which keys reach the page? None may while the app is locked.
                 addEventListener("keydown", () => fetch("/api/practice-key", { method: "POST", body: "{}" }));
+                const openForm = () => {
+                  document.getElementById("entry").showModal();
+                  document.activeElement?.blur();
+                  document.getElementById("form").scrollTop = 1e6;
+                };
                 const step = document.getElementById("topic");
                 const topic = (open) => {
                   step.hidden = !open;

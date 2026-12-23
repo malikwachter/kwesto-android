@@ -3,15 +3,20 @@ package de.kwesto
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /** Starting the app, logging in by hand, and what "back" does in the game. */
 @RunWith(AndroidJUnit4::class)
@@ -69,14 +74,70 @@ class StartTest : DeviceTest() {
 
     /** Does the page's view ask Android to keep the screen on? */
     private fun staysOn(): Boolean {
+        var on = false
+        onPage { on = it.keepScreenOn }
+        return on
+    }
+
+    /** Runs [what] with the page's view, on the main thread as Android wants it. */
+    private fun onPage(what: (WebView) -> Unit) {
         fun all(view: View): Sequence<View> =
             sequenceOf(view) + if (view is ViewGroup) (0 until view.childCount).asSequence().flatMap { all(view.getChildAt(it)) } else emptySequence()
         val open = activities()
-        var on = false
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            on = open.any { activity -> all(activity.window.decorView).any { it is WebView && it.keepScreenOn } }
+            open.flatMap { all(it.window.decorView) }.filterIsInstance<WebView>().firstOrNull()?.let(what)
         }
-        return on
+    }
+
+    /** The value of a line of JavaScript in the page, as JSON. */
+    private fun inPage(script: String): String {
+        val answer = ArrayBlockingQueue<String>(1)
+        onPage { page -> page.evaluateJavascript(script) { answer.offer(it) } }
+        return answer.poll(WAIT, TimeUnit.MILLISECONDS) ?: error("The page did not answer")
+    }
+
+    /** A field at the end of a long form: the keyboard must cover neither it nor the form's buttons. */
+    @Test
+    fun theKeyboardLeavesTheFieldInView() {
+        // The emulator has a real keyboard and hides Android's own; this setting shows it all the same.
+        val before = device.executeShellCommand("settings get secure $ON_SCREEN").trim()
+        device.executeShellCommand("settings put secure $ON_SCREEN 1")
+        try {
+            logInQuietly()
+            openApp()
+            see(PracticeServer.OPEN_FORM).click()
+            see(FIELD, "the form's field").click()
+            var keyboard = 0
+            waitFor("the on-screen keyboard") {
+                onPage { keyboard = ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0 }
+                keyboard.takeIf { it > 0 }
+            }
+            Thread.sleep(2_000)   // it slides in, then the page scrolls
+
+            var pageEnd = 0
+            var windowEnd = 0
+            onPage { page ->
+                pageEnd = IntArray(2).also(page::getLocationInWindow)[1] + page.height
+                windowEnd = page.rootView.height
+                keyboard = ViewCompat.getRootWindowInsets(page)!!.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            }
+            assertTrue("The keyboard covers the page: page ends at $pageEnd, keyboard starts at ${windowEnd - keyboard}", pageEnd <= windowEnd - keyboard)
+
+            val page = JSONObject(inPage("""(() => {
+                const box = (id) => document.getElementById(id).getBoundingClientRect();
+                return { top: box("note").top, bottom: box("note").bottom, ok: box("ok").top, okBottom: box("ok").bottom,
+                         formTop: box("form").top, height: innerHeight, seen: visualViewport.height, shift: visualViewport.offsetTop };
+            })()"""))
+            fun at(name: String) = page.getDouble(name)
+            assertTrue("The buttons are not in view: $page", at("okBottom") <= at("shift") + at("seen") + 1)
+            assertTrue("The field is covered: $page", at("top") >= at("formTop") - 1 && at("bottom") <= at("ok") + 1)
+        } finally {
+            device.executeShellCommand(if (before == "null") "settings delete secure $ON_SCREEN" else "settings put secure $ON_SCREEN $before")
+        }
+    }
+
+    private companion object {
+        const val ON_SCREEN = "show_ime_with_hard_keyboard"
     }
 
     @Test
