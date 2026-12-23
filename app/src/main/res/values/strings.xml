@@ -229,14 +229,15 @@
     <string name="report_hp">HP %1$d/%2$d</string>
     <string name="report_loot">Loot: %1$s</string>
     <string name="report_xp">%1$d XP</string>
-    <string name="report_gold">%1$d gold</string>
+    <!-- "Gold" has no plural form, so lint's wish for a plural is turned off here -->
+    <string name="report_gold" tools:ignore="PluralsCandidate">%1$d gold</string>
     <plurals name="report_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
     <string name="report_level_up">Level up: %1$d</string>
     <string name="report_level_lost">Level %1$d → %2$d</string>
-    <string name="report_gold_lost">%1$d gold lost</string>
+    <string name="report_gold_lost" tools:ignore="PluralsCandidate">%1$d gold lost</string>
     <!-- Week review of the finished week (servers from 0.13 on) -->
     <string name="review_title">Your week: %1$d%%</string>
     <plurals name="review_quests">
