@@ -375,7 +375,8 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
 - **Mood** (`petMood`), the first that fits: sad (the server's `sad`), pleased for 30 minutes after the
   hero gained XP, asleep from 22:00 to 7:00 on the phone's clock, else happy. XP gained = more than in the
   last answer (`xpRose`, `Settings.savePetPleased`): a finished quest, wherever it was ticked, but also a boss
-  beaten by the auto battle; the app can't tell them apart. Without a pet: the egg, no moods.
+  beaten by the auto battle; the app can't tell them apart. Without a pet, or with one the app
+  doesn't know yet: the egg, no moods.
 - **Redrawing:** with every new answer, and when the mood changes by the clock: `PetMoodWorker`
   (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
 - **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,

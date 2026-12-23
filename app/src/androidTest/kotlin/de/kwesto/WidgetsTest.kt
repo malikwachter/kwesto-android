@@ -43,6 +43,15 @@ class WidgetsTest : WidgetTest() {
         see(PracticeServer.GAME)
     }
 
+    /** A newer server's pet: the app has no picture for it, so it is an egg, also for TalkBack. */
+    @Test
+    fun anUnknownPetIsAnEgg() {
+        val pet = place(PetWidgetReceiver::class.java)
+        answer(HERO.replace("\"cat\"", "\"from_a_newer_server\"").replace("\"sad\": false", "\"sad\": true"))
+        pet.says("Mio · " + text(R.string.hero_level, 4))
+        pet.button("Mio, " + text(R.string.pet_egg))
+    }
+
     @Test
     fun theBossShowsTonightsHitsAndOpensTheBattle() {
         val boss = place(BossWidgetReceiver::class.java)

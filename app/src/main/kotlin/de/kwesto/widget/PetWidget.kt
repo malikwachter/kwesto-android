@@ -199,9 +199,11 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWid
     val context = LocalContext.current
     val metrics = context.resources.displayMetrics
     val zone = ZoneId.systemDefault()
-    val mood = petMood(pet, pleasedUntil, moment.now, zone)
-    val night = petNight(moment.now, zone)
     val sprite = petSprite(pet, PET_SPRITES)
+    // Not hatched yet, or a newer server's pet that this app has no picture for: both are an egg in all they do.
+    val egg = sprite == "egg"
+    val mood = petMood(pet.takeUnless { egg }, pleasedUntil, moment.now, zone)
+    val night = petNight(moment.now, zone)
     val tones = c.pixelTones
     // The room inside the window: its frame, the meadow's own line and the name below.
     val size = LocalSize.current
@@ -216,7 +218,7 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWid
     val meadow = meadowBitmap((width * scale).roundToInt(), (height * scale).roundToInt(), maxOf(2, (dot * scale).toInt()), night, colors)
     val words = context.getString(
         when {
-            pet == null -> R.string.pet_egg
+            egg -> R.string.pet_egg
             mood == PetMood.SAD -> R.string.pet_sad
             mood == PetMood.ASLEEP -> R.string.pet_asleep
             mood == PetMood.PLEASED -> R.string.pet_pleased
@@ -233,7 +235,7 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWid
             Image(ImageProvider(meadow), null, GlanceModifier.fillMaxWidth().height(height.dp), contentScale = ContentScale.FillBounds)
             Box(GlanceModifier.padding(bottom = (dot * (GRASS_BLOCKS - 2)).dp)) {
                 AndroidRemoteViews(
-                    flipper(context, sprite, mood, petMotion(mood, pet == null, moment.tapped), c, dot, high),
+                    flipper(context, sprite, mood, petMotion(mood, egg, moment.tapped), c, dot, high),
                     GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
                 )
             }
