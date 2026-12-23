@@ -186,7 +186,7 @@ class PracticeServer : AutoCloseable {
             <!doctype html>
             <html data-theme="glut" lang="en">
             <head>
-              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
               <meta name="theme-color" content="#14100f">
               <title>Practice</title>
             </head>
@@ -234,6 +234,17 @@ class PracticeServer : AutoCloseable {
                   document.activeElement?.blur();
                   document.getElementById("form").scrollTop = 1e6;
                 };
+                // Once the phone's keyboard has settled, the focused field scrolls back into view (the server's core.js).
+                const TEXT_FIELD = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, [contenteditable]';
+                let lastHeight = innerHeight, keyboardTimer = 0;
+                addEventListener("resize", () => {
+                  clearTimeout(keyboardTimer);
+                  keyboardTimer = setTimeout(() => {
+                    const shorter = innerHeight < lastHeight, field = document.activeElement;
+                    lastHeight = innerHeight;
+                    if (shorter && field?.matches(TEXT_FIELD)) field.scrollIntoView({ block: "nearest" });
+                  }, 100);
+                });
                 const step = document.getElementById("topic");
                 const topic = (open) => {
                   step.hidden = !open;
