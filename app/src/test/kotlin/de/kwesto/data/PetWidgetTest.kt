@@ -27,7 +27,7 @@ class PetWidgetTest {
     }
 
     @Test
-    fun sadWinsAndAFinishedQuestWakesIt() {
+    fun sadWinsAndNewXpWakesIt() {
         assertEquals(PetMood.PLEASED, mood("12:00", pleasedUntil = at("12:30")))
         assertEquals(PetMood.PLEASED, mood("23:00", pleasedUntil = at("23:10")))
         assertEquals(PetMood.HAPPY, mood("12:30", pleasedUntil = at("12:30")))

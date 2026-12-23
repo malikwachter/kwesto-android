@@ -18,7 +18,7 @@ const val PET_PLEASED_MS = 30 * MINUTE_MS
 val PET_SLEEP: LocalTime = LocalTime.of(22, 0)
 val PET_WAKE: LocalTime = LocalTime.of(7, 0)
 
-/** Sad wins over everything (like in the game), and a quest finished late wakes the pet for a while. */
+/** Sad wins over everything (like in the game), and new XP late in the evening wakes the pet for a while. */
 fun petMood(pet: HeroPet?, pleasedUntil: Long, now: Long, zone: ZoneId): PetMood = when {
     pet == null -> PetMood.HAPPY   // the egg has no moods
     pet.sad -> PetMood.SAD
