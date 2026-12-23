@@ -108,7 +108,8 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
             )
             host.tellCapabilities()
         }
-        // ⚙ → App "Icon in the scheme's color" (server 0.14+). The icon itself changes when the app is left.
+        // ⚙ → App "Icon in your colors" (server 0.14+). The page waits for the answer to flip its
+        // switch, so it always gets one; the icon itself changes when the app is left.
         "app-icon" -> scope.launch {
             Settings(context).saveIconFollowsScheme(message.optBoolean("on"))
             host.tellCapabilities()
