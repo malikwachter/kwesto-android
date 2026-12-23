@@ -106,7 +106,7 @@ class Settings(private val context: Context) {
         }
     }
 
-    /** Until when the widget "pet" is pleased about a finished quest (data/PetWidget.kt); 0 = not. */
+    /** Until when the widget "pet" is pleased about new XP (data/PetWidget.kt); 0 = not. */
     suspend fun petPleased(): Long = petPleasedFlow().first()
 
     fun petPleasedFlow(): Flow<Long> = context.dataStore.data.map { it[petPleasedKey] ?: 0L }.distinctUntilChanged()

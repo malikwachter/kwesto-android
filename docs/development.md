@@ -372,10 +372,10 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
 `ui/theme/PetScene.kt`). Look: draft P3 with M1 and T2, decided 2026-12-22.
 
 - **Its values** are the hero's: while one is placed, `Reminding` asks with `hero=1`.
-- **Mood** (`petMood`), the first that fits: sad (the server's `sad`), pleased for 30 minutes after a
-  finished quest, asleep from 22:00 to 7:00 on the phone's clock, else happy. A finished quest is seen
-  by the XP: more than in the last answer (`xpRose`, `Settings.savePetPleased`), so it works wherever
-  the quest was ticked. Without a pet: the egg, no moods.
+- **Mood** (`petMood`), the first that fits: sad (the server's `sad`), pleased for 30 minutes after the
+  hero gained XP, asleep from 22:00 to 7:00 on the phone's clock, else happy. XP gained = more than in the
+  last answer (`xpRose`, `Settings.savePetPleased`): a finished quest, wherever it was ticked, but also a boss
+  beaten by the auto battle; the app can't tell them apart. Without a pet: the egg, no moods.
 - **Redrawing:** with every new answer, and when the mood changes by the clock: `PetMoodWorker`
   (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
 - **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,

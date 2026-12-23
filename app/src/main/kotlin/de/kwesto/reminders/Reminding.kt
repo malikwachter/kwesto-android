@@ -134,9 +134,9 @@ object Reminding {
         HabitWidgets.redraw(context, freshList)
     }
 
-    /** XP went up since the [last] answer, so a quest was finished: the widget "pet" is pleased for a while. */
+    /** XP went up since the [last] answer (a quest, a beaten boss …): the widget "pet" is pleased for a while. */
     private suspend fun petPleased(settings: Settings, last: ReminderAnswer?, answer: ReminderAnswer, now: Long) {
-        // Another game or account may have more XP too: that's nobody's finished quest.
+        // Another game or account may have more XP too: nothing was earned there.
         if (last?.game == answer.game && xpRose(last?.hero, answer.hero)) settings.savePetPleased(now + PET_PLEASED_MS)
     }
 

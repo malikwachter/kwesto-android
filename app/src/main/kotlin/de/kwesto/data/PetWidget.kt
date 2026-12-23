@@ -11,7 +11,7 @@ import java.time.ZoneId
  */
 enum class PetMood { HAPPY, PLEASED, ASLEEP, SAD }
 
-/** How long the pet stays pleased after a finished quest. */
+/** How long the pet stays pleased after the hero gained XP, mostly by a finished quest. */
 const val PET_PLEASED_MS = 30 * MINUTE_MS
 
 /** The pet's night, on the phone's own clock. */
@@ -43,8 +43,9 @@ fun petChangesAt(pleasedUntil: Long, now: Long, zone: ZoneId): Long {
 }
 
 /**
- * Did the hero gain XP between two answers? That is how the app sees a finished quest, wherever it was
- * ticked (page, widget, notification). Taking a tick back lowers the XP: no reason to be pleased.
+ * Did the hero gain XP between two answers? Mostly a finished quest, wherever it was ticked (page, widget,
+ * notification), but also a boss beaten by the auto battle or a late tick: the app can't tell them apart,
+ * and the pet may be pleased about each. Taking a tick back lowers the XP: no reason to be pleased.
  */
 fun xpRose(before: HeroCard?, after: HeroCard?): Boolean =
     before != null && after != null && (after.level > before.level || (after.level == before.level && after.xp > before.xp))
