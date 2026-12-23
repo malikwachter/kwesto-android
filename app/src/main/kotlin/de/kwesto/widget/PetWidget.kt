@@ -7,7 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.get
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -32,6 +34,7 @@ import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.text.Text
@@ -64,6 +67,7 @@ import de.kwesto.ui.theme.PET_WIDE
 import de.kwesto.ui.theme.SchemeColors
 import de.kwesto.ui.theme.meadowBitmap
 import de.kwesto.ui.theme.meadowColors
+import de.kwesto.ui.theme.meadowScale
 import de.kwesto.ui.theme.petBitmap
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -72,6 +76,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /**
  * The home screen widget "pet" (rules: data/PetWidget.kt, pictures: ui/theme/PetScene.kt): the pet on a
@@ -207,8 +212,8 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWid
     val high = if (height < 3 * (PET_HIGH + 1)) PET_HIGH_FLAT else PET_HIGH
     val dot = minOf(width / PET_WIDE, height / (high + 1)).toInt().coerceIn(1, 7)
     val colors = meadowColors(night, mood == PetMood.SAD, tones)
-    val scale = minOf(metrics.density, 700f / maxOf(width, height))
-    val meadow = meadowBitmap((width * scale).toInt(), (height * scale).toInt(), maxOf(2, (dot * scale).toInt()), night, colors)
+    val scale = meadowScale(width, height, metrics.density)
+    val meadow = meadowBitmap((width * scale).roundToInt(), (height * scale).roundToInt(), maxOf(2, (dot * scale).toInt()), night, colors)
     val words = context.getString(
         when {
             pet == null -> R.string.pet_egg
@@ -222,8 +227,10 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWid
         GlanceModifier.fillMaxWidth().defaultWeight().background(c.border).padding(2.dp)
             .clickable(actionRunCallback<PetTapAction>()).say(listOfNotNull(pet?.name, words).joinToString(", ")),
     ) {
-        Box(GlanceModifier.fillMaxSize().background(colors.getValue('s')), contentAlignment = Alignment.BottomCenter) {
-            Image(ImageProvider(meadow), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        // The room's height is only an estimate (the name below it). So the picture keeps its own height, else
+        // the launcher would stretch it; what is left above is sky, in the very color the picture has there.
+        Box(GlanceModifier.fillMaxSize().background(Color(meadow[0, 0])), contentAlignment = Alignment.BottomCenter) {
+            Image(ImageProvider(meadow), null, GlanceModifier.fillMaxWidth().height(height.dp), contentScale = ContentScale.FillBounds)
             Box(GlanceModifier.padding(bottom = (dot * (GRASS_BLOCKS - 2)).dp)) {
                 AndroidRemoteViews(
                     flipper(context, sprite, mood, petMotion(mood, pet == null, moment.tapped), c, dot, high),

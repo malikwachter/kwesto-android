@@ -2,6 +2,7 @@ package de.kwesto.data
 
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.SPRITES
+import de.kwesto.ui.theme.meadowScale
 import de.kwesto.ui.theme.petRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,5 +95,14 @@ class PetWidgetTest {
             assertEquals(open, petRows(name, eyesClosed = false))
         }
         assertEquals(SPRITES.getValue("egg"), petRows("egg", eyesClosed = true))
+    }
+
+    @Test
+    fun theMeadowIsPaintedInTheScreensOwnPixels() {
+        assertEquals(2.625f, meadowScale(110f, 80f, 2.625f), 0f)    // two cells
+        assertEquals(2.625f, meadowScale(370f, 180f, 2.625f), 0f)   // four cells wide
+        val big = meadowScale(800f, 600f, 3f)                       // a tablet's: smaller, but never too much to send
+        assertTrue(big < 3f)
+        assertEquals(980_000f, 800 * big * 600 * big, 1_000f)
     }
 }

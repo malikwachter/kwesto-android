@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import de.kwesto.data.PetFrame
 import de.kwesto.data.PetMood
+import kotlin.math.sqrt
 
 /**
  * The pictures of the widget "pet" (widget/PetWidget.kt), draft P3: the meadow behind the pet, and the
@@ -85,11 +86,24 @@ private val CLOUDS = listOf("..xxx..........", ".xxxxx.........", "............x
 private val STARS = listOf("..x...........", ".......x......", "...........x..", "....x.........", ".............x")
 
 /**
+ * How many pixels the meadow may have. An Android widget's pictures travel to the launcher, so they must
+ * not get too big: this many take 2 MB in the 16-bit colors of [meadowBitmap].
+ */
+private const val MEADOW_PIXELS = 980_000f
+
+/**
+ * Screen pixels per dp for a meadow of [width] × [height] dp: the screen's own [density], so the launcher
+ * needn't stretch (blur) the picture. The whole area counts, not the longer side: a wide widget is
+ * mostly flat. Only a very big one is painted smaller.
+ */
+fun meadowScale(width: Float, height: Float, density: Float): Float = minOf(density, sqrt(MEADOW_PIXELS / (width * height)))
+
+/**
  * The meadow, [width] × [height] screen pixels in blocks of [block]: sky, clouds or stars, and
- * grass along the lower edge.
+ * grass along the lower edge. Nothing in it is see-through, so 16-bit colors do (half the memory).
  */
 fun meadowBitmap(width: Int, height: Int, block: Int, night: Boolean, colors: Map<Char, Color>): Bitmap {
-    val bitmap = createBitmap(maxOf(1, width), maxOf(1, height))
+    val bitmap = createBitmap(maxOf(1, width), maxOf(1, height), Bitmap.Config.RGB_565)
     val canvas = Canvas(bitmap)
     val paint = Paint()
     fun fill(letter: Char, left: Int, top: Int, right: Int, bottom: Int) {
