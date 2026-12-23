@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class BattleReportTest {
+class ReportsTest {
     private val report = BattleReport("laundry_golem", defeated = false, bossHp = 24, bossHpMax = 60, dealt = 18, taken = 14, hp = 29)
 
     @Test

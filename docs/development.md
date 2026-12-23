@@ -85,6 +85,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off, "later" | when a reminder shows |
 | `…/data/Sticky.kt` | the lasting list "right now" (`Sticky`, `StickyItem`, `DayDone`): reading it, `viewOf`, its wake-ups, the day bar | what the lasting display shows when |
+| `…/data/Reports.kt` | battle report and week review: what the app reads from `last_auto_battle.report` and from a review's `info` | a new number in either |
 | `…/data/Time.kt` | `MINUTE_MS`, `HOUR_MS`, `DAY_MS`: lengths of time in one place | never write them out again |
 | `…/reminders/Reminding.kt` | reminders: asking every few hours (WorkManager), the one alarm, start and stop | timing |
 | `…/reminders/Notifications.kt` | reminders: channels in groups, showing a reminder with its buttons, lock screen version, Android's settings | new kinds |
@@ -231,7 +232,7 @@ the switches per kind in its ⚙); the app knows no game rule.
   A quest done meanwhile reminds no more. Offline the kept answer counts; older than 15 minutes
   nothing shows. "Battle result" shows only for a new auto battle of that day (the app remembers the
   newest event id; the first answer ever only remembers it).
-  With `last_auto_battle.report` (`data/BattleReport.kt`) it tells damage, loot, level-up or what a
+  With `last_auto_battle.report` (`data/Reports.kt`) it tells damage, loot, level-up or what a
   death cost, with the boss or the fallen hero as its picture; without one (older server) one line.
 - **Restart and update:** Android forgets alarms; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` set it
   again from the kept answer and ask once soon. So does allowing exact alarms
