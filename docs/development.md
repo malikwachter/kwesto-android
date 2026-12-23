@@ -30,7 +30,7 @@ use the computer's address. Release builds only accept HTTPS.
 ## How it fits together
 
 ```
-MainActivity ──► AppViewModel ──► Screen.Login ──► LoginScreen (Compose)
+GameActivity ──► AppViewModel ──► Screen.Login ──► LoginScreen (Compose)
                      │                              │ KwestoServer: /api/logged-in, /api/login
                      │                              ▼
                      └──────────► Screen.Game ──► GameScreen (WebView with the server's page)
@@ -48,7 +48,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 
 | File | What's inside | Change it for … |
 |---|---|---|
-| `app/src/main/kotlin/de/kwesto/MainActivity.kt` | the one activity, picks the screen | – |
+| `app/src/main/kotlin/de/kwesto/GameActivity.kt` | the one activity, picks the screen | – |
 | `…/AppViewModel.kt` | state of the app: starting, login (two steps), game; logging in and out | login flow |
 | `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
 | `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up, reminders | new native calls |
@@ -83,6 +83,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/AppCapabilities.kt` | reads the permissions and placed widgets, asks the launcher to pin a widget | a new widget |
 | `…/AppShortcuts.kt` | the icon's shortcuts, the share target and the tile on/off, which intent asks for which jump | new shortcuts |
 | `…/NewQuestTile.kt` | the Quick Settings tile "New quest" | – |
+| `…/AppIcon.kt` | the app icon in the scheme's color: one launcher entry per icon, which one is on | a new scheme |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off, "later" | when a reminder shows |
@@ -133,7 +134,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `app/src/androidTest/` | device tests: `DeviceTest.kt` (what all of them need), `WidgetHostTest.kt` (the same for widgets), `PracticeServer.kt` (the stand-in server), one file per topic | a screen, notification or widget changes |
-| `tools/icon.py` | makes from the pixel hero: the launcher icon, the small symbols (notifications, the tile "New quest"), the start screen's hero and its themes (colors read from `Theme.kt`) | change one of them, or a scheme's background |
+| `tools/icon.py` | makes from the pixel hero: the launcher icon (usual and one per scheme), the small symbols (notifications, the tile "New quest"), the start screen's hero and its themes (colors read from `Theme.kt`) | change one of them, or a scheme's background |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
 | `.github/workflows/` | tests on every push, release on every version tag or by hand | CI and releases |
 
@@ -167,11 +168,12 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
 | `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
-| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
+| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock, icon})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
 | `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero`, `boss`, `habits`, `habit` or `pet` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `app-lock` | ⚙ "App" → "App lock" (server 0.12+): `on` = true/false, or `after` = seconds (0, 60, 300, 1800) | on: Android's unlock dialog once, only then on (cancelled: stays off); off: at once. Answers with new capabilities |
+| `app-icon` | ⚙ "App" → "Icon in the scheme's color" (server 0.14+): `on` = true/false | keeps it on this phone, answers with new capabilities; the icon changes when the app is left (`AppIcon.kt`) |
 | `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
 | `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and not before the newest game day seen (the server's, a waiting tick's, or one the app counted on to itself at an alarm, a page load or a tick: `Settings.countDayNow`; a guard against a clock set back by mistake, the server takes late ticks up to 3 days) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
@@ -201,7 +203,7 @@ One picture in two parts (draft S1, decided 2026-12-23), so nothing jumps betwee
   Android 12 on it is the system's start screen on the scheme's background: the app hands over a theme of
   `res/values/start.xml` (`useStartScheme`), Android remembers it for the next start. Up to Android 11 it is
   the window's background (`start_window.xml`), always Glut: there is no way to change it before the app runs.
-  It stays until the saved scheme has been read (`MainActivity.waitForScheme`), some milliseconds.
+  It stays until the saved scheme has been read (`GameActivity.waitForScheme`), some milliseconds.
 - **The app's part** (`StartHero`) draws the same at the same place and lets the hero hop after 0.4 s, until
   the page says `shown`, the server can't be reached or the page didn't load. It never makes the start longer.
   A page that loads but never says `shown` gets 5 s. With Android's animations off the hero stands still.
@@ -209,6 +211,20 @@ One picture in two parts (draft S1, decided 2026-12-23), so nothing jumps betwee
 
 After a change of a scheme's `night` or of the hero: `python3 tools/icon.py` (`StartHeroTest` notices a
 forgotten color).
+
+## App icon in the scheme's color (switch needs a server from v0.14)
+
+Off at first (draft I2 with W3, decided 2026-12-23): the switch in the page's ⚙ → App sends `app-icon`.
+
+- **How:** an icon can't be repainted. The manifest has 13 launcher entries (`activity-alias` of `GameActivity`),
+  the usual one and one per scheme, and exactly one is on (`AppIcon.show`). It is switched when the app is
+  left, not under the player's fingers, and `DONT_KILL_APP` keeps the running game.
+- **Names are forever:** the usual entry is called `.MainActivity`, as before v0.8, so an update leaves the
+  icon on the home screen alone. An entry renamed or removed would leave whoever has it switched on without any icon.
+- **Launchers** may drop or move the icon when it changes, that is why there is a switch.
+- **Shortcuts** hang on the entry: they are made anew after a change, with the new icon.
+- Its colors are the scheme's `panelLight`, for Handheld `night`: `python3 tools/icon.py` after a change
+  (`AppIconTest` notices a forgotten one). A new scheme needs its entry in the manifest and in `SCHEME_ICONS`.
 
 ## Shortcuts and sharing (needs a server from v0.8)
 
@@ -218,7 +234,7 @@ the server, so shared text isn't in its log. The app:
 
 - makes dynamic shortcuts on the icon (long press) for the jumps the page reported (`jumps`). An
   older server reports none: no shortcuts, and the share target (`.ShareTarget`, an
-  `activity-alias` of `MainActivity`, off in the manifest) stays off.
+  `activity-alias` of `GameActivity`, off in the manifest) stays off.
 - offers a Quick Settings tile "New quest" (`NewQuestTile.kt`, a `TileService`, off in the manifest
   like the share target and switched with it): a tap opens `/#go=new`, on the lock screen only after
   unlocking. Android 14+ needs a `PendingIntent` for that. Its icon is a scroll with a plus (`ic_new_quest`).
@@ -226,7 +242,7 @@ the server, so shared text isn't in its log. The app:
   is the title and the text the note; without a subject the first line is the title
   (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
 - keeps the jump through the login (`AppViewModel.jump`). A running page gets it as a new
-  `location.hash` (no reload, nothing typed is lost); `MainActivity` is `singleTask`, so a share
+  `location.hash` (no reload, nothing typed is lost); `GameActivity` is `singleTask`, so a share
   comes to the running app (`onNewIntent`) instead of starting a second one.
 
 ## Reminders (needs a server from v0.8)
@@ -614,7 +630,7 @@ A server without two-factor login never answers `error.code_required`, so nothin
 
 No crash reporting service, nothing is sent. A crash stays on the phone:
 
-- `CrashCatcher` becomes Android's handler for uncaught exceptions (first thing in `MainActivity`),
+- `CrashCatcher` becomes Android's handler for uncaught exceptions (first thing in `GameActivity`),
   writes the report to `noBackupFilesDir/crash-report.txt` and hands the crash on, so the app
   closes as before. Only the last report is kept, at most 20 000 characters.
 - The report has the app version, the phone (maker, model, Android, WebView version) and the

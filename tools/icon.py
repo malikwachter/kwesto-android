@@ -1,6 +1,6 @@
 """Creates the pictures Android itself shows, as vector drawables from the pixel hero (the same one as the game's,
 SPRITES.hero and HERO_COLORS in the server's app/static/sprites.js). Vectors stay sharp at every size, so no PNG per screen density:
-- the launcher icon, and the 512 px PNG that F-Droid shows in its store (fastlane/metadata)
+- the launcher icon, also in each scheme's color (AppIcon.kt), and the 512 px PNG that F-Droid shows in its store (fastlane/metadata)
 - the small one-color symbols: notifications, the Quick Settings tile "New quest"
 - the start screen: the hero, and one theme per color scheme (the colors come from ui/theme/Theme.kt)
 Standard library only.
@@ -105,7 +105,7 @@ def schemes():
         body = sets[name]
         color = lambda field: "#" + re.search(rf"\b{field} = Color\(0xFF(\w{{6}})\)", body)[1]
         tones = re.search(r"pixelTones = listOf\((.*)\)", body)
-        found[key] = {"night": color("night"), "border": color("border"), "dark": "isDark = true" in body,
+        found[key] = {"night": color("night"), "panel": color("panelLight"), "border": color("border"), "dark": "isDark = true" in body,
                       "tones": ["#" + t for t in re.findall(r"0xFF(\w{6})", tones[1])] if tones else None}
     return found
 
@@ -123,6 +123,24 @@ HANDHELD = SCHEMES["handheld"]
 (RES / "drawable" / "ic_start_hero.xml").write_text(start_hero(COLORS, "#99000000"))
 (RES / "drawable" / "ic_start_hero_handheld.xml").write_text(
     start_hero({char: tone(color, HANDHELD["tones"]) for char, color in COLORS.items()}, HANDHELD["border"]))
+
+
+# The launcher icon in a scheme's color (draft I2): its lighter panel color behind the hero.
+# Handheld keeps its light tone, on its red the hero would vanish, and shows the hero in its four tones.
+(RES / "drawable" / "ic_launcher_foreground_handheld.xml").write_text(
+    vector([(tone(color, HANDHELD["tones"]), data) for color, data in foreground]))
+for key, scheme in SCHEMES.items():
+    hero = "ic_launcher_foreground_handheld" if scheme["tones"] else "ic_launcher_foreground"
+    (RES / "mipmap-anydpi" / f"ic_launcher_{key}.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<!-- Made by tools/icon.py, change it there. -->\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        f'    <background android:drawable="@color/icon_{key}" />\n'
+        f'    <foreground android:drawable="@drawable/{hero}" />\n'
+        '    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />\n</adaptive-icon>\n')
+(RES / "values" / "icons.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n<!-- Made by tools/icon.py, change it there. -->\n<resources>\n'
+    + "".join(f'    <color name="icon_{key}">{scheme["night" if scheme["tones"] else "panel"]}</color>\n'
+              for key, scheme in SCHEMES.items()) + "</resources>\n")
 
 
 def start_theme(key, scheme):

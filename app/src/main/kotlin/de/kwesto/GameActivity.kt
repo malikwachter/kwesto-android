@@ -36,7 +36,7 @@ import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.KwestoTheme
 import de.kwesto.ui.web.GameScreen
 
-class MainActivity : ComponentActivity() {
+class GameActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // The page's scheme (saved for the screens before the sign-in); null = not known yet.
             val scheme by model.scheme.collectAsStateWithLifecycle()
-            LaunchedEffect(scheme) { scheme?.let { useStartScheme(this@MainActivity, it) } }
+            LaunchedEffect(scheme) { scheme?.let { useStartScheme(this@GameActivity, it) } }
             KwestoTheme(scheme = scheme) {
                 App(model)
             }
@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Not when only turning (a new activity follows at once): that is no leaving.
         if (!isChangingConfigurations) AppLockGate.stopped()
+        if (!isChangingConfigurations) AppIcon.leaving(applicationContext, model.scheme.value)
     }
 
     override fun onDestroy() {

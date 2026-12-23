@@ -65,6 +65,7 @@ object AppCapabilities {
             ),
             backup = Settings(context).backupState(),
             lock = AppLockGate.state(context),
+            icon = Settings(context).iconFollowsScheme(),
         )
     }
 

@@ -86,6 +86,8 @@ abstract class DeviceTest {
         settings.saveTapRefused(null)
         settings.forgetNewestDay()
         HabitWidgets.forgetChoices(context)
+        settings.saveIconFollowsScheme(false)
+        AppIcon.show(context, USUAL_ICON)
         settings.saveLockOn(false)
         forgetLock()
         context.getSystemService(NotificationManager::class.java).cancelAll()
@@ -114,7 +116,7 @@ abstract class DeviceTest {
     protected fun openApp() {
         context.startActivity(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                .setClass(context, GameActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
 

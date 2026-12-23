@@ -25,7 +25,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * The app lock while the app runs (rules in data/AppLock.kt). MainActivity tells it when the game
+ * The app lock while the app runs (rules in data/AppLock.kt). GameActivity tells it when the game
  * comes to the front and leaves it; the screen shows [LockScreen] over the game while [locked].
  * The settings are read once per process and kept here, so coming back to the front decides at once,
  * before the game's first frame.
@@ -36,7 +36,7 @@ object AppLockGate {
     val locked: StateFlow<Boolean?> = _locked
 
     private val _on = MutableStateFlow(false)
-    /** The lock is on: MainActivity hides the game in the recent apps then. */
+    /** The lock is on: GameActivity hides the game in the recent apps then. */
     val on: StateFlow<Boolean> = _on
 
     private var after = 0
@@ -50,7 +50,7 @@ object AppLockGate {
     /** Android's unlock dialog is up: the game "leaving" for it is no leaving. */
     @Volatile private var prompting = false
 
-    /** MainActivity's [Unlocker], set while it lives. */
+    /** GameActivity's [Unlocker], set while it lives. */
     var unlocker: Unlocker? = null
 
     /** The phone has a screen lock (PIN, pattern, fingerprint): only then there is something to unlock with. */

@@ -106,7 +106,7 @@ internal class PendingDownload(val name: String, val bytes: ByteArray)
  * The game: the server's own page in a WebView, logged in with the cookie the native login stored.
  * The app adds what a browser tab would do itself: links to other sites open in the browser,
  * files can be picked (import) and saved (export), the back button goes back in the page.
- * [covered]: the app lock's screen lies over the game (MainActivity). The page then rests as in the
+ * [covered]: the app lock's screen lies over the game (GameActivity). The page then rests as in the
  * background, takes no keys and is hidden from TalkBack, and the app's own dialogs wait. [locked]:
  * covered by the lock for sure, not only blank while the lock setting is still being read at the start.
  */

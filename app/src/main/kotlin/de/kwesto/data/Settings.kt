@@ -55,6 +55,7 @@ class Settings(private val context: Context) {
     private val tapsKey = stringPreferencesKey("tap_queue")
     private val tapRefusedKey = stringPreferencesKey("tap_refused")
     private val gameKey = stringPreferencesKey("game")
+    private val iconKey = booleanPreferencesKey("icon_follows_scheme")
     private val lockOnKey = booleanPreferencesKey("lock_on")
     private val lockAfterKey = intPreferencesKey("lock_after")
     private val newestDayKey = stringPreferencesKey("newest_day")
@@ -179,6 +180,13 @@ class Settings(private val context: Context) {
 
     suspend fun saveGame(id: String) {
         context.dataStore.edit { it[gameKey] = id }
+    }
+
+    /** The app icon in the scheme's color (AppIcon.kt). Of this phone, like the app lock: it is this launcher's icon. */
+    suspend fun iconFollowsScheme(): Boolean = context.dataStore.data.first()[iconKey] == true
+
+    suspend fun saveIconFollowsScheme(on: Boolean) {
+        context.dataStore.edit { it[iconKey] = on }
     }
 
     /** The app lock (data/AppLock.kt): on, and after how many seconds in the background it locks again. */

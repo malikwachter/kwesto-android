@@ -108,6 +108,11 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
             )
             host.tellCapabilities()
         }
+        // ⚙ → App "Icon in the scheme's color" (server 0.14+). The icon itself changes when the app is left.
+        "app-icon" -> scope.launch {
+            Settings(context).saveIconFollowsScheme(message.optBoolean("on"))
+            host.tellCapabilities()
+        }
         // Something was saved in the page: a reminder may have a new time.
         "changed" -> Reminding.soon(context)
         // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.

@@ -11,6 +11,7 @@ data class WidgetState(val key: String, val placed: Boolean, val add: Boolean)
  * [exact] is null below Android 12: there is no such permission, so the page shows no line for it.
  * [backup]: the daily backup into a folder (data/FolderBackup.kt); a page before server 0.11 ignores it.
  * [lock]: the app lock (data/AppLock.kt); a page before server 0.12 ignores it.
+ * [icon]: is the app icon in the scheme's color (AppIcon.kt)? A page before server 0.14 ignores it.
  */
 data class Capabilities(
     val notify: Boolean,
@@ -18,6 +19,7 @@ data class Capabilities(
     val widgets: List<WidgetState>,
     val backup: BackupState = BackupState.OFF,
     val lock: LockState? = null,
+    val icon: Boolean? = null,
 ) {
     fun json(): String = JSONObject()
         .put("notify", notify)
@@ -25,6 +27,7 @@ data class Capabilities(
         .put("widgets", JSONArray(widgets.map { JSONObject().put("key", it.key).put("placed", it.placed).put("add", it.add) }))
         .put("backup", backup.json())
         .apply { lock?.let { put("lock", it.json()) } }
+        .apply { icon?.let { put("icon", JSONObject().put("on", it)) } }
         .toString()
 
     /**

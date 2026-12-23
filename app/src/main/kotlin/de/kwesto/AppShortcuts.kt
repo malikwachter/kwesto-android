@@ -24,7 +24,7 @@ object AppShortcuts {
     private const val EXTRA_SHORTCUT = "shortcut"
     /**
      * Proof that an intent comes from the app itself: a random value only this process knows.
-     * Another app can send any action and extras to MainActivity (it is the launcher's door), but
+     * Another app can send any action and extras to GameActivity (it is the launcher's door), but
      * it can't guess this, so it can't start an inner jump like "close". Used right away in the same
      * process (window → game), so a new value after a restart does no harm.
      */
@@ -33,11 +33,18 @@ object AppShortcuts {
 
     /** Opens Kwesto at one part of the page (`#go=…`): for the shortcuts and for tapped reminders. */
     fun jumpIntent(context: Context, go: String): Intent =
-        Intent(ACTION_JUMP).setClass(context, MainActivity::class.java).putExtra(EXTRA_GO, go)
+        Intent(ACTION_JUMP).setClass(context, GameActivity::class.java).putExtra(EXTRA_GO, go)
 
     /** Like [jumpIntent], for a jump only the app's own windows may start (data/Jump.kt, INNER_JUMPS). */
     fun innerJumpIntent(context: Context, go: String): Intent =
         jumpIntent(context, go).putExtra(EXTRA_INNER, INNER_PROOF)
+
+    @Volatile private var lastListed: List<String>? = null
+
+    /** The app's icon changed (AppIcon): the shortcuts belong to the launcher entry, so they are made anew. */
+    fun again(context: Context) {
+        lastListed?.let { update(context, it) }
+    }
 
     private val LABELS = mapOf(
         "new" to R.string.shortcut_new,
@@ -51,17 +58,19 @@ object AppShortcuts {
      * Dynamic shortcuts (made here, not in a file of the APK), so they can also go away again.
      */
     fun update(context: Context, listed: List<String>) {
+        lastListed = listed
         val jumps = offeredJumps(listed)
+        val icon = AppIcon.picture(context)
         val shortcuts = jumps.mapIndexed { rank, go ->
             ShortcutInfoCompat.Builder(context, go)
                 .setShortLabel(context.getString(LABELS.getValue(go)))
-                .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                .setIcon(IconCompat.createWithResource(context, icon))
                 .setRank(rank)
                 .setIntent(jumpIntent(context, go).putExtra(EXTRA_SHORTCUT, true))
                 .build()
         }
         ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
-        // The share target is its own name for MainActivity in the manifest (an activity-alias),
+        // The share target is its own name for GameActivity in the manifest (an activity-alias),
         // switched off there; on here only when the page can fill in a new quest.
         val state = if ("new" in jumps) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                     else PackageManager.COMPONENT_ENABLED_STATE_DISABLED

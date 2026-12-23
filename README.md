@@ -14,6 +14,7 @@ Log in to your own Kwesto server once, natively, and play the game as if it were
 - Import and export of your game work like in the browser
 - Battles vibrate (boss hit, critical hit, level-up, new badge; switch in ⚙) and keep the screen on, with a server from v0.7
 - Long press on the icon: "New quest", "Today", "Battle"; share text or a link to Kwesto to fill in a new quest (you confirm it), with a server from v0.8
+- The app icon in your color scheme's color, if you switch it on (switch needs a server from v0.14)
 - Quick Settings tile "New quest"
 - Rest time and boost time in the hero widget and the lasting notification
 - Links in quest notes open in your browser, the back button works in the page and closes its popups first

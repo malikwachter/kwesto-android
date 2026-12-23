@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icon.py, change it there. -->
+<resources>
+    <color name="icon_glut">#451A22</color>
+    <color name="icon_dark">#31376A</color>
+    <color name="icon_light">#E4D2A6</color>
+    <color name="icon_contrast">#2A2A2A</color>
+    <color name="icon_forest">#2A4633</color>
+    <color name="icon_ocean">#1F455C</color>
+    <color name="icon_rubin">#3A1A2B</color>
+    <color name="icon_verlies">#5A1424</color>
+    <color name="icon_arcade">#1A1220</color>
+    <color name="icon_handheld">#F3D6C1</color>
+    <color name="icon_siegel">#E6D3AD</color>
+    <color name="icon_kohle">#1A0B0E</color>
+</resources>
