@@ -1,0 +1,69 @@
+package de.kwesto
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.kwesto.reminders.Reminding
+import de.kwesto.widget.BossWidgetReceiver
+import de.kwesto.widget.HeroWidgetReceiver
+import de.kwesto.widget.PetWidgetReceiver
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The widgets that show something: hero, pet and boss. The habit widgets are in HabitWidgetsTest. */
+@RunWith(AndroidJUnit4::class)
+class WidgetsTest : WidgetHostTest() {
+    private fun answer(json: String) {
+        logInQuietly()
+        server.widget = json
+        runBlocking { Reminding.refresh(context) }
+    }
+
+    @Test
+    fun loggedOutTheWidgetAsksForALogin() {
+        place(HeroWidgetReceiver::class.java).says(text(R.string.widget_logged_out), text(R.string.widget_log_in))
+    }
+
+    @Test
+    fun theHeroShowsItsValuesAndOpensTheGame() {
+        val hero = place(HeroWidgetReceiver::class.java)
+        answer(HERO)
+        val gold = hero.says(text(R.string.hero_gold_value, 321), "12")
+        assertTrue("The app did not ask for the hero", server.requests.any { "/api/widget" in it.line && "hero=1" in it.line })
+        tap(gold)
+        see(PracticeServer.GAME)
+        see("jump: today")
+    }
+
+    @Test
+    fun thePetShowsItsNameAndLevel() {
+        val pet = place(PetWidgetReceiver::class.java)
+        answer(HERO)
+        tap(pet.says("Mio · " + text(R.string.hero_level, 4)))
+        see(PracticeServer.GAME)
+    }
+
+    /** A newer server's pet: the app has no picture for it, so it is an egg, also for TalkBack. */
+    @Test
+    fun anUnknownPetIsAnEgg() {
+        val pet = place(PetWidgetReceiver::class.java)
+        answer(HERO.replace("\"cat\"", "\"from_a_newer_server\"").replace("\"sad\": false", "\"sad\": true"))
+        pet.says("Mio · " + text(R.string.hero_level, 4))
+        pet.button("Mio, " + text(R.string.pet_egg))
+    }
+
+    @Test
+    fun theBossShowsTonightsHitsAndOpensTheBattle() {
+        val boss = place(BossWidgetReceiver::class.java)
+        answer("""{"reminders": [], "last_auto_battle": null, "boss": {"key": "dust_dragon", "hp": 80, "hp_max": 120,
+            "threatened_hits": 3, "battle_until": 7200, "paused": false}}""")
+        val name = boss.says(text(R.string.boss_dust_dragon), context.resources.getQuantityString(R.plurals.boss_hits, 3, 3))
+        tap(name)
+        see("jump: battle")
+    }
+
+    private companion object {
+        const val HERO = """{"reminders": [], "last_auto_battle": null, "hero": {"level": 12, "xp": 40, "xp_needed": 100,
+            "hp": 41, "hp_max": 60, "gold": 321, "pet": {"species": "cat", "name": "Mio", "level": 4, "sad": false}}}"""
+    }
+}

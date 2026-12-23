@@ -140,6 +140,19 @@
                 android:resource="@xml/hero_widget" />
         </receiver>
 
+        <!-- The home screen widget "pet" (widget/PetWidget.kt). Exported like "hero". -->
+        <receiver
+            android:name=".widget.PetWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pet_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pet_widget" />
+        </receiver>
+
         <!-- The home screen widget "Boss & Begegnung" (widget/BossWidget.kt), only to read. Exported like "hero". -->
         <receiver
             android:name=".widget.BossWidgetReceiver"

@@ -133,7 +133,7 @@ fun GameScreen(
     val night = Kwesto.colors.night
     var pageColor by remember { mutableStateOf(night) }
     var canGoBack by remember { mutableStateOf(false) }
-    var pageOpen by remember { mutableStateOf(false) }   // a popup, menu or the battle the page closes on back
+    var pageOpen by remember { mutableStateOf(false) }   // a popup, menu, the battle or a step in ⚙: the page does the back
     var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
     // During a battle the screen stays on until this time (elapsedRealtime), see data/KeepAwake.kt.
     var awakeUntil by remember { mutableLongStateOf(0L) }

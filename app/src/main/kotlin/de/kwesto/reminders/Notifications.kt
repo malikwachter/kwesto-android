@@ -24,7 +24,12 @@ import de.kwesto.data.laterChoices
 import de.kwesto.data.reminderButton
 import de.kwesto.data.reminderJump
 import de.kwesto.data.reminderToJson
+import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.windowOpens
+import de.kwesto.ui.theme.ALL_SPRITES
+import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.framedPixelBitmap
+import de.kwesto.ui.theme.spritePalette
 
 /**
  * Android's side of the reminders: one channel per kind, in groups like the switches in the page's ⚙.
@@ -108,8 +113,16 @@ object Notifications {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(build(texts.public).build())   // locked: no quest titles, only numbers
             .apply { buttons(context, reminder, tap).forEach(::addAction) }
+            .apply { battle?.report?.takeIf { reminder.kind == "result" }?.let { setLargeIcon(reportPicture(context, it.picture)) } }
             .build()
         post(context, reminder, notification)
+    }
+
+    /** The battle report's picture: the boss or the hero in a small window of the default scheme, like the drafts. */
+    private fun reportPicture(context: Context, name: String): android.graphics.Bitmap {
+        val colors = SchemeColors.getValue(schemeOrDefault(null))
+        val size = (56 * context.resources.displayMetrics.density).toInt()
+        return framedPixelBitmap(ALL_SPRITES.getValue(name), spritePalette(name), colors, size)
     }
 
     /**

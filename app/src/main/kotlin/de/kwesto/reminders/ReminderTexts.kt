@@ -4,9 +4,11 @@ import android.content.Context
 import android.text.format.DateFormat
 import de.kwesto.R
 import de.kwesto.data.AutoBattle
+import de.kwesto.data.BattleReport
 import de.kwesto.data.CalendarDay
 import de.kwesto.data.Reminder
 import de.kwesto.data.calendarLine
+import de.kwesto.widget.bossName
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -22,7 +24,7 @@ private val CALENDAR_WORDS = mapOf(
 )
 
 /** The words of one reminder: [title], [private] (with quest titles) and [public] (numbers only). */
-internal class ReminderTexts(context: Context, private val r: Reminder, battle: AutoBattle?, calendar: CalendarDay? = null) {
+internal class ReminderTexts(private val context: Context, private val r: Reminder, battle: AutoBattle?, calendar: CalendarDay? = null) {
     private val res = context.resources
     private val titles = r.titles.joinToString(", ")
     private fun plural(id: Int, n: Int) = res.getQuantityString(id, n, n)
@@ -54,8 +56,9 @@ internal class ReminderTexts(context: Context, private val r: Reminder, battle: 
                 public = private
             }
             "result" -> {
-                title = res.getString(R.string.channel_result)
-                private = when (battle?.result) {
+                val report = battle?.report
+                title = if (report != null) reportTitle(report) else res.getString(R.string.channel_result)
+                private = if (report != null) reportLines(report, battle.hpMax) else when (battle?.result) {
                     "victory" -> res.getString(R.string.remind_result_victory, battle.hp, battle.hpMax)
                     "death" -> res.getString(R.string.remind_result_death)
                     else -> res.getString(R.string.remind_result_normal, battle?.hp ?: 0, battle?.hpMax ?: 0)
@@ -97,8 +100,17 @@ internal class ReminderTexts(context: Context, private val r: Reminder, battle: 
                 public = private   // nothing private in it
             }
             "review" -> {   // one line each: done, streak, boss (only what there is)
-                title = res.getString(R.string.channel_review)
-                private = listOfNotNull(
+                val week = r.week
+                val rate = r.rate
+                title = if (week != null && rate != null) res.getString(R.string.review_title, rate) else res.getString(R.string.channel_review)
+                private = if (week != null) listOfNotNull(
+                    listOfNotNull(
+                        plural(R.plurals.review_quests, week.quests),
+                        week.bosses.takeIf { it > 0 }?.let { plural(R.plurals.review_bosses, it) },
+                    ).joinToString(" · "),
+                    r.streak.takeIf { it > 0 }?.let { plural(R.plurals.remind_review_streak, it) },
+                    week.rateBefore?.let { res.getString(R.string.review_before, it) },
+                ).joinToString("\n") else listOfNotNull(
                     r.rate?.let { res.getString(R.string.remind_review_rate, it) },
                     r.streak.takeIf { it > 0 }?.let { plural(R.plurals.remind_review_streak, it) },
                     if (r.bossHpMax > 0) res.getString(R.string.remind_review_boss, r.bossHp, r.bossHpMax) else null,
@@ -111,5 +123,36 @@ internal class ReminderTexts(context: Context, private val r: Reminder, battle: 
                 public = plural(R.plurals.remind_week_goal_public, r.count)
             }
         }
+    }
+
+    /** "Laundry Golem defeated!", "Laundry Golem holds out" or "Your hero has fallen." */
+    private fun reportTitle(b: BattleReport): String = when {
+        b.death != null -> res.getString(R.string.remind_result_death)
+        b.defeated -> res.getString(R.string.report_defeated, bossName(context, b.boss))
+        else -> res.getString(R.string.report_holds_out, bossName(context, b.boss))
+    }
+
+    /** Damage and HP, then only the lines there is something for: a death's cost, or boss, loot and level-up. */
+    private fun reportLines(b: BattleReport, hpMax: Int): String {
+        val damage = res.getString(R.string.report_damage, b.dealt, b.taken)
+        val death = b.death
+        if (death != null) {
+            val cost = listOfNotNull(
+                if (death.level < death.levelBefore) res.getString(R.string.report_level_lost, death.levelBefore, death.level) else null,
+                death.goldLost.takeIf { it > 0 }?.let { res.getString(R.string.report_gold_lost, it) },
+            ).joinToString(", ")
+            return listOf(damage, cost).filter { it.isNotEmpty() }.joinToString("\n")
+        }
+        val loot = listOfNotNull(
+            b.xp.takeIf { it > 0 }?.let { res.getString(R.string.report_xp, it) },
+            b.gold.takeIf { it > 0 }?.let { res.getString(R.string.report_gold, it) },
+            b.items.takeIf { it > 0 }?.let { plural(R.plurals.report_items, it) },
+        ).joinToString(", ")
+        return listOfNotNull(
+            damage + " · " + res.getString(R.string.report_hp, b.hp, hpMax),
+            if (b.defeated) null else res.getString(R.string.remind_review_boss, b.bossHp, b.bossHpMax),
+            loot.takeIf { it.isNotEmpty() }?.let { res.getString(R.string.report_loot, it) },
+            b.level?.let { res.getString(R.string.report_level_up, it) },
+        ).joinToString("\n")
     }
 }

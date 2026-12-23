@@ -31,6 +31,15 @@ class StickyTest {
     )
 
     @Test
+    fun readsAMissedDailyToCatchUpOn() {
+        val s = withInfo("daily", "{}", sticky = """{"count": 1, "day": "2026-12-07", "until": 72000, "items": [
+            {"id": 5, "title": "Laundry", "kind": "daily", "weight": 2, "group": "overdue", "reason": "catch_up",
+             "in": null, "days": 3, "check": 5}]}""").sticky!!
+        assertEquals(StickyItem(5, "Laundry", "overdue", "catch_up", days = 3, check = 5), s.items.single())
+        assertEquals(3, s.items.single().daysOver)
+    }
+
+    @Test
     fun readsRightNowWithItsGroupsAndTimes() {
         val s = rightNow.sticky!!
         assertEquals(listOf("Pills", "Tax", "Walk"), s.items.map { it.title })

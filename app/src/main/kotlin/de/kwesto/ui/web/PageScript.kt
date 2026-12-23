@@ -23,13 +23,17 @@ package de.kwesto.ui.web
  * - "pull": at each touch, whether pulling down there may reload the page (`ok`): not in an open
  *   popup or menu, the battle, or a box that is scrolled. Only changes.
  *
- * - "open": something the page closes on back is open or not (a popup, the ☰ menu, the battle);
+ * - "open": something the page closes on back is open or not (a popup, the ☰ menu, the battle), or its
+ *   settings can go one step back (server 0.13+, `globalThis.kwestoCanGoBack`);
  *   only with a server that has `globalThis.kwestoBack` (0.10+). Only changes.
  *
  * It also leaves `globalThis.__kwestoCovered()` for the app: true while a popup or menu is open
  * (the app then doesn't reload the page by itself, something typed would be lost).
  *
- * It only watches and reports, it changes nothing in the game, and does nothing if the bridge
+ * One thing it does itself: once the keyboard has opened, it scrolls the field being typed in back
+ * into view.
+ *
+ * Else it only watches and reports, it changes nothing in the game, and does nothing if the bridge
  * is missing (old WebView).
  */
 internal const val PAGE_SCRIPT = """
@@ -119,17 +123,35 @@ internal const val PAGE_SCRIPT = """
     if (ok !== pull) { pull = ok; send({ type: "pull", ok }); }
   }, { capture: true, passive: true });
 
+  // The keyboard slides in and makes the page shorter step by step. The WebView scrolls the focused field
+  // into view only once, at the start, so a field far down ends up covered: again when it has settled.
+  let height = innerHeight;
+  let settled = 0;
+  addEventListener("resize", () => {
+    clearTimeout(settled);
+    settled = setTimeout(() => {
+      const shorter = innerHeight < height;
+      height = innerHeight;
+      const field = document.activeElement;
+      if (shorter && field?.matches("input, textarea, select, [contenteditable]")) field.scrollIntoView({ block: "nearest" });
+    }, 100);
+  });
+
   // Back: is something open that the page closes itself (server 0.10+, globalThis.kwestoBack)? Then the
   // app's back asks the page first; with nothing open Android's own back (and its preview) stays.
   if (typeof globalThis.kwestoBack === "function") {
     const battle = document.getElementById("battle");
     let open = null;
     const tellOpen = () => {
-      const now = covered() || (battle !== null && !battle.hidden);
+      const now = covered() || (battle !== null && !battle.hidden) || globalThis.kwestoCanGoBack?.() === true;
       if (now !== open) { open = now; send({ type: "open", open: now }); }
     };
     new MutationObserver(tellOpen).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open", "hidden"] });
     document.addEventListener("toggle", tellOpen, true);   // the ☰ popover; "toggle" doesn't bubble, capture sees it
+    // Server 0.13+: the settings have steps on a narrow page (topic -> overview). The page says when they
+    // changed; turning the phone may make it wide, then there are none.
+    document.addEventListener("kwestoback", tellOpen);
+    addEventListener("resize", tellOpen);
     tellOpen();
   }
 

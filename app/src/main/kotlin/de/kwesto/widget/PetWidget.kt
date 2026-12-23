@@ -1,0 +1,269 @@
+package de.kwesto.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.widget.RemoteViews
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.get
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.ColumnScope
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import de.kwesto.AppCapabilities
+import de.kwesto.R
+import de.kwesto.data.HeroPet
+import de.kwesto.data.PET_TAP_MS
+import de.kwesto.data.PetMood
+import de.kwesto.data.PetMotion
+import de.kwesto.data.Settings
+import de.kwesto.data.petChangesAt
+import de.kwesto.data.petMood
+import de.kwesto.data.petMotion
+import de.kwesto.data.petNight
+import de.kwesto.data.petSprite
+import de.kwesto.data.schemeOrDefault
+import de.kwesto.reminders.Reminding
+import de.kwesto.ui.theme.GRASS_BLOCKS
+import de.kwesto.ui.theme.KwestoColors
+import de.kwesto.ui.theme.PET_HIGH
+import de.kwesto.ui.theme.PET_HIGH_FLAT
+import de.kwesto.ui.theme.PET_SPRITES
+import de.kwesto.ui.theme.PET_WIDE
+import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.meadowBitmap
+import de.kwesto.ui.theme.meadowColors
+import de.kwesto.ui.theme.meadowScale
+import de.kwesto.ui.theme.petBitmap
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
+
+/**
+ * The home screen widget "pet" (rules: data/PetWidget.kt, pictures: ui/theme/PetScene.kt): the pet on a
+ * meadow, blinking by itself. A tap on it makes it hop, a tap on its name opens the game.
+ */
+class PetWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val settings = Settings(context)
+        val firstKept = settings.loadReminders()
+        val firstScheme = settings.loadScheme()
+        val firstPleased = settings.petPleased()
+        val loggedOut = loggedOut(context)
+        provideContent {
+            val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
+            val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
+            val pleased by remember { settings.petPleasedFlow() }.collectAsState(firstPleased)
+            val moment by moments.collectAsState()
+            val colors = SchemeColors.getValue(schemeOrDefault(scheme))
+            val hero = kept.answer?.hero
+            Frame(colors) {
+                when {
+                    loggedOut -> LoggedOut(colors)
+                    hero == null -> {   // not asked yet, or a server without `hero`
+                        Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
+                        GameButton(LocalContext.current.getString(R.string.now_open_game), "today", colors)
+                    }
+                    else -> Meadow(hero.pet, pleased, moment, colors)
+                }
+            }
+        }
+    }
+
+    /** What changes without a new answer: a tap just now, and the time it is drawn for. */
+    internal data class Moment(val tapped: Boolean = false, val now: Long = System.currentTimeMillis())
+
+    companion object {
+        private const val WORK = "pet-mood"
+
+        /** Only while the app's process lives: a forgotten hop is no loss. */
+        private val moments = MutableStateFlow(Moment())
+
+        /** Draws again with the time now, and plans the next change by the clock (evening, morning, no longer pleased). */
+        suspend fun redraw(context: Context) {
+            draw(context)
+            if (!placed(context)) return
+            val now = System.currentTimeMillis()
+            val wait = petChangesAt(Settings(context).petPleased(), now, ZoneId.systemDefault()) - now
+            // WorkManager, not the one exact alarm: a few minutes late is fine, and the phone needn't wake up for it.
+            val request = OneTimeWorkRequestBuilder<PetMoodWorker>().setInitialDelay(wait + 1_000, TimeUnit.MILLISECONDS).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
+        }
+
+        private suspend fun draw(context: Context) {
+            moments.update { it.copy(now = System.currentTimeMillis()) }
+            PetWidget().updateAll(context)
+        }
+
+        /** The pet was tapped (T2): it hops once. A tap during the hop does nothing. */
+        internal suspend fun hop(context: Context) {
+            if (moments.value.tapped) return
+            moments.update { it.copy(tapped = true) }
+            try {
+                draw(context)
+                delay(PET_TAP_MS)
+            } finally {
+                // Also when Android stops the action: else the hop would go round and round.
+                withContext(NonCancellable) {
+                    moments.update { it.copy(tapped = false) }
+                    draw(context)
+                }
+            }
+        }
+
+        /** Is a widget "pet" placed? Then the app asks the server for the hero's values (?hero=1). */
+        suspend fun placed(context: Context): Boolean =
+            runCatching { GlanceAppWidgetManager(context).getGlanceIds(PetWidget::class.java).isNotEmpty() }
+                .getOrDefault(false)
+    }
+}
+
+/** Android's side of the widget (manifest, res/xml/pet_widget.xml). */
+class PetWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = PetWidget()
+
+    /** The first widget was placed: ask the server soon, so its values come (?hero=1). */
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        Reminding.soon(context)
+    }
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        AppCapabilities.widgetsChanged()
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        AppCapabilities.widgetsChanged()
+    }
+}
+
+/** A tap on the pet. */
+class PetTapAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = PetWidget.hop(context)
+}
+
+/** The mood changes by the clock: draws again and plans the next change. No server needed. */
+class PetMoodWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        PetWidget.redraw(applicationContext)
+        return Result.success()
+    }
+}
+
+/** The meadow with the pet, below it the name and level. */
+@Composable
+private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWidget.Moment, c: KwestoColors) {
+    val context = LocalContext.current
+    val metrics = context.resources.displayMetrics
+    val zone = ZoneId.systemDefault()
+    val sprite = petSprite(pet, PET_SPRITES)
+    // Not hatched yet, or a newer server's pet that this app has no picture for: both are an egg in all they do.
+    val egg = sprite == "egg"
+    val mood = petMood(pet.takeUnless { egg }, pleasedUntil, moment.now, zone)
+    val night = petNight(moment.now, zone)
+    val tones = c.pixelTones
+    // The room inside the window: its frame, the meadow's own line and the name below.
+    val size = LocalSize.current
+    val width = (size.width.value - 2 * framePadding(c).value - 4).coerceAtLeast(20f)
+    val height = (size.height.value - 2 * framePadding(c).value - 4 - 20 * context.resources.configuration.fontScale).coerceAtLeast(20f)
+    // Whole dp per pixel, so every pixel stays a clean square. Big widgets get a bigger pet, up to a point:
+    // a widget's pictures must fit into what Android lets an app send to the launcher.
+    val high = if (height < 3 * (PET_HIGH + 1)) PET_HIGH_FLAT else PET_HIGH
+    val dot = minOf(width / PET_WIDE, height / (high + 1)).toInt().coerceIn(1, 7)
+    val colors = meadowColors(night, mood == PetMood.SAD, tones)
+    val scale = meadowScale(width, height, metrics.density)
+    val meadow = meadowBitmap((width * scale).roundToInt(), (height * scale).roundToInt(), maxOf(2, (dot * scale).toInt()), night, colors)
+    val words = context.getString(
+        when {
+            egg -> R.string.pet_egg
+            mood == PetMood.SAD -> R.string.pet_sad
+            mood == PetMood.ASLEEP -> R.string.pet_asleep
+            mood == PetMood.PLEASED -> R.string.pet_pleased
+            else -> R.string.pet_happy
+        },
+    )
+    Box(
+        GlanceModifier.fillMaxWidth().defaultWeight().background(c.border).padding(2.dp)
+            .clickable(actionRunCallback<PetTapAction>()).say(listOfNotNull(pet?.name, words).joinToString(", ")),
+    ) {
+        // The room's height is only an estimate (the name below it). So the picture keeps its own height, else
+        // the launcher would stretch it; what is left above is sky, in the very color the picture has there.
+        Box(GlanceModifier.fillMaxSize().background(Color(meadow[0, 0])), contentAlignment = Alignment.BottomCenter) {
+            Image(ImageProvider(meadow), null, GlanceModifier.fillMaxWidth().height(height.dp), contentScale = ContentScale.FillBounds)
+            Box(GlanceModifier.padding(bottom = (dot * (GRASS_BLOCKS - 2)).dp)) {
+                AndroidRemoteViews(
+                    flipper(context, sprite, mood, petMotion(mood, egg, moment.tapped), c, dot, high),
+                    GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
+                )
+            }
+        }
+    }
+    val level = pet?.let { context.getString(R.string.hero_level, it.level) }
+    Text(
+        listOfNotNull(pet?.name, level).joinToString(" · ").ifEmpty { context.getString(R.string.pet_egg) },
+        GlanceModifier.fillMaxWidth().padding(top = 3.dp).clickable(openGame(context, "today")),
+        style = text(c.gold, 11, bold = true, align = TextAlign.Center), maxLines = 1,
+    )
+}
+
+/**
+ * The moving picture. Glance itself has none, but a widget may hold a ViewFlipper: the launcher turns
+ * its pictures over by itself, without the app. The same picture is painted and sent only once.
+ */
+private fun flipper(context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Int, high: Int): RemoteViews {
+    val pixels = maxOf(1, (dot * context.resources.displayMetrics.density).toInt())
+    val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high) }
+    return RemoteViews(context.packageName, R.layout.pet_flipper).apply {
+        removeAllViews(R.id.pet_flipper)   // a redraw may meet the old pictures
+        motion.frames.forEach { frame ->
+            addView(
+                R.id.pet_flipper,
+                RemoteViews(context.packageName, R.layout.pet_frame).apply { setImageViewBitmap(R.id.pet_frame, pictures.getValue(frame)) },
+            )
+        }
+        if (motion.every > 0) setInt(R.id.pet_flipper, "setFlipInterval", motion.every)
+    }
+}

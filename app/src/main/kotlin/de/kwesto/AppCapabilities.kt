@@ -17,6 +17,8 @@ import de.kwesto.widget.HabitListWidgetReceiver
 import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.HeroWidgetReceiver
+import de.kwesto.widget.PetWidget
+import de.kwesto.widget.PetWidgetReceiver
 import de.kwesto.widget.RightNowWidget
 import de.kwesto.widget.RightNowWidgetReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +37,7 @@ object AppCapabilities {
         "boss" to BossWidgetReceiver::class.java,
         "habits" to HabitListWidgetReceiver::class.java,
         "habit" to HabitButtonWidgetReceiver::class.java,
+        "pet" to PetWidgetReceiver::class.java,
     )
 
     private val _widgetsChanged = MutableStateFlow(0L)
@@ -58,6 +61,7 @@ object AppCapabilities {
                 WidgetState("boss", BossWidget.placed(context), add),   // a page before 0.10 leaves it out
                 WidgetState("habits", HabitWidgets.placedList(context), add),   // pages before 0.12 leave these out
                 WidgetState("habit", HabitWidgets.placedButton(context), add),
+                WidgetState("pet", PetWidget.placed(context), add),   // a page that doesn't know it leaves it out
             ),
             backup = Settings(context).backupState(),
             lock = AppLockGate.state(context),

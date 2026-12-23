@@ -11,6 +11,7 @@ You need JDK 21 and the Android SDK (Android Studio brings both).
 ./gradlew assembleDebug           # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest       # unit tests
 ./gradlew lintDebug               # Android lint
+./gradlew connectedDebugAndroidTest   # device tests, with an emulator running (see "Device tests")
 ```
 
 Or open the folder in Android Studio and press Run.
@@ -84,6 +85,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off, "later" | when a reminder shows |
 | `…/data/Sticky.kt` | the lasting list "right now" (`Sticky`, `StickyItem`, `DayDone`): reading it, `viewOf`, its wake-ups, the day bar | what the lasting display shows when |
+| `…/data/Reports.kt` | battle report and week review: what the app reads from `last_auto_battle.report` and from a review's `info` | a new number in either |
 | `…/data/Time.kt` | `MINUTE_MS`, `HOUR_MS`, `DAY_MS`: lengths of time in one place | never write them out again |
 | `…/reminders/Reminding.kt` | reminders: asking every few hours (WorkManager), the one alarm, start and stop | timing |
 | `…/reminders/Notifications.kt` | reminders: channels in groups, showing a reminder with its buttons, lock screen version, Android's settings | new kinds |
@@ -103,6 +105,10 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
 | `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg), colors of a sad pet | a new pet |
 | `…/ui/theme/GameSprites.kt` | the bosses and the encounters, copied from `sprites.js`, with the visiting people's colors | a new boss or encounter |
+| `…/data/PetWidget.kt` | the widget "pet": its mood by the clock and the XP, when it changes, how it moves (`petMotion`) | sleeping hours, how long it is pleased |
+| `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, closed eyes, hearts, "z z" | a new pet: its closed eyes |
+| `…/widget/PetWidget.kt` | the widget "pet" (Glance): drawing, the hop, its receiver, the redraw by the clock | look of the widget |
+| `res/xml/pet_widget.xml`, `res/layout/pet_*.xml` | the widget "pet"'s size and description; the ViewFlipper with its moving picture | first size |
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
 | `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
 | `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
@@ -124,9 +130,22 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
+| `app/src/androidTest/` | device tests: `DeviceTest.kt` (what all of them need), `WidgetHostTest.kt` (the same for widgets), `PracticeServer.kt` (the stand-in server), one file per topic | a screen, notification or widget changes |
 | `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
 | `.github/workflows/` | tests on every push, release on every version tag or by hand | CI and releases |
+
+## Device tests
+
+`app/src/androidTest/` presses the real buttons of the debug app on an emulator and reads its real
+screen: the login and "back", the app lock, notifications (daily, battle report, week review) and the
+widgets, with the habit taps that wait for a server. A small server inside the test (`PracticeServer.kt`) answers the app, so no Kwesto server is needed.
+
+- **Emulator only.** The tests log the debug app out, change its settings, and the app lock test sets
+  the screen lock PIN 1234 and removes it again. On a phone they stop before touching anything.
+- The widget tests play the launcher themselves (Android's `AppWidgetHost`), your home screen stays as it is.
+- The test libraries (AndroidX Test, UI Automator) are only in the test APK, never in the app.
+- The workflow on GitHub only builds the device tests, so they keep compiling; it does not run them.
 
 ## The bridge between page and app
 
@@ -148,13 +167,13 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
-| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero` or `boss` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero`, `boss`, `habits`, `habit` or `pet` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `app-lock` | ⚙ "App" → "App lock" (server 0.12+): `on` = true/false, or `after` = seconds (0, 60, 300, 1800) | on: Android's unlock dialog once, only then on (cancelled: stays off); off: at once. Answers with new capabilities |
 | `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
 | `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and not before the newest game day seen (the server's, a waiting tick's, or one the app counted on to itself at an alarm, a page load or a tick: `Settings.countDayNow`; a guard against a clock set back by mistake, the server takes late ticks up to 3 days) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
-| `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`) | back calls `kwestoBack()` first (closes the topmost), with nothing open Android's own back with its preview |
+| `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`), or ⚙ can go one step back (server 0.13+, `kwestoCanGoBack()`, asked again at the page's event `kwestoback`) | back calls `kwestoBack()` first (closes the topmost, or one step back in ⚙), with nothing open Android's own back with its preview |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
@@ -213,6 +232,8 @@ the switches per kind in its ⚙); the app knows no game rule.
   A quest done meanwhile reminds no more. Offline the kept answer counts; older than 15 minutes
   nothing shows. "Battle result" shows only for a new auto battle of that day (the app remembers the
   newest event id; the first answer ever only remembers it).
+  With `last_auto_battle.report` (`data/Reports.kt`) it tells damage, loot, level-up or what a
+  death cost, with the boss or the fallen hero as its picture; without one (older server) one line.
 - **Restart and update:** Android forgets alarms; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` set it
   again from the kept answer and ask once soon. So does allowing exact alarms
   (`SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`).
@@ -237,7 +258,8 @@ the switches per kind in its ⚙); the app knows no game rule.
   in front of it (while the server restarts) is "failed", the plan stays and is tried again later.
 - Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
   `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
-  (done %, streak, boss HP without its name: boss names live in the page; no "later", it is news).
+  (the finished week: done %, quests, bosses, streak, the week before; from an older server the
+  running week: done %, streak, boss HP; no "later", it is news).
   Kinds the server may add later are left out.
 - **Lasting display "right now"** (`sticky`, channel quiet, `IMPORTANCE_LOW`): an ongoing notification
   with what to do next today. The server picks and orders the quests (`sticky.items`, groups and places),
@@ -271,8 +293,9 @@ the switches per kind in its ⚙); the app knows no game rule.
   lasting notification opens it when there is a list or the celebration (`windowOpens`), else the game
   at today (old servers, closed, empty). One list in one card: the server's groups under a tiny dotted
   separator (`groupRuns`), a stripe like the game's cards (`rowStripe`: red striped = overdue, gold =
-  due today), the time on the right (`rowTime`: "since 14:00", "2 d.", "in 20 min", "22:00"), the
-  battle as its own line above, "+ n more in the game" below. A box checks a daily or to-do off
+  due today), the time on the right (`rowTime`: "since 14:00", "2 d.", "in 20 min", "22:00"; a missed
+  daily to catch up on, `reason: "catch_up"` from server 0.13 on, reads like a late to-do:
+  `StickyItem.daysOver`), the battle as its own line above, "+ n more in the game" below. A box checks a daily or to-do off
   (`Reminding.checkFromWindow`, the same `POST …/check` as "Done", with `sticky.day`, so a window left
   open over the day change can't check off the new day's daily); then the server is asked again, the
   row shows "+12 XP" (`earnedXp`: quest and streak bonus) and the next one moves up. Nothing to check
@@ -319,9 +342,10 @@ Written with Jetpack Glance (`widget/RightNowWidget.kt`, rules in `data/HomeWidg
   then the row is hidden (`WidgetMarks.gone`) and WorkManager asks for the next list
   (`Reminding.soon`). It runs inside a short broadcast: the quick timeouts (4 s + 4 s) and the badge fit.
   Failed or day over: a red line under the list. `WidgetMarks` live in memory only.
-- **Look:** the scheme's colors (`SchemeColors`) and shape from boxes inside boxes (a widget draws
-  no real shadows or dotted lines): thick frame with a hard shadow, Siegel's double line, thin
-  lines for Kohle, Arcade, Verlies. Header "RIGHT NOW · 9" opens the game, ↻ asks the server now.
+- **Look:** the scheme's colors (`SchemeColors`) and shape from boxes on top of each other (a widget
+  draws no real shadows or dotted lines): thick frame, Siegel's double line, thin lines for Kohle,
+  Arcade, Verlies. Launchers round widgets off, so `Frame` cuts the corners itself in pixel steps
+  (`CORNER_STEPS`), just inside a 16 dp rounding, and has no hard shadow. Header "RIGHT NOW · 9" opens the game, ↻ asks the server now.
 
 ## Home screen widget "hero" (needs a server from v0.9)
 
@@ -342,6 +366,26 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
   `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
   screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
   Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`).
+
+## Home screen widget "pet" (needs a server from v0.9)
+
+The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget.kt`, pictures in
+`ui/theme/PetScene.kt`). Look: draft P3 with M1 and T2, decided 2026-12-22.
+
+- **Its values** are the hero's: while one is placed, `Reminding` asks with `hero=1`.
+- **Mood** (`petMood`), the first that fits: sad (the server's `sad`), pleased for 30 minutes after the
+  hero gained XP, asleep from 22:00 to 7:00 on the phone's clock, else happy. XP gained = more than in the
+  last answer (`xpRose`, `Settings.savePetPleased`): a finished quest, wherever it was ticked, but also a boss
+  beaten by the auto battle; the app can't tell them apart. Without a pet, or with one the app
+  doesn't know yet: the egg, no moods.
+- **Redrawing:** with every new answer, and when the mood changes by the clock: `PetMoodWorker`
+  (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
+- **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,
+  through `AndroidRemoteViews`): the launcher turns the pictures of `petMotion` over by itself, only
+  while the home screen shows, without the app running. A launcher that doesn't: the pet stands still.
+- **Taps:** the pet hops with hearts (a sad one only stirs, the egg wobbles), its name opens the game.
+  Hearts only come with a tap; being pleased shows no standing ones, it only keeps the pet awake at night.
+- **⚙ "App" in the page** gets it as `pet`; a page that doesn't know the key leaves it out.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
 
@@ -385,7 +429,8 @@ kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot
   taps left of the limit), today's taps, + or −.
 - **A tap** sends `POST /api/quests/<id>/tap`; the answer's `habit` replaces the row at once, its
   messages give the badge ("+12 XP", "free 0/3", "attack"). Badge and ↶ stay 5 s (`UNDO_MS`); ↶ sends
-  `{"undo": true}`. A pause day or a closed day greys the rows and blocks taps.
+  `{"undo": true}`. The 5 s run outside the tap's broadcast: Android hands the app one at a time, so waiting
+  inside it would hold up ↶ and the reminders' alarm. A pause day or a closed day greys the rows and blocks taps.
 - **Offline:** the tap waits (`CheckQueueing.addTap`, only for the game day it is now, like a tick) and
   counts for its own day once sent (`"queued": true`, `day`, `tap` id, the server takes up to 3 days
   back). The row counts it already, marked "waiting"; ↶ on a waiting tap takes it out unsent. A bad

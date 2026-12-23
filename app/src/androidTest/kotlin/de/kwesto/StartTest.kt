@@ -1,0 +1,175 @@
+package de.kwesto
+
+import android.webkit.WebView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/** Starting the app, logging in by hand, and what "back" does in the game. */
+@RunWith(AndroidJUnit4::class)
+class StartTest : DeviceTest() {
+    @Test
+    fun logsInAndShowsTheGame() {
+        openApp()
+        // The address of an earlier test may still be known: then step 2 shows, and "change" leads back.
+        see(FIELD, "the login")
+        if (!device.hasObject(saying(text(R.string.server_title)))) see(text(R.string.server_change)).click()
+        see(text(R.string.server_title))
+        fields(1).single().text = server.origin
+        see(text(R.string.server_connect)).click()
+
+        see(text(R.string.login_go))
+        fields(2).let { (name, password) ->
+            name.text = PracticeServer.NAME
+            password.text = "wrong"
+        }
+        see(text(R.string.login_go)).click()
+        see(text(R.string.error_wrong_password))
+
+        fields(2)[1].text = PracticeServer.PASSWORD
+        see(text(R.string.login_go)).click()
+        see(PracticeServer.GAME)
+    }
+
+    /** Else the next account would see the last one's game without a network. */
+    @Test
+    fun aNewLoginDropsThePagesStoredAnswers() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.STORE).click()
+        see(PracticeServer.STORED)
+
+        see(PracticeServer.LOG_OUT).click()
+        see(text(R.string.logged_out))
+        fields(2).let { (name, password) ->
+            name.text = PracticeServer.NAME
+            password.text = PracticeServer.PASSWORD
+        }
+        see(text(R.string.login_go)).click()
+        see(PracticeServer.NOT_STORED)
+    }
+
+    @Test
+    fun theScreenStaysOnOnlyDuringABattle() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.BATTLE_ON).click()
+        waitFor("the screen to stay on") { staysOn().takeIf { it } }
+        see(PracticeServer.BATTLE_OFF).click()
+        waitFor("the screen to sleep as usual again") { staysOn().not().takeIf { it } }
+    }
+
+    /** Does the page's view ask Android to keep the screen on? */
+    private fun staysOn(): Boolean {
+        var on = false
+        onPage { on = it.keepScreenOn }
+        return on
+    }
+
+    /** Runs [what] with the page's view, on the main thread as Android wants it. */
+    private fun onPage(what: (WebView) -> Unit) {
+        val open = activities()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            open.flatMap { all(it.window.decorView) }.filterIsInstance<WebView>().firstOrNull()?.let(what)
+        }
+    }
+
+    /** The value of a line of JavaScript in the page, as JSON. */
+    private fun inPage(script: String): String {
+        val answer = ArrayBlockingQueue<String>(1)
+        onPage { page -> page.evaluateJavascript(script) { answer.offer(it) } }
+        return answer.poll(WAIT, TimeUnit.MILLISECONDS) ?: error("The page did not answer")
+    }
+
+    /** A field at the end of a long form: the keyboard must cover neither it nor the form's buttons. */
+    @Test
+    fun theKeyboardLeavesTheFieldInView() {
+        // The emulator has a real keyboard and hides Android's own; this setting shows it all the same.
+        val before = device.executeShellCommand("settings get secure $ON_SCREEN").trim()
+        device.executeShellCommand("settings put secure $ON_SCREEN 1")
+        try {
+            logInQuietly()
+            openApp()
+            see(PracticeServer.OPEN_FORM).click()
+            see(FIELD, "the form's field").click()
+            var keyboard = 0
+            waitFor("the on-screen keyboard") {
+                onPage { keyboard = ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0 }
+                keyboard.takeIf { it > 0 }
+            }
+            Thread.sleep(2_000)   // it slides in, then the page scrolls
+
+            var pageEnd = 0
+            var windowEnd = 0
+            onPage { page ->
+                pageEnd = IntArray(2).also(page::getLocationInWindow)[1] + page.height
+                windowEnd = page.rootView.height
+                keyboard = ViewCompat.getRootWindowInsets(page)!!.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            }
+            assertTrue("The keyboard covers the page: page ends at $pageEnd, keyboard starts at ${windowEnd - keyboard}", pageEnd <= windowEnd - keyboard)
+
+            val page = JSONObject(inPage("""(() => {
+                const box = (id) => document.getElementById(id).getBoundingClientRect();
+                return { top: box("note").top, bottom: box("note").bottom, ok: box("ok").top, okBottom: box("ok").bottom,
+                         formTop: box("form").top, height: innerHeight, seen: visualViewport.height, shift: visualViewport.offsetTop };
+            })()"""))
+            fun at(name: String) = page.getDouble(name)
+            assertTrue("The buttons are not in view: $page", at("okBottom") <= at("shift") + at("seen") + 1)
+            assertTrue("The field is covered: $page", at("top") >= at("formTop") - 1 && at("bottom") <= at("ok") + 1)
+        } finally {
+            device.executeShellCommand(if (before == "null") "settings delete secure $ON_SCREEN" else "settings put secure $ON_SCREEN $before")
+        }
+    }
+
+    private companion object {
+        const val ON_SCREEN = "show_ime_with_hard_keyboard"
+    }
+
+    @Test
+    fun startsRightIntoTheGameWhenLoggedIn() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        assertEquals(null, server.asked("POST /api/login"))
+    }
+
+    @Test
+    fun backLeavesATopicInTheSettingsFirst() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        see(PracticeServer.OPEN_TOPIC).click()
+        see(PracticeServer.TOPIC)
+
+        device.pressBack()
+        gone(PracticeServer.TOPIC)
+        assertNotNull("The game must still be there", device.findObject(saying(PracticeServer.GAME)))
+    }
+
+    @Test
+    fun backClosesThePopupFirstThenLeavesTheApp() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        see(PracticeServer.OPEN_POPUP).click()
+        see(PracticeServer.POPUP)
+
+        device.pressBack()
+        gone(PracticeServer.POPUP)
+        assertNotNull("The game must still be there", device.findObject(saying(PracticeServer.GAME)))
+
+        device.pressBack()
+        assertTrue("Back must leave the app", device.wait(Until.gone(By.pkg(context.packageName).depth(0)), WAIT))
+    }
+}

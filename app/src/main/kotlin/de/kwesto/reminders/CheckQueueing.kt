@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit
  * The habit widgets' taps wait here too ([addTap], data/HabitWidget.kt), sent after the ticks.
  */
 object CheckQueueing {
-    private const val WORK = "check-queue"
+    internal const val WORK = "check-queue"
     private val sending = Mutex()   // the worker and the game's "server is back" never send the same tick twice
 
     private val sent = MutableSharedFlow<Pair<QueuedCheck, QueueSend>>(extraBufferCapacity = 64)

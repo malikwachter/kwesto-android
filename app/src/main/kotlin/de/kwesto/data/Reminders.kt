@@ -34,6 +34,8 @@ data class Reminder(
     val rate: Int? = null,
     val bossHp: Int = 0,
     val bossHpMax: Int = 0,
+    /** "review" of the finished week; null from a server that still reviews the running one. Never put off, so not in [reminderToJson]. */
+    val week: WeekReview? = null,
     /** "hp": the hero's HP, and the most there can be. */
     val hp: Int = 0,
     val hpMax: Int = 0,
@@ -48,8 +50,10 @@ data class Reminder(
     val key: String get() = if (later) "$kind@$at+$time" else "$kind@$at"
 }
 
-/** The newest auto battle, for "battle result". [event] grows with every new one. */
-data class AutoBattle(val event: Long, val day: String, val result: String, val hp: Int, val hpMax: Int)
+/** The newest auto battle, for "battle result". [event] grows with every new one. [report]: null from older servers. */
+data class AutoBattle(
+    val event: Long, val day: String, val result: String, val hp: Int, val hpMax: Int, val report: BattleReport? = null,
+)
 
 /**
  * [home]: the home screen widget's longer list (data/HomeWidget.kt), [hero]: the widget "hero"'s values
@@ -115,12 +119,14 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
             rate = if (info.has("rate") && !info.isNull("rate")) info.getInt("rate") else null,
             bossHp = boss?.optInt("hp", 0) ?: 0,
             bossHpMax = boss?.optInt("hp_max", 0) ?: 0,
+            week = if (e.getString("kind") == "review") parseWeekReview(info) else null,
             until = if (e.has("until")) receivedAt + e.getLong("until") * 1000 else null,
             check = if (e.isNull("check")) null else e.getLong("check"),
         )
     }.filter { it.kind in REMINDER_KINDS }
     val battle = json.optJSONObject("last_auto_battle")?.let {
-        AutoBattle(it.getLong("event"), it.optString("day"), it.optString("result"), it.optInt("hp"), it.optInt("hp_max"))
+        AutoBattle(it.getLong("event"), it.optString("day"), it.optString("result"), it.optInt("hp"), it.optInt("hp_max"),
+            parseBattleReport(it.optJSONObject("report")))
     }
     val sticky = json.optJSONObject("sticky")?.let { parseSticky(it, receivedAt) }
     val home = json.optJSONObject("home")?.let { parseSticky(it, receivedAt) }   // servers from v0.9 on

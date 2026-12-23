@@ -39,6 +39,8 @@ class RightNowTest {
         assertEquals(RowTime.InMinutes(1), rowTime(item(3, "time", "time", now + 30_000), now))   // never "in 0 min"
         assertEquals(RowTime.At(now + 2 * 3_600_000), rowTime(item(4, "time", "time", now + 2 * 3_600_000), now))
         assertEquals(RowTime.DaysOver(2), rowTime(item(5, "overdue", "deadline", days = 2), now))
+        assertEquals(RowTime.DaysOver(1), rowTime(item(8, "overdue", "catch_up", days = 1), now))   // a missed daily, back again
+        assertNull(rowTime(item(9, "overdue", "something_new", days = 1), now))   // a newer server's reason: title only
         assertNull(rowTime(item(6, "due", "deadline", days = 0), now))   // due today: the gold stripe says it
         assertNull(rowTime(item(7, "anytime"), now))
         assertTrue(RowTime.Since(0).late && RowTime.DaysOver(1).late && !RowTime.At(0).late)

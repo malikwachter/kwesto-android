@@ -19,6 +19,25 @@ fun pixelBitmap(rows: List<String>, colors: Map<Char, Color>, dot: Int): Bitmap 
     return bitmap
 }
 
+/**
+ * A picture in the middle of a square window, [size] screen pixels wide, in the colors [c]: for a
+ * notification, whose own background can be light or dark. As big as whole pixels allow.
+ */
+fun framedPixelBitmap(rows: List<String>, colors: Map<Char, Color>, c: KwestoColors, size: Int): Bitmap {
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    val line = maxOf(1, size / 24)
+    canvas.drawColor(c.border.toArgb())
+    canvas.drawRect(
+        line.toFloat(), line.toFloat(), (size - line).toFloat(), (size - line).toFloat(),
+        Paint().apply { color = c.panel.toArgb() },
+    )
+    val width = rows.maxOf { it.length }
+    val dot = maxOf(1, (size - 4 * line) / maxOf(width, rows.size))
+    drawPixels(canvas, rows, colors, dot, ((size - width * dot) / 2).toFloat(), ((size - rows.size * dot) / 2).toFloat())
+    return bitmap
+}
+
 /** The same onto an existing [canvas], its top left corner at [left], [top]. */
 fun drawPixels(canvas: Canvas, rows: List<String>, colors: Map<Char, Color>, dot: Int, left: Float, top: Float) {
     val paint = Paint()

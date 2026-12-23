@@ -1,0 +1,8 @@
+Ein Haustier auf dem Homescreen und ein echter Kampfbericht.
+- Widget „Haustier“
+- Kampfbericht mit Schaden und Beute, Wochenrückblick am ersten Morgen der neuen Woche
+- „Gerade dran“ zeigt verpasste Tägliche zum Nachholen
+- Zurück geht in den Einstellungen einen Schritt zurück
+- Widget-Ecken ganz
+- Korrekturen: ↶ bei Gewohnheiten, Tastatur über dem Feld
+Kampfzahlen, Wochenrückblick, Nachholen und Zurück brauchen Server 0.13. App 0.6 beschriftet dort den Wochenrückblick falsch.

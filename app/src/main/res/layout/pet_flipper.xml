@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget "pet"'s moving picture (widget/PetWidget.kt): the launcher itself shows one child after
+     the other, without the app running. No animation set: the pictures change in hard steps. It only
+     runs while the home screen is visible. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pet_flipper"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:autoStart="true"
+    android:importantForAccessibility="noHideDescendants" />

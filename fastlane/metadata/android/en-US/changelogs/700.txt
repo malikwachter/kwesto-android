@@ -1,0 +1,8 @@
+A pet on your home screen and a real battle report.
+- Widget "Pet"
+- Battle report with damage and loot, week review on the new week's first morning
+- "Right now" shows missed dailies to catch up on
+- Back goes one step back in the settings
+- Widget corners are no longer cut off
+- Fixes: undo in the habit widgets, the keyboard covered the field
+Report numbers, week review, catching up and back in the settings need server 0.13. With that server, app 0.6 words the week review wrongly.

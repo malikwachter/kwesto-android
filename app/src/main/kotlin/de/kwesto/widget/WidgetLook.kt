@@ -3,6 +3,7 @@ package de.kwesto.widget
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceModifier
@@ -114,41 +115,53 @@ internal fun GameButton(label: String, go: String, c: KwestoColors) {
 }
 
 /**
- * The widget's window in the scheme's shape, without real shadows or dotted lines (a widget can't draw
- * them): boxes inside boxes. Standard: thick frame and a hard shadow; Siegel: a double line; Kohle,
- * Arcade, Verlies: a thin line in the scheme's frame color; Rubin, Handheld: a thinner frame.
- * [modifier]: for the whole window, e.g. a tap.
+ * The widget's corners, cut in pixel steps (draft C1): launchers round every widget off, which sliced
+ * through a square frame. Each pair is how far one box stays away from the sides and from top and
+ * bottom (dp); together the boxes make the stepped shape, just inside a rounding of 16 dp (the most
+ * Android's own launcher cuts off).
+ */
+private val CORNER_STEPS = listOf(12.dp to 0.dp, 4.dp to 4.dp, 0.dp to 12.dp)
+
+/** A filled area with stepped corners, [inset] smaller on every side: a smaller one on top leaves a line around it. */
+@Composable
+private fun SteppedArea(color: Color, inset: Dp) {
+    CORNER_STEPS.forEach { (side, top) ->
+        // The outer box only keeps the distance: in Glance a box's own background also fills its padding.
+        Box(GlanceModifier.fillMaxSize().padding(horizontal = inset + side, vertical = inset + top)) {
+            Box(GlanceModifier.fillMaxSize().background(color)) {}
+        }
+    }
+}
+
+private fun frameWidth(c: KwestoColors): Dp = when (c.shape) {
+    SchemeShape.STANDARD -> 3.dp
+    SchemeShape.KOHLE -> 1.dp
+    else -> 2.dp
+}
+
+/** From the widget's edge to its content: far enough in to stay clear of the corners' steps. */
+internal fun framePadding(c: KwestoColors): Dp = frameWidth(c) + if (c.shape == SchemeShape.SIEGEL) 10.dp else 8.dp
+
+/**
+ * The widget's window in the scheme's shape, without shadows or dotted lines (a widget can't draw
+ * real ones, and in a corner the launcher cuts a hard one): stepped areas on top of each other.
+ * Standard: a thick frame; Siegel: a double line; Kohle, Arcade, Verlies: a thin line in the scheme's
+ * frame color; Rubin, Handheld: a thinner frame. [modifier]: for the whole window, e.g. a tap.
  */
 @Composable
 internal fun Frame(c: KwestoColors, modifier: GlanceModifier = GlanceModifier, content: @Composable ColumnScope.() -> Unit) {
-    val (edge, width) = when (c.shape) {
-        SchemeShape.STANDARD -> c.border to 3.dp
-        SchemeShape.KOHLE -> c.frame to 1.dp
-        SchemeShape.ARCADE, SchemeShape.VERLIES -> c.frame to 2.dp
-        else -> c.border to 2.dp
-    }
-    val shadow = if (c.shape == SchemeShape.STANDARD) 4.dp else 0.dp
+    val edge = if (c.shape in setOf(SchemeShape.KOHLE, SchemeShape.ARCADE, SchemeShape.VERLIES)) c.frame else c.border
+    val width = frameWidth(c)
     Box(GlanceModifier.fillMaxSize().then(modifier)) {
-        if (shadow > 0.dp) {
-            Box(GlanceModifier.fillMaxSize().padding(start = shadow, top = shadow)) {
-                Box(GlanceModifier.fillMaxSize().background(c.border)) {}
-            }
+        // Each layer in a box of its own: Glance allows at most 10 children in one.
+        Box(GlanceModifier.fillMaxSize()) { SteppedArea(edge, 0.dp) }
+        Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, width) }
+        if (c.shape == SchemeShape.SIEGEL) {
+            // Siegel: a second line inside, like style.css's outline with a gap
+            Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.border, width + 2.dp) }
+            Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, width + 3.dp) }
         }
-        Box(GlanceModifier.fillMaxSize().padding(end = shadow, bottom = shadow)) {
-            Box(GlanceModifier.fillMaxSize().background(edge).padding(width)) {
-                val inner = GlanceModifier.fillMaxSize().background(c.panel)
-                if (c.shape == SchemeShape.SIEGEL) {
-                    // Siegel: a second line inside, like style.css's outline with a gap
-                    Box(inner.padding(2.dp)) {
-                        Box(GlanceModifier.fillMaxSize().background(c.border).padding(1.dp)) {
-                            Column(GlanceModifier.fillMaxSize().background(c.panel).padding(7.dp)) { content() }
-                        }
-                    }
-                } else {
-                    Column(inner.padding(8.dp)) { content() }
-                }
-            }
-        }
+        Column(GlanceModifier.fillMaxSize().padding(framePadding(c))) { content() }
     }
 }
 
