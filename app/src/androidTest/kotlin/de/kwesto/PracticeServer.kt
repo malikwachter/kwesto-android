@@ -8,6 +8,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -19,6 +20,21 @@ import kotlin.concurrent.thread
 class PracticeServer : AutoCloseable {
     /** What `/api/widget` answers: reminders, battle, hero … A test sets what it needs. */
     @Volatile var widget: String = NOTHING
+
+    /** The server is off: every call breaks without an answer, the address stays the same. */
+    @Volatile var down = false
+
+    /** The game it runs (`game` in `/api/widget`). Ticks and taps that waited for another one are refused. */
+    @Volatile var game: String? = null
+
+    /** The answer to a tick or tap that waited offline: null = counts, else this error. */
+    @Volatile var refuse: String? = null
+
+    /** The next tap is counted, but its answer comes too late for the app (it gives up after 4 s). */
+    @Volatile var nextTapIsSlow = false
+
+    /** The ids of the waiting taps that counted. Like the real server, each id only once. */
+    val counted: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** Every request so far, e.g. "GET /api/widget?hero=1", and what was sent with it. */
     val requests = CopyOnWriteArrayList<Request>()
@@ -44,6 +60,7 @@ class PracticeServer : AutoCloseable {
     override fun close() = socket.close()
 
     private fun answer(client: Socket) {
+        if (down) return
         client.soTimeout = 5_000
         val input = BufferedInputStream(client.getInputStream())
         val first = readLine(input).split(" ")
@@ -71,9 +88,25 @@ class PracticeServer : AutoCloseable {
             !path.startsWith("/api/") -> send(client, 404, """{"error": "error.not_found"}""")   // favicon and the like
             !loggedIn -> send(client, 401, """{"error": "error.login_required"}""")
             route == "GET /api/widget" -> send(client, 200, widget)
-            CHECK.matches(route) -> send(client, 200, """{"ok": true}""")
+            CHECK.matches(route) || TAP.matches(route) -> play(client, JSONObject(body), tap = TAP.matches(route))
+            route == "POST /api/practice-key" -> send(client, 200, """{"ok": true}""")
             else -> send(client, 404, """{"error": "error.not_found"}""")
         }
+    }
+
+    /** A tick or a tap. What waited offline ("queued") can be refused, and a waiting tap's id counts once. */
+    private fun play(client: Socket, sent: JSONObject, tap: Boolean) {
+        if (sent.optBoolean("queued")) {
+            val error = if (sent.has("game") && sent.getString("game") != game) "error.other_game" else refuse
+            if (error != null) return send(client, 400, """{"error": "$error"}""")
+            if (tap) counted += sent.getString("tap")
+        }
+        if (tap && nextTapIsSlow) {
+            nextTapIsSlow = false
+            Thread.sleep(6_000)
+        }
+        val taps = if (sent.optBoolean("undo")) 0 else 1
+        send(client, 200, if (tap) """{"ok": true, "habit": ${habit(taps)}}""" else """{"ok": true}""")
     }
 
     private fun send(client: Socket, status: Int, text: String, type: String = "application/json", cookie: String? = null) {
@@ -119,12 +152,33 @@ class PracticeServer : AutoCloseable {
         const val COOKIE = "kw_session=practice"
         const val NOTHING = """{"reminders": [], "last_auto_battle": null}"""
         private val CHECK = Regex("POST /api/quests/\\d+/check")
+        private val TAP = Regex("POST /api/quests/\\d+/tap")
+
+        /** The one habit, for the habit widgets. */
+        const val HABIT = 5L
+        const val HABIT_TITLE = "Drink water"
+        private fun habit(taps: Int) = """{"id": $HABIT, "title": "$HABIT_TITLE", "bad": false, "taps": $taps, "week": 0, "goal": null}"""
+
+        /** `/api/widget` with that habit, for the game day [DAY]. */
+        fun habits(game: String, closed: Boolean = false) = """{"reminders": [], "last_auto_battle": null, "game": "$game",
+            "today": {"day": "$DAY", "until": 36000}, "habits": {"closed": $closed, "items": [${habit(0)}]}}"""
+        const val DAY = "2026-12-23"
 
         const val GAME = "Practice game"
         const val POPUP = "Practice popup"
         const val OPEN_POPUP = "Open popup"
         const val TOPIC = "Practice topic"
         const val OPEN_TOPIC = "Open settings"
+
+        // Buttons that ask the app for something, like the real page does.
+        const val PICK_FOLDER = "Pick folder"
+        const val SHOW_ABOUT = "Show about"
+        const val BATTLE_ON = "Battle starts"
+        const val BATTLE_OFF = "Battle ends"
+        const val STORE = "Store answers"
+        const val LOG_OUT = "Leave account"
+        const val STORED = "stored answers: yes"
+        const val NOT_STORED = "stored answers: no"
 
         /** The page: like the real one it closes its popup or leaves its topic on back (kwestoBack) and does jumps (#go=…). */
         private val PAGE = """
@@ -141,10 +195,30 @@ class PracticeServer : AutoCloseable {
               <p id="where">jump: none</p>
               <button onclick="document.getElementById('box').showModal()">$OPEN_POPUP</button>
               <button onclick="topic(true)">$OPEN_TOPIC</button>
+              <button onclick="tell({type: 'app-backup', do: 'folder'})">$PICK_FOLDER</button>
+              <button onclick="tell({type: 'app-about'})">$SHOW_ABOUT</button>
+              <button onclick="tell({type: 'keep-awake', on: true})">$BATTLE_ON</button>
+              <button onclick="tell({type: 'keep-awake', on: false})">$BATTLE_OFF</button>
+              <button onclick="store()">$STORE</button>
+              <button onclick="document.getElementById('login').hidden = false">$LOG_OUT</button>
+              <p id="stored">stored answers: ?</p>
               <p id="topic" hidden>$TOPIC</p>
               <dialog id="box"><p>$POPUP</p></dialog>
               <script>
                 globalThis.kwestoJumps = ["new", "today", "battle"];
+                const tell = (message) => KwestoApp.postMessage(JSON.stringify(message));
+                // The real page's stored answers lie in the cache "kw-api" (its service worker).
+                const showStored = async () => {
+                  const there = await caches.has("kw-api");
+                  document.getElementById("stored").textContent = there ? "$STORED" : "$NOT_STORED";
+                };
+                const store = async () => {
+                  await (await caches.open("kw-api")).put("/api/state", new Response("old"));
+                  showStored();
+                };
+                showStored();
+                // Which keys reach the page? None may while the app is locked.
+                addEventListener("keydown", () => fetch("/api/practice-key", { method: "POST", body: "{}" }));
                 const step = document.getElementById("topic");
                 const topic = (open) => {
                   step.hidden = !open;

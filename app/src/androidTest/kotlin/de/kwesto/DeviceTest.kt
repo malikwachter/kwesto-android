@@ -21,6 +21,7 @@ import de.kwesto.data.Settings
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.ui.web.SessionCookie
+import de.kwesto.widget.HabitWidgets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Before
+import java.lang.reflect.Field
 import java.util.regex.Pattern
 
 /**
@@ -72,9 +74,15 @@ abstract class DeviceTest {
         Reminding.stop(context)
         // Only the app's own question to the server: the widgets' drawing runs in WorkManager too.
         WorkManager.getInstance(context).cancelUniqueWork("reminders-soon")
+        WorkManager.getInstance(context).cancelUniqueWork("check-queue")
         settings.saveReminders(KeptReminders(null, 0, emptySet(), null))
         settings.saveExactAsked()   // the app's own question about exact alarms
         settings.saveNotifyAsked()
+        settings.editQueue { emptyList() }
+        settings.editTaps { emptyList() }
+        settings.saveTapRefused(null)
+        settings.forgetNewestDay()
+        HabitWidgets.forgetChoices(context)
         settings.saveLockOn(false)
         forgetLock()
         context.getSystemService(NotificationManager::class.java).cancelAll()
@@ -85,12 +93,13 @@ abstract class DeviceTest {
      * "not read yet" by hand, otherwise only the first test would see a real start.
      */
     protected fun forgetLock() {
-        fun field(name: String) = AppLockGate::class.java.getDeclaredField(name).apply { isAccessible = true }
-        field("loaded").setBoolean(AppLockGate, false)
-        field("stoppedAt").set(AppLockGate, null)
+        lockField("loaded").setBoolean(AppLockGate, false)
+        lockField("stoppedAt").set(AppLockGate, null)
         @Suppress("UNCHECKED_CAST")
-        (field("_locked").get(AppLockGate) as MutableStateFlow<Boolean?>).value = null
+        (lockField("_locked").get(AppLockGate) as MutableStateFlow<Boolean?>).value = null
     }
+
+    protected fun lockField(name: String): Field = AppLockGate::class.java.getDeclaredField(name).apply { isAccessible = true }
 
     /** Logged in at the practice server without typing, for tests that are about something else. */
     protected fun logInQuietly() = runBlocking {
@@ -112,7 +121,7 @@ abstract class DeviceTest {
         waitFor("the app to close") { activities().isEmpty().takeIf { it } }
     }
 
-    private fun activities(): List<Activity> {
+    protected fun activities(): List<Activity> {
         var open = emptyList<Activity>()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val monitor = ActivityLifecycleMonitorRegistry.getInstance()
@@ -128,12 +137,20 @@ abstract class DeviceTest {
 
     protected fun see(words: String): UiObject2 = see(saying(words), "\"$words\"")
 
+    /** A button with exactly these words: a hint above it may name it too. */
+    protected fun seeButton(words: String): UiObject2 =
+        see(By.text(Pattern.compile(Pattern.quote(words), Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)), "the button \"$words\"")
+
     protected fun see(what: BySelector, name: String): UiObject2 =
         device.wait(Until.findObject(what), WAIT) ?: throw AssertionError("Not on the screen: $name")
 
     protected fun gone(words: String) {
         if (device.wait(Until.gone(saying(words)), WAIT) != true) fail("Still on the screen: \"$words\"")
     }
+
+    /** The login's text fields, top to bottom, once there are [count] of them. */
+    protected fun fields(count: Int): List<UiObject2> =
+        waitFor("$count text fields") { device.findObjects(FIELD).takeIf { it.size == count } }.sortedBy { it.visibleBounds.top }
 
     /** Asks again and again until there is an answer; none in time: the test fails, naming [what] was missing. */
     protected fun <T : Any> waitFor(what: String, ask: () -> T?): T {
@@ -148,5 +165,7 @@ abstract class DeviceTest {
     protected companion object {
         /** Long on purpose: an emulator's first WebView start is slow. A test goes on as soon as it can. */
         const val WAIT = 20_000L
+
+        val FIELD: BySelector = By.clazz("android.widget.EditText")
     }
 }

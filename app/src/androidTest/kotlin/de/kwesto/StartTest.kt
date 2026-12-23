@@ -1,6 +1,10 @@
 package de.kwesto
 
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -12,16 +16,11 @@ import org.junit.runner.RunWith
 /** Starting the app, logging in by hand, and what "back" does in the game. */
 @RunWith(AndroidJUnit4::class)
 class StartTest : DeviceTest() {
-    private val field = By.clazz("android.widget.EditText")
-
-    private fun fields(count: Int) = waitFor("$count text fields") { device.findObjects(field).takeIf { it.size == count } }
-        .sortedBy { it.visibleBounds.top }
-
     @Test
     fun logsInAndShowsTheGame() {
         openApp()
         // The address of an earlier test may still be known: then step 2 shows, and "change" leads back.
-        see(field, "the login")
+        see(FIELD, "the login")
         if (!device.hasObject(saying(text(R.string.server_title)))) see(text(R.string.server_change)).click()
         see(text(R.string.server_title))
         fields(1).single().text = server.origin
@@ -38,6 +37,46 @@ class StartTest : DeviceTest() {
         fields(2)[1].text = PracticeServer.PASSWORD
         see(text(R.string.login_go)).click()
         see(PracticeServer.GAME)
+    }
+
+    /** Else the next account would see the last one's game without a network. */
+    @Test
+    fun aNewLoginDropsThePagesStoredAnswers() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.STORE).click()
+        see(PracticeServer.STORED)
+
+        see(PracticeServer.LOG_OUT).click()
+        see(text(R.string.logged_out))
+        fields(2).let { (name, password) ->
+            name.text = PracticeServer.NAME
+            password.text = PracticeServer.PASSWORD
+        }
+        see(text(R.string.login_go)).click()
+        see(PracticeServer.NOT_STORED)
+    }
+
+    @Test
+    fun theScreenStaysOnOnlyDuringABattle() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.BATTLE_ON).click()
+        waitFor("the screen to stay on") { staysOn().takeIf { it } }
+        see(PracticeServer.BATTLE_OFF).click()
+        waitFor("the screen to sleep as usual again") { staysOn().not().takeIf { it } }
+    }
+
+    /** Does the page's view ask Android to keep the screen on? */
+    private fun staysOn(): Boolean {
+        fun all(view: View): Sequence<View> =
+            sequenceOf(view) + if (view is ViewGroup) (0 until view.childCount).asSequence().flatMap { all(view.getChildAt(it)) } else emptySequence()
+        val open = activities()
+        var on = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            on = open.any { activity -> all(activity.window.decorView).any { it is WebView && it.keepScreenOn } }
+        }
+        return on
     }
 
     @Test
