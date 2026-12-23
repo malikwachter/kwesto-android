@@ -22,9 +22,13 @@ import de.kwesto.reminders.Reminding
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * The habit widgets' taps (drawing: HabitWidget.kt, rules: data/HabitWidget.kt): what both widgets
@@ -54,6 +58,9 @@ data class HabitMarks(
 object HabitWidgets {
     private val MARKS = MutableStateFlow(HabitMarks())
     internal val marks get() = MARKS
+
+    /** Takes a tap's badge and ↶ away again after the tap itself is done. */
+    private val later = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** A placed widget's own choice of habits (data/HabitWidget.kt chosenText). */
     val CHOSEN = stringPreferencesKey("habits")
@@ -115,16 +122,23 @@ object HabitWidgets {
         }
         redraw(context)
         if (answer.result != TapResult.DONE && answer.result != TapResult.OFFLINE) return
-        delay(UNDO_MS)
-        // Only this tap's ↶: a newer tap of the same row keeps its own.
-        MARKS.update { m -> if (m.undo[quest]?.at == at) m.copy(badges = m.badges - quest, undo = m.undo - quest) else m }
-        redraw(context)
-        if (answer.result == TapResult.DONE) Reminding.soon(context)   // XP and gold changed: the hero widget, the lists
+        // Not waited for here: Android gives the app one broadcast at a time, so ↶ (and an alarm) would only
+        // get through once this one is over, when there is nothing left to take back.
+        val app = context.applicationContext
+        later.launch {
+            delay(UNDO_MS)
+            // Only this tap's ↶: a newer tap of the same row keeps its own.
+            MARKS.update { m -> if (m.undo[quest]?.at == at) m.copy(badges = m.badges - quest, undo = m.undo - quest) else m }
+            redraw(app)
+        }
+        // XP and gold changed: the hero widget, the lists. By WorkManager, so it also comes (and draws the
+        // widgets without ↶) when Android ends the app before the lines above ran.
+        if (answer.result == TapResult.DONE) Reminding.soon(app, UNDO_MS)
     }
 
     /** ↶: the tap just made goes back. A waiting one is simply taken out, else the server takes it back. */
     suspend fun undo(context: Context, quest: Long) {
-        val undo = MARKS.value.undo[quest] ?: return
+        val undo = MARKS.value.undo[quest] ?: return redraw(context)   // a ↶ left over from an ended app: + again
         if (quest in MARKS.value.busy) return
         MARKS.update { it.copy(busy = it.busy + quest, badges = it.badges - quest, undo = it.undo - quest, error = null, errorQuest = quest) }
         redraw(context)
@@ -162,7 +176,7 @@ object HabitWidgets {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
-/** How long a tap's badge and ↶ stay (draft fig. 4). Short: a widget's action may not run much longer. */
+/** How long a tap's badge and ↶ stay (draft fig. 4). */
 private const val UNDO_MS = 5_000L
 
 /** A habit's button: one tap. Runs in a short broadcast, like the "right now" widget's box. */

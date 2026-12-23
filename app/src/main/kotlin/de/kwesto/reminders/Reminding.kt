@@ -89,9 +89,11 @@ object Reminding {
     /**
      * Ask once soon: after the phone started again, or when the player leaves or opens the app (the
      * periodic work may be hours away). REPLACE: asked again and again, it still runs only once.
+     * [wait]: not before that many milliseconds.
      */
-    fun soon(context: Context) {
+    fun soon(context: Context, wait: Long = 0) {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInitialDelay(wait, TimeUnit.MILLISECONDS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK_SOON, ExistingWorkPolicy.REPLACE, request)

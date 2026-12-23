@@ -138,7 +138,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 
 `app/src/androidTest/` presses the real buttons of the debug app on an emulator and reads its real
 screen: the login and "back", the app lock, notifications (daily, battle report, week review) and the
-widgets. A small server inside the test (`PracticeServer.kt`) answers the app, so no Kwesto server is needed.
+widgets, with the habit taps that wait for a server. A small server inside the test (`PracticeServer.kt`) answers the app, so no Kwesto server is needed.
 
 - **Emulator only.** The tests log the debug app out, change its settings, and the app lock test sets
   the screen lock PIN 1234 and removes it again. On a phone they stop before touching anything.
@@ -427,7 +427,8 @@ kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot
   taps left of the limit), today's taps, + or −.
 - **A tap** sends `POST /api/quests/<id>/tap`; the answer's `habit` replaces the row at once, its
   messages give the badge ("+12 XP", "free 0/3", "attack"). Badge and ↶ stay 5 s (`UNDO_MS`); ↶ sends
-  `{"undo": true}`. A pause day or a closed day greys the rows and blocks taps.
+  `{"undo": true}`. The 5 s run outside the tap's broadcast: Android hands the app one at a time, so waiting
+  inside it would hold up ↶ and the reminders' alarm. A pause day or a closed day greys the rows and blocks taps.
 - **Offline:** the tap waits (`CheckQueueing.addTap`, only for the game day it is now, like a tick) and
   counts for its own day once sent (`"queued": true`, `day`, `tap` id, the server takes up to 3 days
   back). The row counts it already, marked "waiting"; ↶ on a waiting tap takes it out unsent. A bad
