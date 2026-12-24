@@ -52,6 +52,7 @@ object Notifications {
         "battle" to Kind("battle", R.string.channel_battle),
         "result" to Kind("battle", R.string.channel_result),
         "hp" to Kind("battle", R.string.channel_hp),
+        "lonely" to Kind("battle", R.string.channel_lonely),
         BADGE to Kind("battle", R.string.channel_badge),
         ENCOUNTER to Kind("battle", R.string.channel_encounter),
         "due" to Kind("deadlines", R.string.channel_due),

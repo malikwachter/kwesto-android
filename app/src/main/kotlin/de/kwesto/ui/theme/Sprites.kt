@@ -50,6 +50,47 @@ val SPRITES = mapOf(
         "...kkkk...", "..kwwwwk..", ".kwwwwwwk.", ".kwgwwwgk.", "kwwwwwwwwk",
         "kwwgwwgwwk", "kwwwwwwwwk", ".kwwwwwwk.", "..kkkkkk..",
     ),
+    // The pets once more: lonely (_low) and overjoyed (_joy).
+    "fox_low" to listOf(
+        "............", "............", ".kk......kk.", "kookkkkkkook", "kooooooooook",
+        "kokkooookkok", ".kwwwkkwwwk.", "..kwwwwwwkb.", "..koooooook.", "..kooooookwk",
+        "..kkkkkkkk..",
+    ),
+    "fox_joy" to listOf(
+        "k..........k", "kok......kok", "koo......ook", "koookkkkoook", "kookooookook",
+        "kokokookokok", ".kwwwkkwwwk.", "..kwwrrwwk..", "...kooook.wk", "..koooookwok",
+        "..kooooookk.", "..kkkkkkkk..",
+    ),
+    "owl_low" to listOf(
+        "............", ".kkkkkkkkkk.", "knnnnnnnnnnk", "knnnnnnnnnnk", "knnnnnnnnnnk",
+        "knkkkyykkknk", "knbnnyynnnnk", "knnssssssnnk", "knnssssssnnk", ".knnssssnnk.",
+        "..kykkkkyk..", "..kkk..kkk..",
+    ),
+    "owl_joy" to listOf(
+        ".kk........kk.", ".knnkkkkkknnk.", ".knnnnnnnnnnk.", ".kwkwnnnnwkwk.", ".kkwknnnnkwkk.",
+        "kkwwwnyynwwwkk", "knknnnyynnnknk", "knknssssssnknk", ".kknssssssnkk.", "..knnssssnnk..",
+        "...kykkkkyk...", "...kkk..kkk...",
+    ),
+    "baby_dragon_low" to listOf(
+        "............", "............", "..kk....kk..", ".kggkkkkggk.", ".kggggggggk.",
+        ".kkkggggkkk.", ".kgbggggggk.", "..kggggggk..", ".kkkyyyykkk.", "kggkyyyykggk",
+        ".kkkggggkkk.", "...kk..kk...",
+    ),
+    "baby_dragon_joy" to listOf(
+        "..k......k..", "..kgk..kgk..", "..kggkkggk..", ".kggggggggk.", ".kgkggggkgk.",
+        ".kkgkggkgkk.", "k.kggrrggk.k", "kgkkyyyykkgk", "kggkyyyykggk", ".k.kyyyyk.k.",
+        "...kggggkkk.", "...kk..kk...",
+    ),
+    "blob_low" to listOf(
+        "............", "............", "............", "............", "...kkkkkk...",
+        ".kkbbbbbbkk.", "kbbbbbbbbbbk", "kbkkbbbbkkbk", "kbwbbkkbbbbk", "kBbbbbbbbbBk",
+        "kBBBBBBBBBBk", ".kkkkkkkkkk.",
+    ),
+    "blob_joy" to listOf(
+        "....kkkk....", "...kbbbbk...", "..kbbbbbbk..", ".kbkbbbbkbk.", ".kkbkbbkbkk.",
+        ".kbbbrrbbbk.", ".kbbbbbbbbk.", "..kbbbbbbk..", ".kBbbbbbbBk.", "kBBBBBBBBBBk",
+        ".kkkkkkkkkk.",
+    ),
 )
 
 /**
@@ -83,7 +124,7 @@ fun spritePalette(name: String): Map<Char, Color> = when (name) {
     else -> SPRITE_COLORS
 }
 
-/** The pets the app can draw (the server's PETS in items.py). */
+/** The pets the app can draw (the server's PETS in items.py), each also as "_low" and "_joy". */
 val PET_SPRITES = setOf("fox", "owl", "baby_dragon", "blob")
 
 /**

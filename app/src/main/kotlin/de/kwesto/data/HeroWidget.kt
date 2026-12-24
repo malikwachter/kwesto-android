@@ -8,8 +8,17 @@ import org.json.JSONObject
  * what decides what it draws; the drawing itself is in widget/.
  */
 
-/** The pet as the server sends it; [species] names its picture (sprites.js on the server). */
-data class HeroPet(val species: String, val name: String?, val level: Int, val sad: Boolean)
+/**
+ * The pet as the server sends it; [species] names its picture (sprites.js on the server). [mood] (servers from
+ * 0.14 on): [PET_LONELY], [PET_OVERJOYED] or null; [until] = the last game day of the joy. A lonely pet is
+ * [sad] too, for apps that know only that.
+ */
+data class HeroPet(
+    val species: String, val name: String?, val level: Int, val sad: Boolean, val mood: String? = null, val until: String? = null,
+)
+
+const val PET_LONELY = "lonely"
+const val PET_OVERJOYED = "overjoyed"
 
 /** [pet] null: no pet yet (before the first boss), the widget shows the egg. [gold] below 0 is a debt. */
 data class HeroCard(
@@ -36,9 +45,22 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
             name = if (it.isNull("name")) null else it.optString("name").ifEmpty { null },
             level = it.optInt("level", 1),
             sad = it.optBoolean("sad", false),
+            mood = it.optString("mood").takeIf { mood -> mood == PET_LONELY || mood == PET_OVERJOYED },   // a later one: as without
+            until = if (it.isNull("until")) null else it.optString("until").ifEmpty { null },
         )
     },
 )
+
+/**
+ * The hero of the kept answer as it is [now]: without a new answer (offline) the pet's joy still ends after
+ * its last day. Being lonely has no end of its own, only the server knows when a day counts.
+ */
+fun heroNow(kept: KeptReminders, now: Long): HeroCard? {
+    val hero = kept.answer?.hero ?: return null
+    val until = hero.pet?.until ?: return hero
+    val today = gameDayAt(dayClock(kept.text, kept.receivedAt), now) ?: return hero
+    return if (today > until) hero.copy(pet = hero.pet.copy(mood = null, until = null)) else hero   // ISO dates sort like days
+}
 
 /**
  * The widget's three looks, by its size (drafts H2, H1, H3). Tall enough: hero and pet
@@ -72,3 +94,17 @@ fun widgetQuery(home: Boolean, hero: Boolean, boss: Boolean = false, habits: Boo
 
 /** The pet's picture: its species, or the egg without a pet or for a species this app doesn't know yet. */
 fun petSprite(pet: HeroPet?, known: Set<String>): String = pet?.species?.takeIf { it in known } ?: "egg"
+
+/** The pet's picture in its mood, like petLook() on the page: closed eyes while lonely, beaming while overjoyed. */
+fun petLook(pet: HeroPet?, known: Set<String>): String {
+    val sprite = petSprite(pet, known)
+    return when {
+        sprite == "egg" -> sprite
+        pet?.mood == PET_LONELY -> sprite + PetMood.LONELY.look
+        pet?.mood == PET_OVERJOYED -> sprite + PetMood.OVERJOYED.look
+        else -> sprite
+    }
+}
+
+/** Sad after a death: without its color. A lonely pet keeps it, it has a picture of its own. */
+fun petGrey(pet: HeroPet?): Boolean = pet?.sad == true && pet.mood == null

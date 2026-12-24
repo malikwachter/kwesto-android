@@ -55,6 +55,45 @@ class HeroWidgetTest {
         assertEquals("egg", petSprite(HeroPet("unicorn", null, 1, false), known))   // a newer server's pet
     }
 
+    private fun pet(more: String) = answer("""{"pet": {"species": "fox", "name": null, "level": 2, $more}}""").hero!!.pet!!
+
+    @Test
+    fun readsThePetsMood() {
+        val lonely = pet(""""sad": true, "mood": "lonely", "until": null""")
+        assertEquals(PET_LONELY to null, lonely.mood to lonely.until)
+        val joy = pet(""""sad": false, "mood": "overjoyed", "until": "2026-12-27"""")
+        assertEquals(PET_OVERJOYED to "2026-12-27", joy.mood to joy.until)
+        assertNull(pet(""""sad": false, "mood": null, "until": null""").mood)
+        assertNull(pet(""""sad": true""").mood)                              // a server before 0.14
+        assertNull(pet(""""sad": false, "mood": "curious"""").mood)          // a later one
+    }
+
+    @Test
+    fun theLookFollowsTheMood() {
+        val known = setOf("fox")
+        val pet = HeroPet("fox", null, 1, sad = true)
+        assertEquals("fox" to true, petLook(pet, known) to petGrey(pet))   // after a death: its usual picture without color
+        val lonely = pet.copy(mood = PET_LONELY)
+        assertEquals("fox_low" to false, petLook(lonely, known) to petGrey(lonely))
+        assertEquals("fox_joy", petLook(HeroPet("fox", null, 1, false, PET_OVERJOYED), known))
+        assertEquals("egg", petLook(lonely.copy(species = "unicorn"), known))
+        assertEquals("egg", petLook(null, known))
+    }
+
+    @Test
+    fun theJoyEndsAfterItsLastDayAlsoOffline() {
+        fun shown(pet: String, now: Long): HeroPet? {
+            val text = """{"reminders": [], "today": {"day": "2026-12-26", "until": 3600}, "hero": {"pet": {"species": "fox", "level": 1, $pet}}}"""
+            return heroNow(KeptReminders(text, 0, emptySet(), null), now)!!.pet
+        }
+        val joy = """"sad": false, "mood": "overjoyed", "until": "2026-12-27""""
+        val hour = 3_600_000L
+        assertEquals(PET_OVERJOYED, shown(joy, 0)?.mood)
+        assertEquals(PET_OVERJOYED, shown(joy, hour)?.mood)              // the 27th, its last day
+        assertNull(shown(joy, hour + DAY_MS)?.mood)
+        assertEquals(PET_LONELY, shown(""""sad": true, "mood": "lonely", "until": null""", hour + 5 * DAY_MS)?.mood)
+    }
+
     @Test
     fun askOnlyForWhatIsPlaced() {
         assertEquals("", widgetQuery(home = false, hero = false))

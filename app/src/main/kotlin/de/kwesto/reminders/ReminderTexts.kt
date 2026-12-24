@@ -70,6 +70,11 @@ internal class ReminderTexts(private val context: Context, private val r: Remind
                 private = res.getString(R.string.remind_hp_text, r.hp, r.hpMax)
                 public = private
             }
+            "lonely" -> {   // its name is the player's own word: not on the lock screen
+                title = res.getString(R.string.channel_lonely)
+                public = res.getString(R.string.remind_lonely_text)
+                private = if (r.pet != null) res.getString(R.string.remind_lonely_name, r.pet, public) else public
+            }
             "due" -> {
                 title = res.getString(R.string.remind_due_title, day())
                 private = titles

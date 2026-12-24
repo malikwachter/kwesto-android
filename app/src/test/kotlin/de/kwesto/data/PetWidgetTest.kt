@@ -37,6 +37,16 @@ class PetWidgetTest {
     }
 
     @Test
+    fun lonelyWinsOverEverythingAndJoySleepsAtNight() {
+        val lonely = pet.copy(sad = true, mood = PET_LONELY)   // the server sends sad with it, for older apps
+        listOf("12:00", "23:00").forEach { assertEquals(PetMood.LONELY, mood(it, lonely, pleasedUntil = at("23:10"))) }
+        val joy = pet.copy(mood = PET_OVERJOYED, until = "2026-12-27")
+        assertEquals(PetMood.OVERJOYED, mood("12:00", joy))
+        assertEquals(PetMood.ASLEEP, mood("23:00", joy))
+        assertEquals(PetMood.OVERJOYED, mood("23:00", joy, pleasedUntil = at("23:10")))   // new XP wakes it
+    }
+
+    @Test
     fun theNextChange() {
         assertEquals(at("22:00"), petChangesAt(0, at("12:00"), zone))
         assertEquals(at("12:30"), petChangesAt(at("12:30"), at("12:00"), zone))
@@ -67,10 +77,17 @@ class PetWidgetTest {
 
     @Test
     fun heartsOnlyComeWithATapAndGoAgain() {
-        PetMood.entries.forEach { mood ->
+        (PetMood.entries - PetMood.OVERJOYED).forEach { mood ->
             assertTrue(petMotion(mood, egg = false, tapped = false).frames.all { it.hearts == null })
             assertEquals(null, petMotion(mood, egg = false, tapped = true).frames.last().hearts)
         }
+    }
+
+    @Test
+    fun onlyAnOverjoyedPetKeepsItsHearts() {
+        val still = petMotion(PetMood.OVERJOYED, egg = false, tapped = false).frames.single()
+        assertTrue(still.hearts != null)
+        assertEquals(still, petMotion(PetMood.OVERJOYED, egg = false, tapped = true).frames.last())   // after the hop
     }
 
     @Test
@@ -79,7 +96,7 @@ class PetWidgetTest {
         assertEquals(2, hop.frames.count { it.up > 0 })
         assertTrue(hop.frames.any { it.hearts != null })
         assertTrue(hop.frames.size * hop.every > 2 * PET_TAP_MS)   // no second hop before the widget redraws
-        listOf(petMotion(PetMood.SAD, egg = false, tapped = true), petMotion(PetMood.HAPPY, egg = true, tapped = true)).forEach {
+        listOf(petMotion(PetMood.SAD, egg = false, tapped = true), petMotion(PetMood.LONELY, egg = false, tapped = true), petMotion(PetMood.HAPPY, egg = true, tapped = true)).forEach {
             assertTrue(it.frames.all { f -> f.up == 0 && f.hearts == null })
             assertTrue(it.frames.any { f -> f.side != 0 })
         }
@@ -95,6 +112,15 @@ class PetWidgetTest {
             assertEquals(open, petRows(name, eyesClosed = false))
         }
         assertEquals(SPRITES.getValue("egg"), petRows("egg", eyesClosed = true))
+    }
+
+    /** The widget puts a mood's picture together from the pet's name and [PetMood.look]: one missing would crash it. */
+    @Test
+    fun everyPetHasAPictureForEveryMood() {
+        PET_SPRITES.forEach { name ->
+            val pictures = PetMood.entries.map { it.look }.distinct().map { SPRITES.getValue(name + it) }
+            assertEquals(name, 3, pictures.distinct().size)
+        }
     }
 
     @Test

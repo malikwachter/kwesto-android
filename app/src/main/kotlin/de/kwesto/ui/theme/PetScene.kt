@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 
 /**
  * The pictures of the widget "pet" (widget/PetWidget.kt), draft P3: the meadow behind the pet, and the
- * pet itself with what floats around it (hearts, "z z", a drop).
+ * pet itself with what floats around it (hearts, "z z", a drop, a rain cloud).
  */
 
 /** The rows that change when a pet closes its eyes: sprites.js has only open ones. */
@@ -33,6 +33,9 @@ private val HEART = listOf(".rr.rr.", "rwrrrrr", "rrrrrrr", ".rrrrr.", "..rrr.."
 private val SLEEP = listOf("www", "..w", ".w.", "www")
 private val DROP = listOf(".b.", "bwb", "bbb")
 
+/** Above a lonely pet (st_raincloud in sprites.js). */
+private val RAIN_CLOUD = listOf("...aaa....", "..aAAAaa..", ".aAAAAAAa.", "aAAAAAAAAa", ".aaaaaaaa.", "..b..b..b.", ".b..b..b..")
+
 /** The pet's picture in its own pixels: room around the 12 × 12 pet for hopping, hearts and "z z". */
 const val PET_WIDE = 18
 const val PET_HIGH = 17
@@ -44,7 +47,7 @@ private const val PET_SIZE = 12
 fun petBitmap(sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>, dot: Int, high: Int = PET_HIGH): Bitmap {
     val bitmap = createBitmap(PET_WIDE * dot, high * dot)
     val canvas = Canvas(bitmap)
-    val rows = petRows(sprite, frame.eyesClosed)
+    val rows = petRows(sprite + mood.look, frame.eyesClosed)
     val left = (PET_WIDE - rows[0].length) / 2 + frame.side
     val top = high - rows.size - frame.up
     drawPixels(canvas, rows, spriteColors(tones, dim = mood == PetMood.SAD), dot, (left * dot).toFloat(), (top * dot).toFloat())
@@ -64,6 +67,12 @@ fun petBitmap(sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>
         around(SLEEP, right + dot, petTop - dot * 3 / 2)
     }
     if (mood == PetMood.SAD) around(DROP, right - dot, petTop + 4 * dot)
+    if (mood == PetMood.LONELY) {   // in the middle, touching its ears, in the sizes of the page's stage (3 to the pet's 5)
+        val size = maxOf(1, dot * 3 / 5)
+        val x = (bitmap.width - RAIN_CLOUD[0].length * size) / 2
+        val y = (high - rows.size) * dot + dot * 12 / 5 - RAIN_CLOUD.size * size
+        drawPixels(canvas, RAIN_CLOUD, colors, size, x.toFloat(), maxOf(0, y).toFloat())
+    }
     return bitmap
 }
 

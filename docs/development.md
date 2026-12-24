@@ -106,10 +106,10 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/widget/HeroWidget.kt` | the widget "hero" (Glance): its three looks, pixel pictures as bitmaps, its receiver | look of the widget |
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
-| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg), colors of a sad pet | a new pet |
+| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg; each pet also lonely `_low` and overjoyed `_joy`), colors of a sad pet | a new pet |
 | `…/ui/theme/GameSprites.kt` | the bosses and the encounters, copied from `sprites.js`, with the visiting people's colors | a new boss or encounter |
 | `…/data/PetWidget.kt` | the widget "pet": its mood by the clock and the XP, when it changes, how it moves (`petMotion`) | sleeping hours, how long it is pleased |
-| `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, closed eyes, hearts, "z z" | a new pet: its closed eyes |
+| `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, closed eyes, hearts, "z z", rain cloud | a new pet: its closed eyes |
 | `…/widget/PetWidget.kt` | the widget "pet" (Glance): drawing, the hop, its receiver, the redraw by the clock | look of the widget |
 | `res/xml/pet_widget.xml`, `res/layout/pet_*.xml` | the widget "pet"'s size and description; the ViewFlipper with its moving picture | first size |
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
@@ -292,7 +292,10 @@ the switches per kind in its ⚙); the app knows no game rule.
 - **Logged out (401 `error.login_required`)** or a server without reminders (404 `error.not_found`): nothing kept,
   no alarm, no asking until the next login. Only the server's own JSON counts: a 404 or 401 from a proxy
   in front of it (while the server restarts) is "failed", the plan stays and is tried again later.
-- Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
+- **"Your pet misses you"** (`lonely`, servers from 0.14 on, channel in the group "Battle"): the server sends it on
+  the morning after the pet got lonely and once more 10 days later. The name (`info.name`, null = none) only
+  shows unlocked: it is the player's own word.
+- Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `lonely`, `due`, `milestone`, `overdue`,
   `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
   (the finished week: done %, quests, bosses, streak, the week before; from an older server the
   running week: done %, streak, boss HP; no "later", it is news).
@@ -401,7 +404,9 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
 - **Pixel pictures:** a widget can't draw on a Canvas, so `pixelBitmap` paints the grid from
   `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
   screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
-  Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`).
+  Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`). Lonely or
+  overjoyed (`pet.mood`, servers from 0.14 on): a picture of its own in full color (`petLook`), without the
+  cloud and the hearts, like the page's pet card.
 
 ## Home screen widget "pet" (needs a server from v0.9)
 
@@ -409,8 +414,11 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
 `ui/theme/PetScene.kt`). Look: draft P3 with M1 and T2, decided 2026-12-22.
 
 - **Its values** are the hero's: while one is placed, `Reminding` asks with `hero=1`.
-- **Mood** (`petMood`), the first that fits: sad (the server's `sad`), pleased for 30 minutes after the
-  hero gained XP, asleep from 22:00 to 7:00 on the phone's clock, else happy. XP gained = more than in the
+- **Mood** (`petMood`), the first that fits: lonely (the server's `mood`), sad (its `sad`, which is true for a
+  lonely pet too), pleased for 30 minutes after the hero gained XP, asleep from 22:00 to 7:00 on the phone's
+  clock, overjoyed (`mood`), else happy. Overjoyed ends after its last day (`until`) also offline (`heroNow`);
+  lonely has no end the app could know. Looks like on the page's stage: closed eyes under a rain cloud on the
+  grey meadow, beaming with two hearts. A server before 0.14 sends no `mood`: as before. XP gained = more than in the
   last answer (`xpRose`, `Settings.savePetPleased`): a finished quest, wherever it was ticked, but also a boss
   beaten by the auto battle; the app can't tell them apart. Without a pet, or with one the app
   doesn't know yet: the egg, no moods.
@@ -419,8 +427,9 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
 - **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,
   through `AndroidRemoteViews`): the launcher turns the pictures of `petMotion` over by itself, only
   while the home screen shows, without the app running. A launcher that doesn't: the pet stands still.
-- **Taps:** the pet hops with hearts (a sad one only stirs, the egg wobbles), its name opens the game.
+- **Taps:** the pet hops with hearts (a sad or lonely one only stirs, the egg wobbles), its name opens the game.
   Hearts only come with a tap; being pleased shows no standing ones, it only keeps the pet awake at night.
+  Only an overjoyed pet has two standing ones, and doesn't blink: its happy eyes are closed.
 - **⚙ "App" in the page** gets it as `pet`; a page that doesn't know the key leaves it out.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)

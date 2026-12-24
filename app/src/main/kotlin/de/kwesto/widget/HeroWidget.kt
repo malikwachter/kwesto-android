@@ -50,8 +50,10 @@ import de.kwesto.data.PhaseShown
 import de.kwesto.data.Settings
 import de.kwesto.data.heroCompactOf
 import de.kwesto.data.heroLayout
+import de.kwesto.data.heroNow
 import de.kwesto.data.pausedNow
-import de.kwesto.data.petSprite
+import de.kwesto.data.petGrey
+import de.kwesto.data.petLook
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.shownAt
 import de.kwesto.reminders.Reminding
@@ -87,8 +89,8 @@ class HeroWidget : GlanceAppWidget() {
             val colors = SchemeColors.getValue(schemeOrDefault(scheme))
             val size = LocalSize.current
             val layout = heroLayout(size.width.value, size.height.value)
-            val hero = kept.answer?.hero
             val now = System.currentTimeMillis()
+            val hero = heroNow(kept, now)
             val paused = pausedNow(kept, now)   // the "PAUSE" tag (draft H1)
             val phase = kept.answer?.phase?.shownAt(now)   // rest or boost time, the chip (draft W1)
             Frame(colors, GlanceModifier.clickable(openGame(LocalContext.current, "today"))) {
@@ -169,7 +171,7 @@ private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, phase: PhaseShown?
         ) {
             Sprite("hero", 3, c)   // 20 × 23: about as tall as the old one at 4
             Spacer(GlanceModifier.width(10.dp))
-            Sprite(petSprite(hero.pet, PET_SPRITES), 3, c, dim = hero.pet?.sad == true, say = hero.pet?.name)
+            Sprite(petLook(hero.pet, PET_SPRITES), 3, c, dim = petGrey(hero.pet), say = hero.pet?.name)
         }
     }
     Spacer(GlanceModifier.height(4.dp))
@@ -287,10 +289,10 @@ private fun Gold(gold: Int, c: KwestoColors) {
 }
 
 private fun compactName(hero: HeroCard, compact: HeroCompact): String =
-    if (compact == HeroCompact.HERO) "hero" else petSprite(hero.pet, PET_SPRITES)
+    if (compact == HeroCompact.HERO) "hero" else petLook(hero.pet, PET_SPRITES)
 
 @Composable
 private fun CompactSprite(hero: HeroCard, compact: HeroCompact, dot: Int, c: KwestoColors) {
     // The pet by its name; the hero needs no words (the level beside it says whose it is).
-    Sprite(compactName(hero, compact), dot, c, dim = compact == HeroCompact.PET && hero.pet?.sad == true, say = if (compact == HeroCompact.PET) hero.pet?.name else null)
+    Sprite(compactName(hero, compact), dot, c, dim = compact == HeroCompact.PET && petGrey(hero.pet), say = if (compact == HeroCompact.PET) hero.pet?.name else null)
 }

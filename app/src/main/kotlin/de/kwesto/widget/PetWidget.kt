@@ -51,6 +51,7 @@ import de.kwesto.data.PET_TAP_MS
 import de.kwesto.data.PetMood
 import de.kwesto.data.PetMotion
 import de.kwesto.data.Settings
+import de.kwesto.data.heroNow
 import de.kwesto.data.petChangesAt
 import de.kwesto.data.petMood
 import de.kwesto.data.petMotion
@@ -97,7 +98,7 @@ class PetWidget : GlanceAppWidget() {
             val pleased by remember { settings.petPleasedFlow() }.collectAsState(firstPleased)
             val moment by moments.collectAsState()
             val colors = SchemeColors.getValue(schemeOrDefault(scheme))
-            val hero = kept.answer?.hero
+            val hero = heroNow(kept, moment.now)
             Frame(colors) {
                 when {
                     loggedOut -> LoggedOut(colors)
@@ -213,13 +214,15 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWid
     // a widget's pictures must fit into what Android lets an app send to the launcher.
     val high = if (height < 3 * (PET_HIGH + 1)) PET_HIGH_FLAT else PET_HIGH
     val dot = minOf(width / PET_WIDE, height / (high + 1)).toInt().coerceIn(1, 7)
-    val colors = meadowColors(night, mood == PetMood.SAD, tones)
+    val colors = meadowColors(night, mood == PetMood.SAD || mood == PetMood.LONELY, tones)
     val scale = meadowScale(width, height, metrics.density)
     val meadow = meadowBitmap((width * scale).roundToInt(), (height * scale).roundToInt(), maxOf(2, (dot * scale).toInt()), night, colors)
     val words = context.getString(
         when {
             egg -> R.string.pet_egg
             mood == PetMood.SAD -> R.string.pet_sad
+            mood == PetMood.LONELY -> R.string.pet_lonely
+            mood == PetMood.OVERJOYED -> R.string.pet_overjoyed
             mood == PetMood.ASLEEP -> R.string.pet_asleep
             mood == PetMood.PLEASED -> R.string.pet_pleased
             else -> R.string.pet_happy

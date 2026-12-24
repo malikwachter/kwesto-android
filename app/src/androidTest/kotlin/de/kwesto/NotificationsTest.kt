@@ -55,6 +55,16 @@ class NotificationsTest : DeviceTest() {
     }
 
     @Test
+    fun theLonelyPetHidesItsNameOnTheLockScreen() {
+        remind("""{"last_auto_battle": null, "reminders": [{"kind": "lonely", "day": "2026-12-23", "at": "08:00", "in": 30,
+            "until": 36000, "count": 1, "titles": [], "info": {"name": "Pip", "species": "fox"}}]}""")
+        val lonely = shown("lonely")
+        assertEquals(text(R.string.channel_lonely), lonely.title)
+        assertSays(lonely.words, "Pip", text(R.string.remind_lonely_text))
+        assertEquals(text(R.string.remind_lonely_text), lonely.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+    }
+
+    @Test
     fun theBattleReportTellsWhatHappened() {
         remind(
             plan = """{"last_auto_battle": {"event": 1, "day": "2026-12-21", "result": "normal", "hp": 50, "hp_max": 60},

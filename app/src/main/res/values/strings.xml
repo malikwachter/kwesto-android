@@ -133,6 +133,7 @@
     <string name="channel_result">Battle result</string>
     <string name="channel_badge">New badge</string>
     <string name="channel_hp">HP low</string>
+    <string name="channel_lonely">Your pet misses you</string>
     <string name="channel_due">Deadlines</string>
     <string name="channel_milestone">Milestones</string>
     <string name="channel_overdue">Project overdue</string>
@@ -195,6 +196,8 @@
     <string name="remind_result_normal">The day is fought. %1$d of %2$d HP left.</string>
     <string name="remind_result_death">Your hero has fallen.</string>
     <string name="remind_hp_text">Only %1$d of %2$d HP left.</string>
+    <string name="remind_lonely_text">A day that counts for your streak wakes it up.</string>
+    <string name="remind_lonely_name">%1$s is lonely. %2$s</string>
     <!-- Morning overview: "Today: 5 quests, 1 deadline, Battle waiting" (%s = the parts there are) -->
     <string name="remind_morning_text">Today: %s</string>
     <string name="cal_moon_full">Full moon</string>
@@ -369,6 +372,8 @@
     <string name="pet_pleased">pleased</string>
     <string name="pet_asleep">asleep</string>
     <string name="pet_sad">sad</string>
+    <string name="pet_lonely">lonely</string>
+    <string name="pet_overjoyed">overjoyed</string>
     <string name="widget_boss_name">Boss &amp; encounter</string>
     <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
     <string name="widget_habits_name">Habits</string>

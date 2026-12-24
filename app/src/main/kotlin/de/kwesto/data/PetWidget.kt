@@ -9,7 +9,10 @@ import java.time.ZoneId
  * alone on a small meadow. Its values are the hero's ([HeroCard], ?hero=1). Here only what decides
  * which mood it shows and how it moves; the drawing is in widget/.
  */
-enum class PetMood { HAPPY, PLEASED, ASLEEP, SAD }
+enum class PetMood(
+    /** What the name of its picture ends with (ui/theme/Sprites.kt). */
+    val look: String = "",
+) { HAPPY, PLEASED, ASLEEP, SAD, LONELY("_low"), OVERJOYED("_joy") }
 
 /** How long the pet stays pleased after the hero gained XP, mostly by a finished quest. */
 const val PET_PLEASED_MS = 30 * MINUTE_MS
@@ -18,13 +21,19 @@ const val PET_PLEASED_MS = 30 * MINUTE_MS
 val PET_SLEEP: LocalTime = LocalTime.of(22, 0)
 val PET_WAKE: LocalTime = LocalTime.of(7, 0)
 
-/** Sad wins over everything (like in the game), and new XP late in the evening wakes the pet for a while. */
+/**
+ * Lonely and sad win over everything (like in the game), and new XP late in the evening wakes the pet for a
+ * while. An overjoyed one sleeps at night too.
+ */
 fun petMood(pet: HeroPet?, pleasedUntil: Long, now: Long, zone: ZoneId): PetMood = when {
     pet == null -> PetMood.HAPPY   // the egg has no moods
+    pet.mood == PET_LONELY -> PetMood.LONELY
     pet.sad -> PetMood.SAD
     // Not further ahead than it can be: the phone's clock was set back.
-    now < pleasedUntil && pleasedUntil <= now + PET_PLEASED_MS -> PetMood.PLEASED
+    now < pleasedUntil && pleasedUntil <= now + PET_PLEASED_MS ->
+        if (pet.mood == PET_OVERJOYED) PetMood.OVERJOYED else PetMood.PLEASED
     petNight(now, zone) -> PetMood.ASLEEP
+    pet.mood == PET_OVERJOYED -> PetMood.OVERJOYED
     else -> PetMood.HAPPY
 }
 
@@ -60,22 +69,26 @@ data class PetMotion(val frames: List<PetFrame>, val every: Int)
 const val PET_TAP_MS = 1_000L
 
 /**
- * By itself (M1) the pet blinks twice every four seconds, in hard steps; asleep or sad it stays still,
- * so does the egg. [tapped] (T2): it hops with hearts, like in the game. A sad one only stirs, like
- * there; the egg wobbles. Hearts only come with a tap, a pleased pet has none standing above it.
+ * By itself (M1) the pet blinks twice every four seconds, in hard steps; asleep, sad or lonely it stays still,
+ * so does the egg. [tapped] (T2): it hops with hearts, like in the game. A sad or lonely one only stirs, like
+ * there; the egg wobbles. Hearts only come with a tap, a pleased pet has none standing above it. Only an
+ * overjoyed one has, like on the page; its happy eyes are closed anyway, so it doesn't blink.
  */
 fun petMotion(mood: PetMood, egg: Boolean, tapped: Boolean): PetMotion {
     val still = PetFrame(eyesClosed = mood == PetMood.ASLEEP && !egg)
+    val down = mood == PetMood.SAD || mood == PetMood.LONELY
+    val rest = PetFrame(hearts = if (mood == PetMood.OVERJOYED && !egg) 1 else null)
     if (tapped) {
-        val steps = if (egg || mood == PetMood.SAD) {
+        val steps = if (egg || down) {
             listOf(PetFrame(side = -1), PetFrame(), PetFrame(side = 1))
         } else {
             listOf(PetFrame(up = 1, hearts = 0), PetFrame(hearts = 1), PetFrame(up = 1, hearts = 1), PetFrame(hearts = 2), PetFrame(hearts = 2))
         }
         // Standing still for long enough that the hop doesn't begin again before the widget is redrawn.
-        return PetMotion(steps + List(20) { PetFrame() }, 120)
+        return PetMotion(steps + List(20) { rest }, 120)
     }
-    if (egg || mood == PetMood.ASLEEP || mood == PetMood.SAD) return PetMotion(listOf(still), 0)
+    if (egg || mood == PetMood.ASLEEP || down) return PetMotion(listOf(still), 0)
+    if (mood == PetMood.OVERJOYED) return PetMotion(listOf(rest), 0)
     val shut = still.copy(eyesClosed = true)
     return PetMotion(List(13) { still } + listOf(shut, still, shut), 250)
 }

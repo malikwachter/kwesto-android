@@ -43,6 +43,17 @@ class WidgetsTest : WidgetHostTest() {
         see(PracticeServer.GAME)
     }
 
+    @Test
+    fun thePetTellsWhenItIsLonelyOrOverjoyed() {
+        val pet = place(PetWidgetReceiver::class.java)
+        val fox = HERO.replace("\"cat\"", "\"fox\"")
+        answer(fox.replace("\"sad\": false", "\"sad\": true, \"mood\": \"lonely\", \"until\": null"))
+        pet.button("Mio, " + text(R.string.pet_lonely))
+        // More XP than before keeps it awake, so this also holds in the pet's night.
+        answer(fox.replace("\"xp\": 40", "\"xp\": 60").replace("\"sad\": false", "\"sad\": false, \"mood\": \"overjoyed\", \"until\": \"2099-01-01\""))
+        pet.button("Mio, " + text(R.string.pet_overjoyed))
+    }
+
     /** A newer server's pet: the app has no picture for it, so it is an egg, also for TalkBack. */
     @Test
     fun anUnknownPetIsAnEgg() {
