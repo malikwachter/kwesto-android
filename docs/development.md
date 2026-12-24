@@ -447,7 +447,9 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
   decorate the land. The pet stands at the flag.
 - **Its values:** while one is placed, `Reminding` asks with `hero=1&boss=1`: `boss.hp`, `hp_max`, `days_left`,
   `hero.pet` with `care` and `birthday`, `calendar.season` and `events`, `paused`. Without `days_left` or `care`
-  (a server before 0.14), logged out: "Open the game". `pet` null is the egg. Offline over the day change the days
+  (a server before 0.14), logged out: "Open the game". `pet` null is the egg. `boss` null, although the
+  app asked for it (`KeptReminders.bossBeaten`): just beaten, all the land is yours until the next boss comes. Not
+  asked, it is null as well, so the app keeps whether it did. Offline over the day change the days
   count down and the decorations go; the care stays, only the server knows it.
 - **No alarm of its own:** the boss's countdown wakes the phone only for the widget "Boss & Begegnung"
   (`nextAlarm(…, countdown)`).
@@ -472,7 +474,8 @@ without the moon (decided 2026-12-20).
 
 - **Its values:** while one is placed (`BossWidget.placed`), `Reminding` adds `boss=1` (`widgetQuery`);
   the server adds `boss` (`key`, `hp`, `hp_max`, `threatened_hits`, `battle_until`). The encounter is the
-  answer's `encounter` (always sent). Older servers, logged out, before the first boss: "Open the game".
+  answer's `encounter` (always sent). Older servers, logged out, no boss (for a while after
+  every win, servers from 0.14 on): "Open the game", with the encounter if one waits.
 - **Its looks** use the sizes of the widget "hero" (`heroLayout`): tall = the boss's name with ↻, the
   boss on a stage, HP, "3 hits threaten" (red) or "No hits" (green) with "in 4 h" on the right, and the
   waiting encounter as a strip below ("Robber is waiting", "2 more days"); low = one line with the

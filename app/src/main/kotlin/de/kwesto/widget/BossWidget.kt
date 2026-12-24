@@ -78,10 +78,11 @@ class BossWidget : GlanceAppWidget() {
             val answer = kept.answer
             val boss = answer?.boss
             val now = maxOf(tick, System.currentTimeMillis())
-            Frame(colors, GlanceModifier.clickable(openGame(LocalContext.current, "battle"))) {
+            val go = if (kept.bossBeaten) "today" else "battle"   // nobody to fight: the next quest brings the next boss
+            Frame(colors, GlanceModifier.clickable(openGame(LocalContext.current, go))) {
                 when {
-                    loggedOut -> NoBoss(layout, colors, loggedOut = true)
-                    boss == null -> NoBoss(layout, colors)
+                    loggedOut -> NoBoss(layout, null, now, go, colors, loggedOut = true)
+                    boss == null -> NoBoss(layout, answer?.encounter, now, go, colors)
                     layout == HeroLayout.FULL -> Full(boss, answer.encounter, now, colors)
                     layout == HeroLayout.WIDE -> Wide(boss, answer.encounter, now, colors)
                     else -> Tile(boss, answer.encounter, now, colors)
@@ -146,22 +147,26 @@ private fun ColumnScope.Full(boss: BossCard, encounter: Encounter?, now: Long, c
     Spacer(GlanceModifier.height(4.dp))
     Bar(context.getString(R.string.hero_hp), boss.hp, boss.hpMax, c.red, c)
     Status(boss, now, c)
-    if (encounter != null) {
-        Spacer(GlanceModifier.height(5.dp))
-        Box(GlanceModifier.fillMaxWidth().height(2.dp).background(c.border)) {}
-        Row(
-            GlanceModifier.fillMaxWidth().padding(top = 5.dp).clickable(openGame(context, "encounter")),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            encounterSprite(encounter.key, ALL_SPRITES.keys)?.let {
-                Sprite(it, 1, c)
-                Spacer(GlanceModifier.width(6.dp))
-            }
-            Text(encounterWaits(context, encounter.key), GlanceModifier.defaultWeight(), style = text(c.text, 11), maxLines = 1)
-            encounter.until?.let { until ->
-                val days = encounterDaysLeft(until, now)
-                Text(context.resources.getQuantityString(R.plurals.boss_encounter_days, days, days), style = text(c.muted, 10), maxLines = 1)
-            }
+    if (encounter != null) EncounterStrip(encounter, now, c)
+}
+
+@Composable
+private fun ColumnScope.EncounterStrip(encounter: Encounter, now: Long, c: KwestoColors) {
+    val context = LocalContext.current
+    Spacer(GlanceModifier.height(5.dp))
+    Box(GlanceModifier.fillMaxWidth().height(2.dp).background(c.border)) {}
+    Row(
+        GlanceModifier.fillMaxWidth().padding(top = 5.dp).clickable(openGame(context, "encounter")),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        encounterSprite(encounter.key, ALL_SPRITES.keys)?.let {
+            Sprite(it, 1, c)
+            Spacer(GlanceModifier.width(6.dp))
+        }
+        Text(encounterWaits(context, encounter.key), GlanceModifier.defaultWeight(), style = text(c.text, 11), maxLines = 1)
+        encounter.until?.let { until ->
+            val days = encounterDaysLeft(until, now)
+            Text(context.resources.getQuantityString(R.plurals.boss_encounter_days, days, days), style = text(c.muted, 10), maxLines = 1)
         }
     }
 }
@@ -221,9 +226,12 @@ private fun Status(boss: BossCard, now: Long, c: KwestoColors) {
     }
 }
 
-/** An older server (no `boss`) or not asked yet: only the way into the game. [loggedOut]: asks for a login. */
+/**
+ * No boss for a while after a win, an older server or not asked yet: the way into the game ([go]) and the waiting
+ * encounter, which doesn't leave with the boss. [loggedOut]: asks for a login.
+ */
 @Composable
-private fun ColumnScope.NoBoss(layout: HeroLayout, c: KwestoColors, loggedOut: Boolean = false) {
+private fun ColumnScope.NoBoss(layout: HeroLayout, encounter: Encounter?, now: Long, go: String, c: KwestoColors, loggedOut: Boolean = false) {
     val context = LocalContext.current
     if (layout == HeroLayout.FULL) {
         Text(context.getString(R.string.widget_boss_name).uppercase(), style = text(c.gold, 13, bold = true), maxLines = 1)
@@ -231,10 +239,18 @@ private fun ColumnScope.NoBoss(layout: HeroLayout, c: KwestoColors, loggedOut: B
     if (loggedOut) return LoggedOut(c)
     if (layout == HeroLayout.FULL) {
         Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("slime", 3, c) }
-    } else {
-        Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
+        GameButton(context.getString(R.string.now_open_game), go, c)
+        if (encounter != null) EncounterStrip(encounter, now, c)
+        return
     }
-    GameButton(context.getString(R.string.now_open_game), "battle", c)
+    Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(GlanceModifier.defaultWeight()) { GameButton(context.getString(R.string.now_open_game), go, c) }
+        encounter?.let { encounterSprite(it.key, ALL_SPRITES.keys) }?.let {
+            Spacer(GlanceModifier.width(6.dp))
+            Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(it, 1, c, say = encounterWaits(context, encounter.key)) }
+        }
+    }
 }
 
 private fun statusText(context: Context, boss: BossCard): String = when {

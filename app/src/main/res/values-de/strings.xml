@@ -360,6 +360,7 @@
     <string name="stage_care">Pflege %1$d %%</string>
     <string name="stage_last_day">letzter Tag</string>
     <string name="stage_pause">Pause</string>
+    <string name="stage_won">Alles deins!</string>
     <plurals name="stage_days">
         <item quantity="one">%d Tag</item>
         <item quantity="other">%d Tage</item>

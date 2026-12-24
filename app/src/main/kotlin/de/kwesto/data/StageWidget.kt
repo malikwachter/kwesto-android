@@ -21,9 +21,12 @@ enum class StageParty(val event: String? = null) {
     HARVEST_FESTIVAL("harvest_festival"), NIGHT_OF_LIGHTS("night_of_lights")
 }
 
-/** What the stage shows. [pet] null: the egg, it has no care. [daysLeft]: 1 = the boss's last day. */
+/**
+ * What the stage shows. [pet] null: the egg, it has no care. [daysLeft]: 1 = the boss's last day. [boss] null: just
+ * beaten, all the land is yours until the next one comes.
+ */
 data class StageView(
-    val boss: BossCard, val pet: HeroPet?, val daysLeft: Int, val season: Season,
+    val boss: BossCard?, val pet: HeroPet?, val daysLeft: Int, val season: Season,
     val party: StageParty? = null, val fireworks: Boolean = false, val asleep: Boolean = false,
 )
 
@@ -34,8 +37,9 @@ data class StageView(
  */
 fun stageNow(kept: KeptReminders, now: Long): StageView? {
     val answer = kept.answer ?: return null
-    val boss = answer.boss ?: return null
-    val left = boss.daysLeft ?: return null
+    val boss = answer.boss
+    if (boss == null && !kept.bossBeaten) return null
+    val left = if (boss == null) 0 else boss.daysLeft ?: return null
     val hero = heroNow(kept, now) ?: return null
     if (hero.pet != null && hero.pet.care == null) return null
     val clock = dayClock(kept.text, kept.receivedAt)
@@ -45,7 +49,7 @@ fun stageNow(kept: KeptReminders, now: Long): StageView? {
     return StageView(
         boss = boss,
         pet = hero.pet,
-        daysLeft = maxOf(1, left - passed),
+        daysLeft = if (boss == null) 0 else maxOf(1, left - passed),
         season = answer.calendar?.season ?: Season.SPRING,
         party = if (hero.pet?.birthday == true && passed == 0) StageParty.BIRTHDAY else StageParty.entries.firstOrNull { it.event in events },
         fireworks = "anniversary" in events || today?.endsWith("-12-31") == true,
@@ -89,8 +93,15 @@ const val STAGE_PET_DOT = 5
 fun stageBorder(width: Int, hp: Int, hpMax: Int): Int =
     ((STAGE_HOME + (width - STAGE_HOME - STAGE_NIGHT) * (1 - barFill(hp, hpMax))) / 2).roundToInt() * 2
 
-/** Where the pet's left edge is with the border at [border]: at the flag. */
-fun stagePetAt(border: Int, egg: Boolean): Int = if (egg) STAGE_EGG_AT else border - 4 - STAGE_PET - 6
+/** The same for the boss of the stage; without one the land goes on to the edge. */
+fun stageBorder(width: Int, boss: BossCard?): Int = if (boss == null) width else stageBorder(width, boss.hp, boss.hpMax)
+
+/** Where the pet's left edge is: at the flag, or with all the land to itself further to the middle. */
+fun stagePetAt(width: Int, stage: StageView): Int = when {
+    stage.pet == null -> STAGE_EGG_AT
+    stage.boss == null -> minOf(width - STAGE_PET - 8, (width * 0.4).roundToInt())
+    else -> stageBorder(width, stage.boss) - 4 - STAGE_PET - 6
+}
 
 /** How high the sun stands above the ground. From 75 % care on it is clear of the hills. */
 fun stageSunAt(care: Int?): Int {

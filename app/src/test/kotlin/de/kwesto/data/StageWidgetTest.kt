@@ -35,7 +35,7 @@ class StageWidgetTest {
     @Test
     fun itReadsWhatTheServerSends() {
         val stage = stageNow(kept(), hour)!!
-        assertEquals("dust_dragon", stage.boss.key)
+        assertEquals("dust_dragon", stage.boss?.key)
         assertEquals(4, stage.daysLeft)
         assertEquals(82, stage.pet?.care)
         assertEquals(Season.WINTER, stage.season)
@@ -56,7 +56,29 @@ class StageWidgetTest {
         val stage = stageNow(kept(pet = "null"), hour)!!
         assertNull(stage.pet)
         assertEquals(PetMood.HAPPY, stageMood(stage))
-        assertEquals(STAGE_EGG_AT, stagePetAt(200, egg = true))
+        assertEquals(STAGE_EGG_AT, stagePetAt(350, stage))
+    }
+
+    /** "boss": null = just beaten, but only if the app asked for the boss: else it is always null. */
+    @Test
+    fun afterAWinAllTheLandIsYours() {
+        fun beaten(pet: String = fox, asked: Boolean = true) =
+            kept(pet = pet).let { it.copy(text = it.text!!.replace(Regex(""""boss": \{.*\}\}$"""), "\"boss\": null}"), bossAsked = asked) }
+        assertTrue(beaten().bossBeaten)
+        assertFalse(kept().copy(bossAsked = true).bossBeaten)   // one is there
+        assertFalse(KeptReminders(null, 0, emptySet(), null, bossAsked = true).bossBeaten)   // logged out
+        val won = stageNow(beaten(), hour)!!
+        assertNull(won.boss)
+        assertEquals(350, stageBorder(350, won.boss))
+        assertEquals(140, stagePetAt(350, won))
+        assertTrue(stagePetAt(STAGE_HOME + STAGE_NIGHT, won) + STAGE_PET <= STAGE_HOME + STAGE_NIGHT)
+        assertEquals(STAGE_EGG_AT, stagePetAt(350, stageNow(beaten(pet = "null"), hour)!!))
+        assertNull(stageNow(beaten(asked = false), hour))
+        assertNull(stageNow(beaten(pet = """{"species": "fox", "name": "Mio", "level": 4, "sad": false}"""), hour))   // a server before 0.14
+        val sheet = draw(won.copy(fireworks = true))
+        assertEquals(Color(0xFF5A3F80).toArgb(), sheet[349, 0])        // no night
+        assertEquals(sheet[0, 153], sheet[349, 153])                   // nothing newly won: it is all yours
+        assertEquals(sheet[0, 189], sheet[349, 189])                   // one bar
     }
 
     @Test
@@ -156,10 +178,10 @@ class StageWidgetTest {
     fun everyStageCanBeDrawn() {
         val pets = listOf(null, 0, 24, 25, 50, 75, 100).map { care -> care?.let { view.pet!!.copy(care = it) } }
         for (season in Season.entries) for (party in StageParty.entries + null) for (pet in pets) for (hp in listOf(0, 1, 139)) {
-            val stage = view.copy(boss = view.boss.copy(hp = hp), pet = pet, season = season, party = party, fireworks = true)
-            for (height in listOf(196f, 88f)) assertFalse(draw(stage, height = height).pixels.any { it == 0 })
+            val stage = view.copy(boss = view.boss!!.copy(hp = hp), pet = pet, season = season, party = party, fireworks = true)
+            for (height in listOf(196f, 88f)) for (it in listOf(stage, stage.copy(boss = null))) assertFalse(draw(it, height = height).pixels.any { p -> p == 0 })
         }
-        listOf("shuffle_slime", "laundry_golem", "dust_dragon", "sock_hydra", "grumble_ghost", "from_a_newer_server").forEach { draw(view.copy(boss = view.boss.copy(key = it))) }
+        listOf("shuffle_slime", "laundry_golem", "dust_dragon", "sock_hydra", "grumble_ghost", "from_a_newer_server").forEach { draw(view.copy(boss = view.boss!!.copy(key = it))) }
     }
 
     @Test

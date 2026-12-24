@@ -1,6 +1,7 @@
 package de.kwesto
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.kwesto.reminders.Notices
 import de.kwesto.reminders.Reminding
 import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HeroWidgetReceiver
@@ -74,6 +75,16 @@ class WidgetsTest : WidgetHostTest() {
         see("jump: battle")
     }
 
+    /** "boss": null: just beaten. The encounter stays, and there is no battle to open. */
+    @Test
+    fun afterAWinTheEncounterStillWaits() {
+        val boss = place(BossWidgetReceiver::class.java)
+        answer("""{"reminders": [], "last_auto_battle": null, "boss": null, "encounter": {"id": 7, "key": "robber"}, "encounter_notify": false}""")
+        val open = boss.says(text(R.string.now_open_game), Notices.encounterTitle(context, "robber"))
+        tap(open)
+        see("jump: today")
+    }
+
     /** The picture itself can't be read, but TalkBack hears it, and each part opens its own page. */
     @Test
     fun theStageShowsPetAndBossAndEachPartOpensItsPage() {
@@ -86,6 +97,15 @@ class WidgetsTest : WidgetHostTest() {
         tap(stage.button(text(R.string.boss_dust_dragon) + ", " + text(R.string.hero_hp) + " 80/120, " + days))
         see("jump: battle")
         tap(land)
+        see("jump: today")
+    }
+
+    /** "boss": null: just beaten, nothing opens the battle any more. */
+    @Test
+    fun afterAWinTheStageIsAllYours() {
+        val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
+        answer(STAGE.replace(Regex("\"boss\": \\{[^}]*\\}"), "\"boss\": null"))
+        tap(stage.button(text(R.string.stage_won) + ", " + text(R.string.stage_care, 82)))
         see("jump: today")
     }
 

@@ -136,28 +136,32 @@ private fun Stage(stage: StageView, tapped: Boolean, c: KwestoColors) {
     val rings = frameRings(c)
     val size = LocalSize.current
     val layout = stageLayout(size.width.value, size.height.value, rings.sumOf { it.second }, fontScale)
-    val border = stageBorder(layout.width, stage.boss.hp, stage.boss.hpMax)
+    val border = stageBorder(layout.width, stage.boss)
     val unit = layout.unit
     val days = when {
         stage.asleep -> context.getString(R.string.stage_pause)
         stage.daysLeft == 1 -> context.getString(R.string.stage_last_day)
         else -> context.resources.getQuantityString(R.plurals.stage_days, stage.daysLeft, stage.daysLeft)
     }
-    val boss = bossName(context, stage.boss.key)
+    val boss = stage.boss?.let { bossName(context, it.key) }.orEmpty()
+    val won = context.getString(R.string.stage_won)
     // Android allows a widget pictures of 1.5 screens in all, and Glance sends one for upright and one for sideways.
     val maxPixels = metrics.widthPixels * metrics.heightPixels / 3
-    val picture = stageBitmap(stage, layout, StageWords(boss, days), c, rings, metrics.density, fontScale, maxPixels)
-    val care = stage.pet?.care?.let { context.getString(R.string.stage_care, it) } ?: context.getString(R.string.now_open_game)
+    val picture = stageBitmap(stage, layout, StageWords(boss, days, won), c, rings, metrics.density, fontScale, maxPixels)
+    val care = stage.pet?.care?.let { context.getString(R.string.stage_care, it) }
+    val land = listOfNotNull(won.takeIf { stage.boss == null }, care).joinToString(", ").ifEmpty { context.getString(R.string.now_open_game) }
     Box(GlanceModifier.fillMaxSize()) {
         Image(
-            ImageProvider(picture), care, GlanceModifier.fillMaxSize().clickable(openGame(context, "today")),
+            ImageProvider(picture), land, GlanceModifier.fillMaxSize().clickable(openGame(context, "today")),
             contentScale = ContentScale.FillBounds,
         )
-        Box(GlanceModifier.fillMaxSize().padding(start = ((layout.line + border) * unit).dp)) {
-            val words = listOf(boss, barWords(context, R.string.hero_hp, stage.boss.hp, stage.boss.hpMax), days).joinToString(", ")
-            Box(GlanceModifier.fillMaxSize().clickable(openGame(context, "battle")).say(words)) {}
+        stage.boss?.let {
+            Box(GlanceModifier.fillMaxSize().padding(start = ((layout.line + border) * unit).dp)) {
+                val words = listOf(boss, barWords(context, R.string.hero_hp, it.hp, it.hpMax), days).joinToString(", ")
+                Box(GlanceModifier.fillMaxSize().clickable(openGame(context, "battle")).say(words)) {}
+            }
         }
-        Pet(stage, tapped, stagePetAt(border, stage.pet == null) + layout.line, layout.bars + STAGE_TURF + layout.line, layout.flat, unit, c)
+        Pet(stage, tapped, stagePetAt(layout.width, stage) + layout.line, layout.bars + STAGE_TURF + layout.line, layout.flat, unit, c)
     }
 }
 

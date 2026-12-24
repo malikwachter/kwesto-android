@@ -372,6 +372,7 @@
     <string name="stage_care">Care %1$d %%</string>
     <string name="stage_last_day">last day</string>
     <string name="stage_pause">Pause</string>
+    <string name="stage_won">All yours!</string>
     <plurals name="stage_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>

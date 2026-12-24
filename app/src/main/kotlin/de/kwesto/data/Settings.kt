@@ -27,7 +27,7 @@ data class Saved(val origin: String?, val name: String?, val newsSeen: Int?)
 
 /**
  * What the reminders keep between alarms (see [Settings.loadReminders]). [text] null: nothing planned.
- * [later]: the reminders the player put off ("later" button).
+ * [later]: the reminders the player put off ("later" button). [bossAsked]: [text] was asked for with ?boss=1.
  */
 data class KeptReminders(
     val text: String?,
@@ -35,8 +35,15 @@ data class KeptReminders(
     val shown: Set<String>,
     val seenBattle: Long?,
     val later: List<Reminder> = emptyList(),
+    val bossAsked: Boolean = false,
 ) {
     val answer: ReminderAnswer? get() = text?.let { parseReminders(it, receivedAt) }
+
+    /**
+     * Asked for the boss and there is none: just beaten, the next one comes with the next quest or day
+     * (servers from 0.14 on; before that only until the game's first boss).
+     */
+    val bossBeaten: Boolean get() = bossAsked && answer?.let { it.boss == null } == true
 }
 
 class Settings(private val context: Context) {
@@ -49,6 +56,7 @@ class Settings(private val context: Context) {
     private val shownKey = stringSetPreferencesKey("reminders_shown")
     private val battleKey = longPreferencesKey("battle_seen")
     private val laterKey = stringSetPreferencesKey("reminders_later")
+    private val bossAskedKey = booleanPreferencesKey("reminders_boss_asked")
     private val askedKey = booleanPreferencesKey("notify_asked")
     private val exactKey = booleanPreferencesKey("exact_asked")
     private val queueKey = stringPreferencesKey("check_queue")
@@ -95,7 +103,7 @@ class Settings(private val context: Context) {
 
     private fun keptOf(it: Preferences) = KeptReminders(
         it[remindersKey], it[remindersAtKey] ?: 0L, it[shownKey].orEmpty(), it[battleKey],
-        it[laterKey].orEmpty().mapNotNull(::reminderFromJson),
+        it[laterKey].orEmpty().mapNotNull(::reminderFromJson), it[bossAskedKey] ?: false,
     )
 
     suspend fun saveReminders(kept: KeptReminders) {
@@ -103,6 +111,7 @@ class Settings(private val context: Context) {
             if (kept.text == null) it.remove(remindersKey) else it[remindersKey] = kept.text
             it[remindersAtKey] = kept.receivedAt
             it[shownKey] = kept.shown
+            it[bossAskedKey] = kept.bossAsked
             if (kept.seenBattle == null) it.remove(battleKey) else it[battleKey] = kept.seenBattle
         }
     }

@@ -224,7 +224,7 @@ object Reminding {
                 petPleased(settings, kept.answer, answer, now)
                 dayClock(fetch.text, now)?.let { settings.saveNewestDay(it.day) }   // offline ticks: no earlier day after this
                 settings.saveReminders(
-                    KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
+                    KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer), bossAsked = fetch.bossAsked),
                 )
                 plan(context, nextAlarm(answer, now, kept.later, BossWidget.placed(context)))
                 Notifications.sticky(context, stickyView(answer, now), now)
@@ -294,7 +294,7 @@ object Reminding {
         val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
         settings.saveReminders(
             if (fetch is ReminderFetch.Ok && fresh != null) {
-                KeptReminders(fetch.text, now, shown, battle ?: kept.seenBattle)
+                KeptReminders(fetch.text, now, shown, battle ?: kept.seenBattle, bossAsked = fetch.bossAsked)
             } else {
                 kept.copy(shown = shown)
             },

@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
+import de.kwesto.data.BossCard
 import de.kwesto.data.STAGE_HOME
 import de.kwesto.data.STAGE_TURF
 import de.kwesto.data.Season
@@ -153,8 +154,8 @@ fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossB
     val sheet = PixelSheet(width, view + STAGE_TURF + layout.bars)
     val care = stage.pet?.care
     val level = careLevel(care)
-    val g = stageBorder(width, stage.boss.hp, stage.boss.hpMax)
-    val night = width - g
+    val g = stageBorder(width, stage.boss)
+    val night = width - g   // 0: the boss is beaten
     val ground = GROUNDS.getValue(stage.season)
     val turf = ground.turf.mixed(Color(0xFF5A4630), TIRED[level]).toned(tones)
     val soil = ground.soil.mixed(Color(0xFF3D3020), TIRED[level]).toned(tones)
@@ -179,7 +180,7 @@ fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossB
     // The sky: yours by care, on the other side always night
     bands(SKIES[level], listOf(24, 46, 64, 100), 0, g)
     bands(NIGHT_SKY, listOf(34, 62, 100), g, width)
-    repeat((night + 25) / 26) { i ->
+    if (night > 0) repeat((night + 25) / 26) { i ->
         val left = g + 8 + (i * 53) % maxOf(10, night - 14)
         val top = 6 + (i * 19) % 46
         sheet.fill(STAR.toned(tones), left, top, left + 3, top + 3)
@@ -192,7 +193,7 @@ fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossB
         2 -> listOf(Triple(14 to 12, 3, CLOUD_ROSE))
         else -> emptyList()
     }.forEach { (at, dot, own) -> if (at.first < g - 36) hang("cloud", dot, at.first, at.second, own) }
-    if (stage.fireworks) {
+    if (stage.fireworks && night > 0) {
         hang("burst", 4, g + 14, 8)
         if (night >= 120) hang("burst", 3, g + 62, 30, colors('y' to 0xFFFF6F91))
     }
@@ -231,20 +232,21 @@ fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossB
     }
 
     // The boss's side: what it leaves lying around, and the boss itself. The flag marks the border.
-    val boss = bossSprite(stage.boss.key)
-    repeat(maxOf(1, (night - 74) / 40)) { i ->
-        val name = if (i % 2 == 1) "rock" else MESS[boss] ?: "rock"
-        put(name, 3, width - 72 - i * 40 - STAGE_SPRITES.getValue(name)[0].length * 3, own = if (i % 2 == 1) DARK_ROCK else emptyMap())
+    stage.boss?.let { bossSprite(it.key) }?.let { boss ->
+        repeat(maxOf(1, (night - 74) / 40)) { i ->
+            val name = if (i % 2 == 1) "rock" else MESS[boss] ?: "rock"
+            put(name, 3, width - 72 - i * 40 - STAGE_SPRITES.getValue(name)[0].length * 3, own = if (i % 2 == 1) DARK_ROCK else emptyMap())
+        }
+        put("flag", 4, g - 4)
+        put(boss, 4, width - 10 - ALL_SPRITES.getValue(boss)[0].length * 4)
     }
-    put("flag", 4, g - 4)
-    put(boss, 4, width - 10 - ALL_SPRITES.getValue(boss)[0].length * 4)
 
     // The ground: a light edge on the soil, brighter where the land was won from this boss
     sheet.fill(soil, 0, view, g, view + STAGE_TURF)
     sheet.fill(NIGHT_SOIL.toned(tones), g, view, width, view + STAGE_TURF)
     sheet.fill(turf, 0, view, g, view + STAGE_TURF / 2)
     sheet.fill(NIGHT_TURF.toned(tones), g, view, width, view + STAGE_TURF / 2)
-    if (g > STAGE_HOME) sheet.fill(turf.mixed(Color.White, 0.35f), STAGE_HOME, view, g, view + STAGE_TURF / 2)
+    if (g in STAGE_HOME + 1 until width) sheet.fill(turf.mixed(Color.White, 0.35f), STAGE_HOME, view, g, view + STAGE_TURF / 2)
 
     if (!layout.flat) {
         val top = view + STAGE_TURF
@@ -280,8 +282,8 @@ fun framedStage(stage: PixelSheet, rings: List<Pair<Color, Int>>): PixelSheet {
     return sheet
 }
 
-/** The words on the stage. [boss] shows only where the night is wide enough. */
-class StageWords(val boss: String, val days: String)
+/** The words on the stage. [boss] shows only where the night is wide enough, [won] stands in the bar while there is no boss. */
+class StageWords(val boss: String, val days: String, val won: String)
 
 /**
  * The whole picture on this screen: [density] pixels per dp, and as many as fit into [maxPixels] (Android limits
@@ -305,17 +307,23 @@ fun stageBitmap(stage: StageView, layout: StageLayout, words: StageWords, c: Kwe
 private class StageWriting(
     val canvas: Canvas, val stage: StageView, val layout: StageLayout, val words: StageWords, val tones: List<Color>, val font: Float,
 ) {
-    private val border = stageBorder(layout.width, stage.boss.hp, stage.boss.hpMax)
+    private val border = stageBorder(layout.width, stage.boss)
     private val night = layout.width - border
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }
 
     fun draw() {
-        if (stage.asleep) {
+        if (stage.asleep && stage.boss != null) {
             paint.textSize = 14f
             write("z Z", layout.width - 8 - paint.measureText("z Z"), layout.view - 66f + 13, ASLEEP.toned(tones))
         }
-        sign()
-        if (!layout.flat) numbers()
+        if (stage.boss != null) sign()
+        if (layout.flat) return
+        val middle = layout.view + STAGE_TURF + (layout.bars + 3) / 2f
+        if (stage.boss == null) {
+            paint.textSize = 12.8f * font
+            return shadowed(words.won, (layout.width - paint.measureText(words.won)) / 2, middle)
+        }
+        numbers(stage.boss, middle)
     }
 
     private fun write(text: String, left: Float, baseline: Float, color: Color) {
@@ -345,8 +353,7 @@ private class StageWriting(
     }
 
     /** Your side: the care beside a small sun (the egg has none). The boss's: its HP, of how many only where it fits. */
-    private fun numbers() {
-        val middle = layout.view + STAGE_TURF + (layout.bars + 3) / 2f
+    private fun numbers(boss: BossCard, middle: Float) {
         stage.pet?.care?.let { care ->
             val sun = STAGE_SPRITES.getValue("sun")
             paint.textSize = 16 * font
@@ -361,8 +368,8 @@ private class StageWriting(
             }
             shadowed(text, left + 21, middle)
         }
-        val hp = "${stage.boss.hp}"
-        val of = "/ ${stage.boss.hpMax}"
+        val hp = "${boss.hp}"
+        val of = "/ ${boss.hpMax}"
         paint.textSize = 16 * font
         val first = paint.measureText(hp)
         paint.textSize = 12.8f * font
