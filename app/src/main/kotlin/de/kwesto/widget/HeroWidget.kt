@@ -45,6 +45,7 @@ import de.kwesto.R
 import de.kwesto.data.HeroCard
 import de.kwesto.data.HeroCompact
 import de.kwesto.data.HeroLayout
+import de.kwesto.data.PetAge
 import de.kwesto.data.PhaseKind
 import de.kwesto.data.PhaseShown
 import de.kwesto.data.Settings
@@ -208,7 +209,9 @@ private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, paused: Boole
     LevelAndGold(hero, paused, phase, c)
     Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
         // The frame and the lines above and below take about 30 dp across and 60 dp down.
-        val rows = ALL_SPRITES.getValue(compactName(hero, compact))
+        // A baby gets the pixels a grown one would have here, else it would be as big as that.
+        val sized = if (hero.pet?.age == PetAge.BABY) hero.copy(pet = hero.pet.copy(age = PetAge.GROWN)) else hero
+        val rows = ALL_SPRITES.getValue(compactName(sized, compact))
         val most = if (compact == HeroCompact.HERO) 6f else 2 * PET_DOT
         val dot = minOf((size.width.value - 30) / rows[0].length, (size.height.value - 60) / rows.size).coerceIn(most / 6, most)
         CompactSprite(hero, compact, wholePixels(dot, LocalContext.current.resources.displayMetrics.density), c)

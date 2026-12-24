@@ -15,6 +15,7 @@ import java.time.ZoneId
 class PetWidgetTest {
     private val zone = ZoneId.of("Europe/Berlin")
     private val pet = HeroPet("fox", "Pip", 4, sad = false)
+    private val everyAge = PET_SPRITES.flatMap { species -> PetAge.entries.map { petSprite(HeroPet(species, null, 1, false, age = it), PET_SPRITES) } }
     private fun at(time: String) = LocalDateTime.parse("2026-12-22T$time").atZone(zone).toInstant().toEpochMilli()
     private fun mood(time: String, pet: HeroPet? = this.pet, pleasedUntil: Long = 0) = petMood(pet, pleasedUntil, at(time), zone)
 
@@ -117,7 +118,7 @@ class PetWidgetTest {
 
     @Test
     fun everyPetCanCloseItsEyes() {
-        PET_SPRITES.forEach { name ->
+        everyAge.forEach { name ->
             val open = ALL_SPRITES.getValue(name)
             val closed = petRows(name, eyesClosed = true)
             assertNotEquals(name, open, closed)
@@ -130,7 +131,7 @@ class PetWidgetTest {
     /** The widget puts a mood's picture together from the pet's name and [PetMood.look]: one missing would crash it. */
     @Test
     fun everyPetHasAPictureForEveryMood() {
-        PET_SPRITES.forEach { name ->
+        everyAge.forEach { name ->
             val pictures = PetMood.entries.map { it.look }.distinct().map { ALL_SPRITES.getValue(name + it) }
             assertEquals(name, 3, pictures.distinct().size)
         }

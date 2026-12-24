@@ -72,6 +72,21 @@ class HeroWidgetTest {
         assertNull(pet(""""sad": false, "mood": "curious"""").mood)          // a later one
     }
 
+    /** Always what the server says, never the level: the pet grows on the quest page, and before that nobody has seen it. */
+    @Test
+    fun theLookFollowsTheAge() {
+        val known = setOf("fox")
+        fun look(more: String) = petLook(pet(more), known)
+        assertEquals("fox_baby", look(""""sad": false, "age": "baby""""))
+        assertEquals("fox", look(""""sad": false, "age": "grown""""))
+        assertEquals("fox_old", look(""""sad": false, "age": "old""""))
+        assertEquals("fox", look(""""sad": false"""))                      // a server before 0.14
+        assertEquals("fox", look(""""sad": false, "age": "ancient""""))    // a later one
+        assertEquals("fox_baby_low", look(""""sad": true, "mood": "lonely", "age": "baby""""))
+        assertEquals("fox_old_joy", look(""""sad": false, "mood": "overjoyed", "age": "old""""))
+        assertEquals("egg", petLook(HeroPet("unicorn", null, 1, false, age = PetAge.BABY), known))
+    }
+
     @Test
     fun theLookFollowsTheMood() {
         val known = setOf("fox")

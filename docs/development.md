@@ -107,7 +107,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
 | `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, egg, bowl, items), which picture has which colors (`spritePalette`), colors of a sad pet | – |
-| `…/ui/theme/Creatures.kt` | the pets (awake, lonely `_low`, overjoyed `_joy`, closed eyes) and the bosses (with what they leave lying around), each with its own colors, copied from the server's `creatures.js` | a new pet or boss |
+| `…/ui/theme/Creatures.kt` | the pets (awake, lonely `_low`, overjoyed `_joy`, closed eyes; each also as a baby and as an old master) and the bosses (with what they leave lying around), each with its own colors, copied from the server's `creatures.js` | a new pet or boss |
 | `…/ui/theme/GameSprites.kt` | the encounters, copied from `sprites.js`, with the visiting people's colors | a new encounter |
 | `…/data/PetWidget.kt` | the widget "pet": its mood by the clock and the XP, when it changes, how it moves (`petMotion`) | sleeping hours, how long it is pleased |
 | `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, hearts, "z z", rain cloud | how much room is around the pet (`PET_*`) |
@@ -422,6 +422,9 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
 `ui/theme/PetScene.kt`). Look: draft P3 with M1 and T2, decided 2026-12-22.
 
 - **Its values** are the hero's: while one is placed, `Reminding` asks with `hero=1`.
+- **Age** (`pet.age`, `PetAge`; servers from 0.14 on): baby, grown or old, a picture of its own for each. Never worked out
+  from the level: the pet grows in a short scene on the quest page, and the server changes `age` only then. Without the
+  value, or with one the app doesn't know, it is grown. A baby is drawn with the same pixels, so it is smaller.
 - **Mood** (`petMood`), the first that fits: lonely (the server's `mood`), sad (its `sad`, which is true for a
   lonely pet too), pleased for 30 minutes after the hero gained XP, asleep from 22:00 to 7:00 on the phone's
   clock, overjoyed (`mood`), else happy. Overjoyed ends after its last day (`until`) also offline (`heroNow`);
@@ -478,7 +481,7 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
 - **The pet's bowl** (`stageBowlAt`, `bowlBitmap`) is a picture of its own in front of the pet, like the page's button:
   "Feed", or grey with the reason ("full", "75 %", "lonely"). A tap opens the quest page, as in the widget "pet".
 - **When the page's stage changes** (`stage.js`, `.stage…` in `style.css`, `st_…` in `sprites.js`), change it here too.
-- **When a pet or boss is new or redrawn** (`creatures.js`): `ui/theme/Creatures.kt`; the closed eyes (`blink`) are only
+- **When a pet or boss is new or redrawn** (`creatures.js`): `ui/theme/Creatures.kt`; the closed eyes (`blink`, `babyBlink`) are only
   here, the page's pets don't blink. A boss also needs `BOSS_IMAGES`, `BOSS_NAMES` and its name in both `strings.xml`.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)

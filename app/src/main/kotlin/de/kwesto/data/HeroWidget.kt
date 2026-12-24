@@ -13,12 +13,16 @@ import org.json.JSONObject
  * 0.14 on): [PET_LONELY], [PET_OVERJOYED] or null; [until] = the last game day of the joy. A lonely pet is
  * [sad] too, for apps that know only that. [care] (0 to 100) and [birthday], also from 0.14 on, are for the
  * widget "Pet & boss" (data/StageWidget.kt). [food]: bowls in the bag, [feed]: can it eat one now ([FEED_NOW]) or
- * what is in the way; also from 0.14 on, null before.
+ * what is in the way; also from 0.14 on, null before. [age]: what you have seen it as, never worked out from [level].
  */
 data class HeroPet(
     val species: String, val name: String?, val level: Int, val sad: Boolean, val mood: String? = null, val until: String? = null,
     val care: Int? = null, val birthday: Boolean = false, val food: Int = 0, val feed: String? = null,
+    val age: PetAge = PetAge.GROWN,
 )
+
+/** How old it looks, with the [ending] of its picture's name. A server before 0.14 has only grown ones. */
+enum class PetAge(val ending: String) { BABY("_baby"), GROWN(""), OLD("_old") }
 
 const val PET_LONELY = "lonely"
 const val PET_OVERJOYED = "overjoyed"
@@ -67,6 +71,7 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
             birthday = it.optBoolean("birthday", false),
             food = it.optInt("food", 0),
             feed = if (it.isNull("feed")) null else it.optString("feed").ifEmpty { null },
+            age = PetAge.entries.firstOrNull { age -> age.name.equals(it.optString("age"), ignoreCase = true) } ?: PetAge.GROWN,
         )
     },
     egg = if (h.has("egg")) h.optBoolean("egg") else null,
@@ -121,11 +126,11 @@ fun widgetQuery(home: Boolean, hero: Boolean, boss: Boolean = false, habits: Boo
 const val PET_TO_COME = "paw"
 
 /**
- * The pet's picture: its species, or the egg for a species this app doesn't know yet. Without a pet the egg as well,
+ * The pet's picture: its species at its age, or the egg for a species this app doesn't know yet. Without a pet the egg as well,
  * but only if there is one: with [egg] false the first boss hasn't dropped it yet, then it is a paw.
  */
 fun petSprite(pet: HeroPet?, known: Set<String>, egg: Boolean? = null): String =
-    pet?.species?.takeIf { it in known } ?: if (pet == null && egg == false) PET_TO_COME else "egg"
+    pet?.takeIf { it.species in known }?.let { it.species + it.age.ending } ?: if (pet == null && egg == false) PET_TO_COME else "egg"
 
 /** The pet's picture in its mood, like petLook() on the page: closed eyes while lonely, beaming while overjoyed. */
 fun petLook(pet: HeroPet?, known: Set<String>, egg: Boolean? = null): String {

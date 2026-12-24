@@ -15,12 +15,21 @@ private class Creature(
     /** Pets: very happy, and with closed eyes (only here: the page's pets don't blink). Only the rows that differ from [look]. */
     val joy: Map<Int, String> = emptyMap(),
     val blink: Map<Int, String> = emptyMap(),
+    /** Pets up to level 4: smaller pictures of their own. */
+    val baby: List<String> = emptyList(),
+    val babyLow: List<String> = emptyList(),
+    val babyJoy: Map<Int, String> = emptyMap(),
+    val babyBlink: Map<Int, String> = emptyMap(),
+    /** Pets from level 30: the rows of [look] and [low] with the master's headband ([BAND]) and white brows. */
+    val old: Map<Int, String> = emptyMap(),
+    val oldLow: Map<Int, String> = emptyMap(),
     /** Bosses: what they leave lying around: a picture of its own, or the name of one of the stage's (StageSprites.kt). */
     val mess: List<String>? = null,
     val messName: String? = null,
-) {
-    fun withRows(rows: Map<Int, String>) = look.mapIndexed { y, row -> rows[y] ?: row }
-}
+)
+
+/** The old master's headband (light, dark) and brows. */
+private const val BAND = ", x: #e0483e, X: #94261f, z: #f4f4f8"
 
 private val PETS = mapOf(
     "fox" to Creature(
@@ -41,6 +50,26 @@ private val PETS = mapOf(
         ),
         joy = mapOf(9 to "5wookookooookookoow55..", 12 to "..3WwwwwwrrwwwwwW5wwww5"),
         blink = mapOf(8 to "4oookookooookookooo4...", 9 to "5woookkooooookkooow55.."),
+        baby = listOf(
+            "..4........4.....", ".4o........o4....", ".4o4......4o4....", ".4oo444444oo4....", ".4oooooooooo4....",
+            "4oooooooooooo4...", "4ookkooookkoo4...", "5wokhooookhow55..", "5wwooowwooowwww5.", "...WWwkkwWWwwwww5",
+            "..4ooOwwOooooooo4", "..4oOoOOoOooooO2.", "..4OOooooOOooO2..", "..2OddddddOOO2...", "...2111111222....",
+        ),
+        babyLow = listOf(
+            "..4........4.....", ".4o4......4o4....", ".4oo444444oo4....", ".4oooooooooo4....", "4oooooooooooo55..",
+            "4okookookookoww5.", "5wokkooookkowwww5", "5wwooowwooowwwww5", ".5wwwwkkwwwwwwww5", "...WWwwwwWWooooo4",
+            "..4OOooooOOooO2..", "..2OddddddOOO2...", "...2111111222....",
+        ),
+        babyJoy = mapOf(7 to "5wkookookookw55.."),
+        babyBlink = mapOf(6 to "4okookookooko4...", 7 to "5wokkooookkow55.."),
+        old = mapOf(
+            4 to ".4oeeo44444444oeeo4XX..", 5 to ".XxxxxxxxxxxxxxxxxXxxX.", 6 to ".XXXXXXXXXXXXXXXXXXXxxX",
+            7 to "4ooozzzoooooozzzooo4Xx.", 8 to "4ooookkooooookkoooo4.X.",
+        ),
+        oldLow = mapOf(
+            4 to ".4oeeo44444444oeeo4XX..", 5 to ".XxxxxxxxxxxxxxxxxXxxX.", 6 to ".XXXXXXXXXXXXXXXXXXXxxX",
+            7 to "4ooozzzoooooozzzooo5Xx.", 8 to "4oookookooookookooowwX.",
+        ),
     ),
     "owl" to Creature(
         "h: #ffffff, N: #6d4629, n: #9a6844, o: #e8892c, S: #d0a57a, s: #f2d3ac, 1: N, 2: n, 3: o, 4: s",
@@ -61,6 +90,26 @@ private val PETS = mapOf(
         joy = mapOf(6 to ".4ssssssnnnnssssss4.", 7 to ".4sskkssnoonsskkss4.", 8 to ".4skssksooooskssks4.", 9 to ".4ssssssoooossssss4."),
         blink = mapOf(
             6 to ".4ssssssnnnnssssss4.", 7 to ".4skssksnoonskssks4.", 8 to ".4sskkssoooosskkss4.", 9 to ".4ssssssoooossssss4.",
+        ),
+        baby = listOf(
+            "..2........2..", ".2n........n2.", ".2n22222222n2.", ".2nnnnnnnnnn2.", ".2nsssnnsssn2.", ".4syyyssyyys4.",
+            ".4skkyssykks4.", ".4skhyssykhs4.", ".2nsssnnsssn2.", ".1nnnnnnnnnn1.", "1NNssssssssNN1", ".1NnsSssSsnN1.",
+            "..1nnssssnn1..", "...3oo33oo3...", "....33..33....",
+        ),
+        babyLow = listOf(
+            "..2........2..", ".2n........n2.", ".2n22222222n2.", ".2nnnnnnnnnn2.", ".2nsssnnsssn2.", ".4kssksskssk4.",
+            ".4skksssskks4.", ".1nnnnnnnnnn1.", "1NNsssSSsssNN1", ".1NnsSssSsnN1.", "..1nnssssnn1..", "...3oo33oo3...",
+            "....33..33....",
+        ),
+        babyJoy = mapOf(5 to ".4ssssssssss4.", 6 to ".4skksssskks4.", 7 to ".4kssksskssk4."),
+        babyBlink = mapOf(5 to ".4ssssssssss4.", 6 to ".4kssksskssk4.", 7 to ".4skksssskks4."),
+        old = mapOf(
+            3 to ".2nnnnnnnnnnnnnnnn2XX", 4 to ".XxxxxxxxxxxxxxxxxXxxX", 5 to ".XXXXXXXXXXXXXXXXXXXxxX",
+            6 to ".4szzzysnnnnsyzzzs4.Xx", 7 to ".4sykkysnoonsykkys4..X",
+        ),
+        oldLow = mapOf(
+            3 to ".2nnnnnnnnnnnnnnnn2XX", 4 to ".XxxxxxxxxxxxxxxxxXxxX", 5 to ".XXXXXXXXXXXXXXXXXXXxxX",
+            6 to ".4szzzssnnnnsszzzs4.Xx", 7 to ".4skssksnoonskssks4..X",
         ),
     ),
     "baby_dragon" to Creature(
@@ -83,6 +132,27 @@ private val PETS = mapOf(
         ),
         joy = mapOf(8 to "...2ggkggkggggkggkgg2...", 11 to "4pp4.1GgggkkkkgggG1.4pp4", 12 to "4pqp4.1GGGGrrGGGG1.4pqp4"),
         blink = mapOf(7 to "...2ggkggkggggkggkgg2...", 8 to "...2gggkkggggggkkggg2..."),
+        baby = listOf(
+            "....5........5....", "...5c22222222c5...", "...2gggggggggg2...", "..2ggkkggggkkgg2..", "..2ggkhggggkhgg2..",
+            "44.2gggGggGggg2.44", "4p4.1gggggggg1.4p4", "4qp4.GGGGGGGG.4pq4", "4qqp4gyyyyyyg4pqq4", ".pqq2gYYYYYYg2qqp.",
+            ".4p4ggyyyyyygg2p45", "..42ggYYYYYYgg22g2", "...2gggyyyyggg2gg.", "....1GG1661GGgGg2.", ".....11....11GG1..",
+            ".............11...",
+        ),
+        babyLow = listOf(
+            "....5........5....", "...5c22222222c5...", "....5gggggggg5....", "...2gggggggggg2...", "..2gkggkggkggkg2..",
+            "442ggkkggggkkgg244", "4qqp4gggggggg1pqq4", ".pqq3GGGGGGGG3qqp.", ".4p42gyyyyyyg24p45", "..42ggYYYYYYgg22g2",
+            "...2gggyyyyggg2gg.", "....1GG1661GGgGg2.", ".....11....11GG1..", ".............11...",
+        ),
+        babyJoy = mapOf(4 to "..2gkggkggkggkg2..", 6 to "4p4.1gggkkggg1.4p4", 7 to "4qp4.GGGrrGGG.4pq4"),
+        babyBlink = mapOf(3 to "..2gkggkggkggkg2..", 4 to "..2ggkkggggkkgg2.."),
+        old = mapOf(
+            3 to ".....5cggggggggggc5.XX..", 4 to "....XxxxxxxxxxxxxxxXxxX.", 5 to "...XXXXXXXXXXXXXXXXXXxxX",
+            6 to "...2ggzzzggggggzzzgg2Xx.", 7 to "...2gggkkggggggkkggg2.X.",
+        ),
+        oldLow = mapOf(
+            3 to ".....5cggggggggggc5.XX..", 4 to "....XxxxxxxxxxxxxxxXxxX.", 5 to "...XXXXXXXXXXXXXXXXXXxxX",
+            6 to "...2ggzzzggggggzzzgg2Xx.", 7 to ".4.2ggkggkggggkggkgg2.X.",
+        ),
     ),
     "blob" to Creature(
         "B: #3d6fa8, b: #5a9bd6, h: #ffffff, l: #a9d5f5, r: #f59bb0, 1: B, 2: b, 3: l",
@@ -101,6 +171,24 @@ private val PETS = mapOf(
         ),
         joy = mapOf(9 to "2bbbkbbkbbbbkbbkbbb2", 12 to "2bbbbbbbbrrbbbbbbbb2"),
         blink = mapOf(8 to "2bbbkbbkbbbbkbbkbbb2", 9 to "2bbbbkkbbbbbbkkbbbb2"),
+        baby = listOf(
+            "......22......", ".....2bb2.....", "...22bbbb22...", "..llbbbbbbbb..", ".2bbbbbbbbbb2.", "2bbkkbbbbkkbb2",
+            "2bbkhbbbbkhbb2", "2bbbbbkkbbbbb2", "1BBbbbbbbbbBB1", ".1BBBBBBBBBB1.", "..1111111111..",
+        ),
+        babyLow = listOf(
+            ".....2bb2.....", "...22bbbb22...", "..llbbbbbbbb..", ".2bbbbbbbbbb2.", "2bkbbkbbkbbkb2", "2bbkkbbbbkkbb2",
+            "2bbbbbkkbbbbb2", "1BbbbbbbbblbB1", ".122222222321.",
+        ),
+        babyJoy = mapOf(4 to ".2bkkbbbbkkb2.", 5 to "2bkbbkbbkbbkb2", 6 to "2bbbbbbbbbbbb2"),
+        babyBlink = mapOf(5 to "2bkbbkbbkbbkb2", 6 to "2bbkkbbbbkkbb2"),
+        old = mapOf(
+            4 to "...23bbbbbbbbbb22.XX", 5 to "..XxxxxxxxxxxxxxxXxxX", 6 to ".XXXXXXXXXXXXXXXXXXxxX",
+            7 to ".2bbzzzbbbbbbzzzbb2Xx", 8 to "2bbbbkkbbbbbbkkbbbb2X",
+        ),
+        oldLow = mapOf(
+            4 to "...23bbbbbbbbbb22.XX", 5 to "..XxxxxxxxxxxxxxxXxxX", 6 to ".XXXXXXXXXXXXXXXXXXxxX",
+            7 to ".2bbzzzbbbbbbzzzbb2Xx", 8 to "2bbbkbbkbbbbkbbkbbb2X",
+        ),
     ),
     "cat" to Creature(
         "A: #767e98, a: #a7aec2, h: #ffffff, p: #f0a3ab, w: #f3f1f0, 1: A, 2: a, 3: w",
@@ -120,6 +208,26 @@ private val PETS = mapOf(
         ),
         joy = mapOf(9 to "1AakaakaaAAaakaakaAaa2"),
         blink = mapOf(8 to "2aakaakaaaaaakaakaaAA1", 9 to "1AaakkaaaAAaaakkaaAaa2"),
+        baby = listOf(
+            "..2........2....", ".2a........a2...", ".2a2......2a2...", ".2aa222222aa2...", ".2aaaaAAaaaa2...",
+            "2aaaaaaaaaaaa11.", "2aakkaaaakkaaAA1", "1AakhaaaakhaAaa2", "2aaaaaaaaaaaaaa2", "1AaaawppwaaaAAA1",
+            ".2aaawkkwaaa2aa2", "..1aaaaaaaa11aa2", "...aaaaaaaa2AAA1", "..2aaaAAaaa2....", "...22211222.....",
+        ),
+        babyLow = listOf(
+            "..2........2....", ".2a........a2...", ".2a2......2a2...", ".2aa222222aa2...", ".2apaaaaaapa2...",
+            ".2aaaaAAaaaa211.", ".2aaaaAAaaaa2AA1", "2akaakaakaakaaa2", "1AakkaaaakkaAAA1", "2aaaawppwaaaaaa2",
+            ".2aaawkkwaaaAAA1", "..2aaaAAaaa2....", "...22211222.....",
+        ),
+        babyJoy = mapOf(7 to "1AkaakaakaakAaa2"),
+        babyBlink = mapOf(6 to "2akaakaakaakaAA1", 7 to "1AakkaaaakkaAaa2"),
+        old = mapOf(
+            4 to ".2appaaaaAAaaaappa2XX.", 5 to ".XxxxxxxxxxxxxxxxxXxxX", 6 to ".XXXXXXXXXXXXXXXXXXXxxX",
+            7 to "2aazzzaaaaaaaazzzaa1Xx", 8 to "2aaakkaaaaaaaakkaaaAAX",
+        ),
+        oldLow = mapOf(
+            4 to ".2appaaaaAAaaaappa2XX.", 5 to ".XxxxxxxxxxxxxxxxxXxxX", 6 to ".XXXXXXXXXXXXXXXXXXXxxX",
+            7 to "2aazzzaaaaaaaazzzaaaXx", 8 to "2aakaakaaaaaakaakaaaaX",
+        ),
     ),
     "hedgehog" to Creature(
         "C: #d3ae85, c: #f4dcb8, d: #5a3a24, h: #ffffff, N: #7d5438, n: #a87a52, r: #f0a08a, 1: d, 2: N, 3: C",
@@ -139,6 +247,25 @@ private val PETS = mapOf(
         ),
         joy = mapOf(10 to ".2NNckcckcckcckcNN2."),
         blink = mapOf(9 to "2NNNNkcckcckcckNNNN2", 10 to ".2NNcckkcccckkccNN2."),
+        baby = listOf(
+            "....2.22.2....", "...2N2NN2N2...", "..2NnNNNNnN2..", ".2NNNNNNNNNN2.", "2NNccNNNNccNN2", ".2nccccccccn2.",
+            "2NNkkcccckkNN2", ".2NkhcccckhN2.", "2NNccccccccNN2", ".2NccckkcccN2.", "2NNccccccccNN2", "..2CCCCCCCC2..",
+            "...dd1331dd...", "...11....11...",
+        ),
+        babyLow = listOf(
+            "....2.22.2....", "...2N2NN2N2...", "..2NnNNNNnN2..", ".2NNNNNNNNNN2.", "2NNccNNNNccNN2", ".2nccccccccn2.",
+            "2NkcckcckcckN2", ".2ckkcccckkc2.", ".2NccckkcccN2.", ".22CCCCCCCC22.", "...dd1331dd...", "...11....11...",
+        ),
+        babyJoy = mapOf(6 to "2NckkcccckkcN2", 7 to ".2kcckcckcck2."),
+        babyBlink = mapOf(6 to "2NkcckcckcckN2", 7 to ".2ckkcccckkc2."),
+        old = mapOf(
+            5 to ".2NNNNNnNNNNnNNNNN2XX", 6 to ".XxxxxxxxxxxxxxxxxXxxX", 7 to "XXXXXXXXXXXXXXXXXXXXxxX",
+            8 to ".2NnNzzzcccczzzNnN2.Xx", 9 to "2NNNNckkcccckkcNNNN2.X",
+        ),
+        oldLow = mapOf(
+            5 to ".2NNNNNnNNNNnNNNNN2XX", 6 to ".XxxxxxxxxxxxxxxxxXxxX", 7 to "XXXXXXXXXXXXXXXXXXXXxxX",
+            8 to ".2NnNzzzcccczzzNnN2.Xx", 9 to "2NNNNkcckcckcckNNNN2.X",
+        ),
     ),
     "frog" to Creature(
         "G: #5f9a34, g: #8fcf4a, h: #ffffff, L: #c0d088, l: #e6f0b8, r: #f0a08a, 1: G, 2: g, 3: r",
@@ -158,6 +285,25 @@ private val PETS = mapOf(
         ),
         joy = mapOf(2 to ".2ggggg2....2ggggg2.", 3 to ".2ggkkg222222gkkgg2.", 4 to ".2gkggkggggggkggkg2."),
         blink = mapOf(2 to ".2ggggg2....2ggggg2.", 3 to ".2gkggk222222kggkg2.", 4 to ".2ggkkggggggggkkgg2."),
+        baby = listOf(
+            "..222....222..", "..ggg2..2ggg..", ".2hhhg22ghhh2.", ".2hkkg22gkkh2.", ".2hkhggggkhh2.", ".2gggggggggg2.",
+            "2gggggggggggg2", "3rkggggggggkr3", "3rgkkkkkkkkgr3", ".2gllllllllg2.", ".2GllllllllG2.", "2gGggg22gggGg2",
+            "1GG2gggggg2GG1", ".11.222222.11.",
+        ),
+        babyLow = listOf(
+            "..222....222..", "..ggg2..2ggg..", ".2gggg22gggg2.", ".2kggk22kggk2.", ".2gkkggggkkg2.", "2gggggggggggg2",
+            "3rkggggggggkr3", "3rgkkkkkkkkgr3", ".2GllllllllG2.", "2gGggg22gggGg2", "1GG2gggggg2GG1", ".11.222222.11.",
+        ),
+        babyJoy = mapOf(2 to ".2gggg22gggg2.", 3 to ".2gkkg22gkkg2.", 4 to ".2kggkggkggk2."),
+        babyBlink = mapOf(2 to ".2gggg22gggg2.", 3 to ".2kggk22kggk2.", 4 to ".2gkkggggkkg2."),
+        old = mapOf(
+            2 to ".2gzzzg2....2gzzzg2.", 4 to ".2ghkhggggggggkhhg2XX", 5 to ".XxxxxxxxxxxxxxxxxXxxX",
+            6 to "XXXXXXXXXXXXXXXXXXXXxxX", 7 to "2gggggggkggkggggggg2Xx", 8 to "2gggggggggggggggggg2.X",
+        ),
+        oldLow = mapOf(
+            2 to ".2gzzzg2....2gzzzg2.", 4 to ".2ggkkggggggggkkgg2XX", 5 to ".XxxxxxxxxxxxxxxxxXxxX",
+            6 to "XXXXXXXXXXXXXXXXXXXXxxX", 7 to "2gggggggkggkggggggg2Xx", 8 to "2gggggggggggggggggg2.X",
+        ),
     ),
     "axolotl" to Creature(
         "h: #ffffff, l: #fde3ea, m: #f2809d, P: #d98aa4, p: #f7b3c6, R: #b23a5e, r: #e2557a, 1: R, 2: P, 3: r, 4: p",
@@ -177,6 +323,26 @@ private val PETS = mapOf(
         ),
         joy = mapOf(7 to "3r33pkppkppppkppkp33r3"),
         blink = mapOf(6 to ".33rRkppkppppkppkRr33.", 7 to "3r33ppkkppppppkkpp33r3"),
+        baby = listOf(
+            "..3..........3..", ".3r.44444444.r3.", "3rR3pppppppp3Rr3", ".31rppppppppr13.", "3r3pppppppppp3r3",
+            "1RrRppppppppRrR1", ".33RkkppppkkR33.", "3r3pkhppppkhp3r3", "1RrRppppppppRrR1", ".3rPppkppkppPr3.",
+            "3r32pppkkppp23r3", ".3..PPppppPP.43.", "..2pPllllllPppr3", "...4pP2PP2Pp4...", "....42.22.24....",
+        ),
+        babyLow = listOf(
+            "..3..........3..", ".3r.44444444.r3.", "3rR3pppppppp3Rr3", ".31rppppppppr13.", "1RrkppkppkppkrR1",
+            ".33pkkppppkkp33.", "3r3pppppppppp3r3", ".3rPppkppkppPr3.", "3r32pppkkppp2pr3", ".3..PPppppPP.pr3",
+            "....PllllllPpr3.", "...4pP2PP2Pp4...", "....42.22.24....",
+        ),
+        babyJoy = mapOf(6 to ".33pkkppppkkp33.", 7 to "3r3kppkppkppk3r3"),
+        babyBlink = mapOf(6 to ".33kppkppkppk33.", 7 to "3r3pkkppppkkp3r3"),
+        old = mapOf(
+            3 to ".31RrpppppppppppprXX3.", 4 to "3r33xxxxxxxxxxxxxxxxX3", 5 to "1RrrRzzzXXXXXXzzzRXxxX",
+            6 to ".33rRpkkppppppkkpRrXx.", 7 to "3r33ppkhppppppkhpp33X3",
+        ),
+        oldLow = mapOf(
+            3 to ".31RrpppppppppppprXX3.", 4 to "3r33xxxxxxxxxxxxxxxxX3", 5 to "1RrrRzzzXXXXXXzzzRXxxX",
+            6 to ".33rRkppkppppkppkRrXx.", 7 to "3r33ppkkppppppkkpp33X3",
+        ),
     ),
     "bat" to Creature(
         "d: #4a3575, h: #ffffff, L: #a58bd6, l: #cdb8ee, M: #b0486e, m: #e79ab8, r: #f59bb0, V: #5f4596, v: #8d6cc9, " +
@@ -197,6 +363,26 @@ private val PETS = mapOf(
         ),
         joy = mapOf(8 to "2VVVvkvvkvvvvkvvkvVVV2"),
         blink = mapOf(7 to "2VV2vkvvkvvvvkvvkv2VV2", 8 to "2VVVvvkkvvvvvvkkvvVVV2"),
+        baby = listOf(
+            "..3..........3..", ".3v3........3v3.", ".3vv3......3vv3.", ".3vmv333333vmv3.", "23vvvvvvvvvvvv32",
+            "22vvkkvvvvkkvv22", "2VvvkhvvvvkhvvV2", "2MVvvvkkkkvvvVM2", "2MVVvvvhhvvvVVM2", ".4MVvvllllvvVM4.",
+            "..2VVvvvvvvVV2..", "...2VVVVVVVV2...", "....1dd11dd1....", ".....11..11.....",
+        ),
+        babyLow = listOf(
+            "..3..........3..", ".3v3........3v3.", ".3vv3......3vv3.", ".3vmv333333vmv3.", "22vkvvkvvkvvkv22",
+            "2VvvkkvvvvkkvvV2", "2MVvvvkkkkvvvVM2", "2MVVvvvhhvvvVVM2", ".4MVvvllllvvVM4.", "..42VVVVVVVV24..",
+            "....1dd11dd1....", ".....11..11.....",
+        ),
+        babyJoy = mapOf(6 to "2VvkvvkvvkvvkvV2"),
+        babyBlink = mapOf(5 to "22vkvvkvvkvvkv22", 6 to "2VvvkkvvvvkkvvV2"),
+        old = mapOf(
+            3 to "...3vmv33333333vmv3XX.", 4 to "...XxxxxxxxxxxxxxxXxxX", 5 to ".XXXXXXXXXXXXXXXXXXXxxX",
+            6 to "2V23vzzzvvvvvvzzzv32Xx", 7 to "2VV2vvkkvvvvvvkkvv2VVX",
+        ),
+        oldLow = mapOf(
+            3 to "...3vmv33333333vmv3XX.", 4 to "...XxxxxxxxxxxxxxxXxxX", 5 to ".XXXXXXXXXXXXXXXXXXXxxX",
+            6 to "2V23vzzzvvvvvvzzzv32Xx", 7 to "2VV2vkvvkvvvvkvvkv2VVX",
+        ),
     ),
     "turtle" to Creature(
         "C: #cdb380, c: #f0dcb0, G: #5ea044, g: #8fd36a, h: #ffffff, r: #f59b8a, T: #7a4a2e, t: #b97a45, u: #d9a065, " +
@@ -217,6 +403,26 @@ private val PETS = mapOf(
         ),
         joy = mapOf(11 to "2TuutTkggkggkggkTtuuT2"),
         blink = mapOf(10 to "2TTTTTkggkggkggkTTTTT2", 11 to "2TuutTgkkggggkkgTtuuT2"),
+        baby = listOf(
+            "....22222222....", "...2TTTTTTTT2...", "..2TuuuuuuuuT2..", "..ttTttttttTtt..", ".2TTTTTTTTTTTT2.",
+            ".2uTggggggggTu2.", "2TtggggggggggtT2", "2TTgkkggggkkgTT2", "2TtgkhggggkhgtT2", "2TT5gggkkggg5TT2",
+            "4CccGGGGGGGGccC4", ".4cccccccccccc4.", "3ggccccccccccgg3", "1GG5555555555GG1", ".11..........11.",
+        ),
+        babyLow = listOf(
+            "....22222222....", "...2TTTTTTTT2...", "..2TuuuuuuuuT2..", "..ttTttttttTtt..", ".2TTTTTTTTTTTT2.",
+            ".2uTggggggggTu2.", "2TtggggggggggtT2", "2TTkggkggkggkTT2", "2TtgkkggggkkgtT2", "2TT4gggkkggg4TT2",
+            "3ggccccccccccgg3", "1GG5555555555GG1", ".11..........11.",
+        ),
+        babyJoy = mapOf(6 to "2TtgkkggggkkgtT2", 7 to "2TTkggkggkggkTT2", 8 to "2TtggggggggggtT2"),
+        babyBlink = mapOf(7 to "2TTkggkggkggkTT2", 8 to "2TtgkkggggkkgtT2"),
+        old = mapOf(
+            7 to ".2TuuTTggggggggTXXuT2.", 8 to "2TTttTxxxxxxxxxxxxXTT2", 9 to "2TtttTzzzXXXXzzzXxxXT2",
+            10 to "2TTTTTgkkggggkkgTXxTT2", 11 to "2TuutTgkhggggkhgTtXuT2",
+        ),
+        oldLow = mapOf(
+            7 to ".2TuuTTggggggggTXXuT2.", 8 to "2TTttTxxxxxxxxxxxxXTT2", 9 to "2TtttTzzzXXXXzzzXxxXT2",
+            10 to "2TTTTTkggkggkggkTXxTT2", 11 to "2TuutTgkkggggkkgTtXuT2",
+        ),
     ),
     "mushling" to Creature(
         "C: #d9b78e, c: #f7e3c4, h: #ffffff, q: #f0a08a, R: #a8301f, W: #e0c3b0, w: #f9efe2, 1: n, 2: R, 3: C, 4: r, 5: c",
@@ -236,6 +442,26 @@ private val PETS = mapOf(
         ),
         joy = mapOf(13 to "..5cckcckcckcckcc5.."),
         blink = mapOf(12 to "..5cckcckcckcckcc5..", 13 to "..5ccckkcccckkccc5.."),
+        baby = listOf(
+            "...44444444...", "..4rrrrrrrr4..", ".4rwrrrrrrwr4.", ".rrwwrwwrwwrr.", "4rrrrwwwwrrrr4", "2wwrrrWWrrrww2",
+            "2RwRRRRRRRRwR2", ".RRCCCCCCCCRR.", ".25cccccccc52.", ".5ckkcccckkc5.", ".5ckhcccckhc5.", ".5cccckkcccc5.",
+            "..3CCCCCCCC3..", "...n133331n...", "...1......1...",
+        ),
+        babyLow = listOf(
+            "...44444444...", "..4rrrrrrrr4..", ".rrwwrwwrwwrr.", "4rrrrwwwwrrrr4", "2wwrrrWWrrrww2", "2RwRRRRRRRRwR2",
+            ".RRCCCCCCCCRR.", ".25cccccccc52.", ".5kcckcckcck5.", ".5ckkcccckkc5.", "..3CCCCCCCC3..", "...n133331n...",
+            "...1......1...",
+        ),
+        babyJoy = mapOf(8 to ".25kkcccckk52.", 9 to ".5kcckcckcck5.", 10 to ".5cccccccccc5."),
+        babyBlink = mapOf(9 to ".5kcckcckcck5.", 10 to ".5ckkcccckkc5."),
+        old = mapOf(
+            9 to "2RRwRRRRRRRRRRRRwRRXX", 10 to ".XxxxxxxxxxxxxxxxxXxxX", 11 to "..XXXzzzXXXXzzzXXX.XxxX",
+            12 to "..5ccckkcccckkccc5..Xx", 13 to "..5ccckhcccckhccc5...X",
+        ),
+        oldLow = mapOf(
+            9 to "2RRwRRRRRRRRRRRRwRRXX", 10 to ".XxxxxxxxxxxxxxxxxXxxX", 11 to "..XXXzzzXXXXzzzXXX.XxxX",
+            12 to "..5cckcckcckcckcc5..Xx", 13 to "..5ccckkcccckkccc5...X",
+        ),
     ),
     "ember_chick" to Creature(
         "b: #c9581f, c: #fff0c2, h: #ffffff, o: #f58a2e, q: #f58a5c, Y: #e09a2c, y: #ffcf4d, 1: b, 2: Y, 3: r, 4: o, 5: y",
@@ -255,6 +481,26 @@ private val PETS = mapOf(
         ),
         joy = mapOf(10 to ".35ykyykybbykyyky53..."),
         blink = mapOf(9 to "..5ykyykyyyykyyky5....", 10 to ".35yykkyybbyykkyy53..."),
+        baby = listOf(
+            ".....3333.......", "....3rrrr3......", "...555oo555.....", "...yyyyyyyy.....", "..5yyyyyyyy5....",
+            ".5ykkyyyykky5...", ".5ykhyyyykhy5...", "34yqyybbyyqy433.", "3oyyyyyyyyyyo3r3", ".royccccccyoror3",
+            ".3rYyccccyYror3.", "..3YYYYYYYY343..", "...b1b11b1b.....", "...1.1..1.1.....",
+        ),
+        babyLow = listOf(
+            ".....3333.......", "....3rrrr3......", "...555oo555.....", "..5yyyyyyyy5....", ".5kyykyykyyk5.3.",
+            ".5ykkyyyykky53r3", "3oyyyyyyyyyyoro4", "3ooyccccccyooor3", ".3rYyccccyYror3.", "..3YYYYYYYY343..",
+            "...b1b11b1b.....", "...1.1..1.1.....",
+        ),
+        babyJoy = mapOf(6 to ".5kyykyykyyk5..."),
+        babyBlink = mapOf(5 to ".5kyykyykyyk5...", 6 to ".5ykkyyyykky5..."),
+        old = mapOf(
+            5 to "....5yyyyyyyyyy5.XX...", 6 to "...XxxxxxxxxxxxxXxxX..", 7 to "..XXXXXXXXXXXXXXXXxxX.",
+            8 to "..5yzzzyyyyyyzzzy5Xx..", 9 to "..5yykkyyyyyykkyy5.X..",
+        ),
+        oldLow = mapOf(
+            5 to "....5yyyyyyyyyy5.XX...", 6 to "...XxxxxxxxxxxxxXxxX..", 7 to "..XXXXXXXXXXXXXXXXxxX.",
+            8 to "..5yzzzyyyyyyzzzy5Xx..", 9 to "..5ykyykyyyykyyky5.X3.",
+        ),
     ),
 )
 
@@ -481,18 +727,47 @@ private val BOSSES = mapOf(
     ),
 )
 
-/** The pets the app can draw, each also as "_low" and "_joy". */
+/** The picture with some [rows] of its own. The headband's knot hangs out to the right: then all rows get as wide. */
+private fun List<String>.with(rows: Map<Int, String>): List<String> {
+    val width = maxOf(this[0].length, rows.values.maxOfOrNull { it.length } ?: 0)
+    return mapIndexed { y, row -> (rows[y] ?: row).padEnd(width, '.') }
+}
+
+/** Another [face] for the old master: the pixels in which [old] differs from [look] are put over it. */
+private fun bandOver(face: List<String>, look: List<String>, old: List<String>): List<String> = old.mapIndexed { y, row ->
+    row.mapIndexed { x, c -> if (c == look[y].getOrElse(x) { '.' }) face[y].getOrElse(x) { '.' } else c }.joinToString("")
+}
+
+/** The pets the app can draw, each also at the other ages ("_baby", "_old") and with the other faces ("_low", "_joy"). */
 val PET_SPRITES: Set<String> = PETS.keys
 
-/** The pet [name] with closed eyes; the egg has none. */
-fun closedEyes(name: String): List<String>? = PETS[name]?.let { it.withRows(it.blink) }
+/** The pets with closed eyes, by the name of their picture ("fox", "fox_baby", "fox_old"). */
+private val CLOSED_EYES: Map<String, List<String>> = buildMap {
+    PETS.forEach { (name, pet) ->
+        val closed = pet.look.with(pet.blink)
+        put(name, closed)
+        put(name + "_baby", pet.baby.with(pet.babyBlink))
+        put(name + "_old", bandOver(closed, pet.look, pet.look.with(pet.old)))
+    }
+}
 
-/** All their pictures by name: "fox", "fox_low", "fox_joy", "kraken", "kraken_mess". */
+/** The pet's picture [name] with closed eyes; null for the egg, and where they already are ("_low", "_joy"). */
+fun closedEyes(name: String): List<String>? = CLOSED_EYES[name]
+
+/** All their pictures by name: "fox", "fox_low", "fox_baby_joy", "fox_old", "kraken", "kraken_mess". */
 val CREATURE_SPRITES: Map<String, List<String>> = buildMap {
     PETS.forEach { (name, pet) ->
+        val joy = pet.look.with(pet.joy)
+        val old = pet.look.with(pet.old)
         put(name, pet.look)
         put(name + "_low", pet.low!!)
-        put(name + "_joy", pet.withRows(pet.joy))
+        put(name + "_joy", joy)
+        put(name + "_baby", pet.baby)
+        put(name + "_baby_low", pet.babyLow)
+        put(name + "_baby_joy", pet.baby.with(pet.babyJoy))
+        put(name + "_old", old)
+        put(name + "_old_low", pet.low.with(pet.oldLow))
+        put(name + "_old_joy", bandOver(joy, pet.look, old))
     }
     BOSSES.forEach { (name, boss) ->
         put(name, boss.look)
@@ -503,8 +778,11 @@ val CREATURE_SPRITES: Map<String, List<String>> = buildMap {
 /** What lies around on a boss's side, by his picture: the name of its picture. */
 val BOSS_MESS: Map<String, String> = BOSSES.mapValues { (name, boss) -> boss.messName ?: (name + "_mess") }
 
-private val COLORS = (PETS + BOSSES).mapValues { (_, creature) -> letterColors(creature.colors) }
+private val COLORS = PETS.mapValues { letterColors(it.value.colors + BAND) } + BOSSES.mapValues { letterColors(it.value.colors) }
+
+/** What a picture's name says about age and face. Not "baby_dragon": only at the end. */
+private val ENDING = Regex("(_baby|_old)?(_low|_joy|_mess)?$")
 
 /** The own colors of a picture in [CREATURE_SPRITES], null for any other. */
 fun creatureColors(sprite: String): Map<Char, Color>? =
-    if (sprite in CREATURE_SPRITES) COLORS[sprite.removeSuffix("_low").removeSuffix("_joy").removeSuffix("_mess")] else null
+    if (sprite in CREATURE_SPRITES) COLORS[sprite.replace(ENDING, "")] else null

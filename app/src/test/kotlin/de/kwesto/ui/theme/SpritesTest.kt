@@ -42,14 +42,21 @@ class SpritesTest {
         assertEquals(Color(0xFF080914), colors['2'])   // a part in one of the usual colors
         for (look in listOf("fox", "fox_low", "fox_joy")) assertEquals(Color(0xFF844C21), spritePalette(look)['4'])
         assertEquals(Color(0xFF808084), spritePalette("enc_star")['z'])
+        assertEquals(Color(0xFFE0483E), spritePalette("baby_dragon_old_joy")['x'])   // the old master's headband
+        assertEquals(spritePalette("baby_dragon"), spritePalette("baby_dragon_baby_low"))
     }
 
     /** Pets 24 × 21, bosses 28 × 28 at most: that is what the widgets have room for. */
     @Test
     fun petsAndBossesFitIntoTheirPlaces() {
         assertEquals(12, PET_SPRITES.size)
-        PET_SPRITES.flatMap { listOf(it, it + "_low", it + "_joy") }.map(ALL_SPRITES::getValue).forEach {
-            assertTrue(it[0].length * STAGE_DOT <= STAGE_PET && it.size <= 21)
+        for (name in PET_SPRITES) for (face in listOf("", "_low", "_joy")) {
+            val grown = ALL_SPRITES.getValue(name + face)
+            val baby = ALL_SPRITES.getValue(name + "_baby" + face)
+            val old = ALL_SPRITES.getValue(name + "_old" + face)
+            for (rows in listOf(grown, baby, old)) assertTrue(name, rows[0].length * STAGE_DOT <= STAGE_PET && rows.size <= 21)
+            assertTrue(name, baby.size < grown.size && baby[0].length < grown[0].length)
+            assertEquals(name, grown.size, old.size)   // the same pet, only with its headband
         }
         BOSS_MESS.forEach { (boss, mess) ->
             val rows = ALL_SPRITES.getValue(boss)

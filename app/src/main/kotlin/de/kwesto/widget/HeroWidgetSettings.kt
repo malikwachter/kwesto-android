@@ -121,8 +121,9 @@ private fun SettingsDialog(start: HeroCompact, pet: String, onDone: (HeroCompact
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Box(Modifier.height(64.dp), contentAlignment = Alignment.BottomCenter) {
-                                // The hero is taller than a pet.
-                                PixelArt(ALL_SPRITES.getValue(look.first), spritePalette(look.first), Modifier.height(if (value == HeroCompact.HERO) 64.dp else 48.dp))
+                                // The hero is taller than a pet, a baby is smaller than a grown one.
+                                val rows = ALL_SPRITES.getValue(look.first)
+                                PixelArt(rows, spritePalette(look.first), Modifier.height(if (value == HeroCompact.HERO) 64.dp else (rows.size * 2.4f).dp))
                             }
                             Text(
                                 stringResource(look.second).uppercase(), style = MaterialTheme.typography.labelLarge,
