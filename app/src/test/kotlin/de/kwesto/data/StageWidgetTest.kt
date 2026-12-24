@@ -52,27 +52,38 @@ class StageWidgetTest {
     }
 
     @Test
-    fun beforeTheFirstWinThereIsAnEgg() {
-        val stage = stageNow(kept(pet = "null"), hour)!!
-        assertNull(stage.pet)
-        assertEquals(PetMood.HAPPY, stageMood(stage))
-        assertEquals(STAGE_EGG_AT, stagePetAt(350, stage))
+    fun beforeTheFirstWinThereIsNoPetAndThenItsEgg() {
+        val none = stageNow(kept(pet = """null, "egg": false"""), hour)!!
+        assertNull(none.pet)
+        assertFalse(none.egg)
+        assertEquals(PetMood.HAPPY, stageMood(none))
+        // Dropped by the first boss: at the border once the next one is there, before that where he stood
+        val egg = stageNow(kept(pet = """null, "egg": true"""), hour)!!
+        assertTrue(egg.egg)
+        assertEquals(stageBorder(350, egg.boss) - 70, stagePetAt(350, egg))
+        assertEquals(280, stagePetAt(350, egg.copy(boss = null)))
     }
 
     /** "boss": null = just beaten, but only if the app asked for the boss: else it is always null. */
     @Test
     fun afterAWinAllTheLandIsYours() {
-        fun beaten(pet: String = fox, asked: Boolean = true) =
-            kept(pet = pet).let { it.copy(text = it.text!!.replace(Regex(""""boss": \{.*\}\}$"""), "\"boss\": null}"), bossAsked = asked) }
-        assertTrue(beaten().bossBeaten)
-        assertFalse(kept().copy(bossAsked = true).bossBeaten)   // one is there
-        assertFalse(KeptReminders(null, 0, emptySet(), null, bossAsked = true).bossBeaten)   // logged out
+        fun beaten(pet: String = fox, asked: Boolean = true, firstDay: Boolean = false) =
+            kept(pet = pet).let { it.copy(text = it.text!!.replace(Regex(""""boss": \{.*\}\}$"""), "\"boss\": null, \"first_day\": $firstDay}"), bossAsked = asked) }
+        assertTrue(beaten().bossGone)
+        assertFalse(kept().copy(bossAsked = true).bossGone)   // one is there
+        assertFalse(KeptReminders(null, 0, emptySet(), null, bossAsked = true).bossGone)   // logged out
         val won = stageNow(beaten(), hour)!!
         assertNull(won.boss)
         assertEquals(350, stageBorder(350, won.boss))
         assertEquals(140, stagePetAt(350, won))
         assertTrue(stagePetAt(STAGE_HOME + STAGE_NIGHT, won) + STAGE_PET <= STAGE_HOME + STAGE_NIGHT)
-        assertEquals(STAGE_EGG_AT, stagePetAt(350, stageNow(beaten(pet = "null"), hour)!!))
+        assertFalse(won.firstDay)
+        assertTrue(stageNow(beaten(pet = "null", firstDay = true), hour)!!.firstDay)
+        assertNull(stageNow(beaten(), 12 * hour))   // the next day has a next boss, only the server knows which
+        assertEquals(12 * hour, nextAlarm(beaten().answer!!.copy(dayChangeWake = null), now = 0))   // so the app asks then
+        assertNull(nextAlarm(beaten().answer!!.copy(dayChangeWake = null), now = 0, countdown = false))
+        val old = beaten().let { it.copy(text = it.text!!.replace(""", "first_day": false""", "")) }
+        assertFalse(old.bossGone)   // a server before 0.14: before its first boss
         assertNull(stageNow(beaten(asked = false), hour))
         assertNull(stageNow(beaten(pet = """{"species": "fox", "name": "Mio", "level": 4, "sad": false}"""), hour))   // a server before 0.14
         val sheet = draw(won.copy(fireworks = true))

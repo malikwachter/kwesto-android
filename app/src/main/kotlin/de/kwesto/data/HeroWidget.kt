@@ -22,7 +22,10 @@ data class HeroPet(
 const val PET_LONELY = "lonely"
 const val PET_OVERJOYED = "overjoyed"
 
-/** [pet] null: no pet yet (before the first boss), the widget shows the egg. [gold] below 0 is a debt. */
+/**
+ * [pet] null: no pet yet. [egg]: the first boss dropped one that waits to be opened in the game; null: a server before
+ * 0.14, which doesn't say. [gold] below 0 is a debt.
+ */
 data class HeroCard(
     val level: Int,
     val xp: Int,
@@ -31,6 +34,7 @@ data class HeroCard(
     val hpMax: Int,
     val gold: Int,
     val pet: HeroPet?,
+    val egg: Boolean? = null,
 )
 
 /** The server's `hero`, from v0.9 on. Missing values count as 0: an odd answer never breaks the widget. */
@@ -53,6 +57,7 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
             birthday = it.optBoolean("birthday", false),
         )
     },
+    egg = if (h.has("egg")) h.optBoolean("egg") else null,
 )
 
 /**
@@ -96,14 +101,21 @@ fun widgetQuery(home: Boolean, hero: Boolean, boss: Boolean = false, habits: Boo
     listOfNotNull("home=1".takeIf { home }, "hero=1".takeIf { hero }, "boss=1".takeIf { boss }, "habits=1".takeIf { habits })
         .joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
 
-/** The pet's picture: its species, or the egg without a pet or for a species this app doesn't know yet. */
-fun petSprite(pet: HeroPet?, known: Set<String>): String = pet?.species?.takeIf { it in known } ?: "egg"
+/** Stands for the pet that is still to come (P1, like on the hero page). */
+const val PET_TO_COME = "paw"
+
+/**
+ * The pet's picture: its species, or the egg for a species this app doesn't know yet. Without a pet the egg as well,
+ * but only if there is one: with [egg] false the first boss hasn't dropped it yet, then it is a paw.
+ */
+fun petSprite(pet: HeroPet?, known: Set<String>, egg: Boolean? = null): String =
+    pet?.species?.takeIf { it in known } ?: if (pet == null && egg == false) PET_TO_COME else "egg"
 
 /** The pet's picture in its mood, like petLook() on the page: closed eyes while lonely, beaming while overjoyed. */
-fun petLook(pet: HeroPet?, known: Set<String>): String {
-    val sprite = petSprite(pet, known)
+fun petLook(pet: HeroPet?, known: Set<String>, egg: Boolean? = null): String {
+    val sprite = petSprite(pet, known, egg)
     return when {
-        sprite == "egg" -> sprite
+        sprite == "egg" || sprite == PET_TO_COME -> sprite
         pet?.mood == PET_LONELY -> sprite + PetMood.LONELY.look
         pet?.mood == PET_OVERJOYED -> sprite + PetMood.OVERJOYED.look
         else -> sprite

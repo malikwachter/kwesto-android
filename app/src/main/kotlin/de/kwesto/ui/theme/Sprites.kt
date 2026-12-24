@@ -50,6 +50,10 @@ val SPRITES = mapOf(
         "...kkkk...", "..kwwwwk..", ".kwwwwwwk.", ".kwgwwwgk.", "kwwwwwwwwk",
         "kwwgwwgwwk", "kwwwwwwwwk", ".kwwwwwwk.", "..kkkkkk..",
     ),
+    "paw" to listOf(
+        "...oo..oo...", "..ooo..ooo..", "..ooo..ooo..", "oo.o....o.oo", "ooo.oooo.ooo",
+        ".oooooooooo.", "..oooooooo..", ".oooooooooo.", ".oooooooooo.", "..ooo..ooo..",
+    ),
     // The pets once more: lonely (_low) and overjoyed (_joy).
     "fox_low" to listOf(
         "............", "............", ".kk......kk.", "kookkkkkkook", "kooooooooook",
@@ -130,10 +134,11 @@ val PET_SPRITES = setOf("fox", "owl", "baby_dragon", "blob")
 /**
  * A picture's colors in a scheme: in four tones for Handheld, else its own. [dim] (a sad pet):
  * like the page's class "dim": one tone darker in four tones, else greyed out like style.css's
- * `.sad-image` (grayscale(.8) brightness(.7)).
+ * `.sad-image` (grayscale(.8) brightness(.7)). The paw for a pet to come is pale, as there.
  */
 fun spriteColors(tones: List<Color>, dim: Boolean = false, name: String = ""): Map<Char, Color> {
     val palette = spritePalette(name)
+    if (name == "paw") return spriteColors(tones).mapValues { (_, c) -> c.copy(alpha = 0.3f) }
     return when {
         tones.size == 4 -> toTones(palette, tones, darker = dim)
         dim -> palette.mapValues { (_, c) -> greyed(c) }

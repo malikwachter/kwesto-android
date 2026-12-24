@@ -1,7 +1,11 @@
 package de.kwesto.data
 
 import de.kwesto.ui.theme.ALL_SPRITES
+import de.kwesto.ui.theme.FLAG_PICTURES
+import de.kwesto.ui.theme.landArena
+import de.kwesto.ui.theme.nightArena
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,5 +73,45 @@ class BossWidgetTest {
     fun aPauseDay() {
         assertTrue(answer("""{"key": "slime", "battle_until": null, "paused": true}""").boss!!.paused)
         assertEquals(false, answer("""{"key": "slime", "battle_until": null}""").boss!!.paused)   // closed day, older server
+    }
+
+    /** Every boss stands on his ground with his head inside the box, in every size a widget can have. */
+    @Test
+    fun theBossFitsIntoHisNight() {
+        for (key in listOf("slime", "golem", "dragon", "hydra", "ghost")) for ((width, height, most) in listOf(Triple(238, 88, 3), Triple(238, 53, 3), Triple(54, 54, 2), Triple(36, 34, 2), Triple(54, 20, 5))) {
+            val rows = ALL_SPRITES.getValue(key)
+            val dot = arenaBossDot(width, height, rows[0].length, rows.size, most)
+            assertTrue("$key $width $height", rows.size * dot <= height - arenaTurf(height) && rows[0].length * dot <= width)
+            assertFalse(nightArena(width, height, key, dot, emptyList()).pixels.any { it == 0 })   // no holes
+        }
+        assertEquals(3, arenaBossDot(238, 88, 16, 15, most = 3))
+        assertEquals(1, arenaBossDot(54, 20, 16, 15, most = 5))
+    }
+
+    /** Your land (V2) with the flag and who waits (E2): both inside, not on top of each other, nothing grows there. */
+    @Test
+    fun flagAndVisitorStandOnYourLand() {
+        val visitors = ALL_SPRITES.filterKeys { it.startsWith("enc_") }.values.map { it[0].length to it.size }
+        for ((width, height) in listOf(238 to 107, 238 to 60, 80 to 54, 98 to 71, 80 to 34)) for (visitor in visitors) {
+            val places = arenaPlaces(width, height, small = width < 150, visitor)
+            assertTrue("$width $height $visitor", places.taken[0].last < places.visitorAt!! + 3 * places.visitorDot)   // the pictures are empty at the edge
+            assertTrue(places.taken.all { it.first >= 0 && it.last < width })
+            assertTrue(visitor.second * places.visitorDot <= height - arenaTurf(height))
+        }
+        assertNull(arenaPlaces(238, 126, small = false, visitor = null).visitorAt)
+        assertEquals(1, arenaPlaces(238, 126, small = false, visitor = null).taken.size)
+        // The snowman of the winter land makes room for the flag.
+        val free = ArenaPlaces(68, 5, null, 0, 0)
+        val sheet = landArena(238, 126, Season.WINTER, free, emptyList())
+        assertFalse(sheet.pixels.any { it == 0 })
+        assertEquals(sheet[70, 110], sheet[95, 110])   // only the hill behind it
+    }
+
+    /** Three flaps, then still: it must not wave all the time. */
+    @Test
+    fun theFlagMostlyHangsStill() {
+        assertEquals(3, FLAG_FRAMES.count { it == 1 })
+        assertTrue(FLAG_FRAMES.size * FLAG_MS in 4000..4500)
+        assertTrue(FLAG_PICTURES.all { it.size == FLAG_HIGH && it.all { row -> row.length == FLAG_WIDE } })
     }
 }

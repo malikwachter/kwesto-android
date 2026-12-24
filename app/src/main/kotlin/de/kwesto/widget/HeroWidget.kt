@@ -171,7 +171,7 @@ private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, phase: PhaseShown?
         ) {
             Sprite("hero", 3, c)   // 20 × 23: about as tall as the old one at 4
             Spacer(GlanceModifier.width(10.dp))
-            Sprite(petLook(hero.pet, PET_SPRITES), 3, c, dim = petGrey(hero.pet), say = hero.pet?.name)
+            Sprite(petLook(hero.pet, PET_SPRITES, hero.egg), 3, c, dim = petGrey(hero.pet), say = hero.pet?.name)
         }
     }
     Spacer(GlanceModifier.height(4.dp))
@@ -289,7 +289,7 @@ private fun Gold(gold: Int, c: KwestoColors) {
 }
 
 private fun compactName(hero: HeroCard, compact: HeroCompact): String =
-    if (compact == HeroCompact.HERO) "hero" else petLook(hero.pet, PET_SPRITES)
+    if (compact == HeroCompact.HERO) "hero" else petLook(hero.pet, PET_SPRITES, hero.egg)
 
 @Composable
 private fun CompactSprite(hero: HeroCard, compact: HeroCompact, dot: Int, c: KwestoColors) {

@@ -56,6 +56,16 @@ class WidgetsTest : WidgetHostTest() {
         pet.button("Mio, " + text(R.string.pet_overjoyed))
     }
 
+    /** "egg": false: the first boss hasn't dropped one yet. */
+    @Test
+    fun beforeTheFirstWinThereIsNoPetAndNoEgg() {
+        val pet = place(PetWidgetReceiver::class.java)
+        answer(HERO.replace(Regex("\"pet\": \\{[^}]*\\}"), "\"pet\": null, \"egg\": false"))
+        pet.says(text(R.string.pet_none))
+        tap(pet.button(text(R.string.pet_none)))
+        see("jump: today")
+    }
+
     /** A newer server's pet: the app has no picture for it, so it is an egg, also for TalkBack. */
     @Test
     fun anUnknownPetIsAnEgg() {
@@ -79,9 +89,21 @@ class WidgetsTest : WidgetHostTest() {
     @Test
     fun afterAWinTheEncounterStillWaits() {
         val boss = place(BossWidgetReceiver::class.java)
-        answer("""{"reminders": [], "last_auto_battle": null, "boss": null, "encounter": {"id": 7, "key": "robber"}, "encounter_notify": false}""")
-        val open = boss.says(text(R.string.now_open_game), Notices.encounterTitle(context, "robber"))
-        tap(open)
+        answer("""{"reminders": [], "last_auto_battle": null, "boss": null, "first_day": false,
+            "encounter": {"id": 7, "key": "robber"}, "encounter_notify": false}""")
+        val waits = Notices.encounterTitle(context, "robber")
+        boss.says(waits)
+        tap(boss.says(text(R.string.stage_won).uppercase()))
+        see("jump: today")
+        tap(boss.button(waits))
+        see("jump: encounter")
+    }
+
+    @Test
+    fun aNewGamesFirstDayHasNoBattle() {
+        val boss = place(BossWidgetReceiver::class.java)
+        answer("""{"reminders": [], "last_auto_battle": null, "boss": null, "first_day": true}""")
+        tap(boss.says(text(R.string.stage_first_day)))
         see("jump: today")
     }
 
@@ -104,7 +126,7 @@ class WidgetsTest : WidgetHostTest() {
     @Test
     fun afterAWinTheStageIsAllYours() {
         val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
-        answer(STAGE.replace(Regex("\"boss\": \\{[^}]*\\}"), "\"boss\": null"))
+        answer(STAGE.replace(Regex("\"boss\": \\{[^}]*\\}"), "\"boss\": null, \"first_day\": false"))
         tap(stage.button(text(R.string.stage_won) + ", " + text(R.string.stage_care, 82)))
         see("jump: today")
     }

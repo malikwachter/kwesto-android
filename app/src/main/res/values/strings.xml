@@ -373,11 +373,14 @@
     <string name="stage_last_day">last day</string>
     <string name="stage_pause">Pause</string>
     <string name="stage_won">All yours!</string>
+    <string name="stage_first_day">No battle today. A boss comes tomorrow.</string>
+    <string name="stage_first_day_short">Boss tomorrow</string>
     <plurals name="stage_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
     </plurals>
     <string name="pet_egg">Egg</string>
+    <string name="pet_none">No pet yet</string>
     <string name="pet_happy">happy</string>
     <string name="pet_pleased">pleased</string>
     <string name="pet_asleep">asleep</string>

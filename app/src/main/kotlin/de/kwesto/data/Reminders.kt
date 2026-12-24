@@ -67,7 +67,9 @@ data class AutoBattle(
  * [paused]: today is a pause day (data/PauseDay.kt). [phase]: rest or boost time (data/Phase.kt), servers
  * from 0.11 on. [dayChangeWake]: the day change on the phone's clock while one of them shows or the hero
  * widget is placed, so the app asks again then (the hero widget's "PAUSE" goes, the phase's days drop, a
- * phase starting today shows).
+ * phase starting today shows). [firstDay]: a new game's first day, without boss and battle; null: a server
+ * before 0.14, which doesn't say.
+ * [nextBossWake]: the day change while there is no boss, it brings the next one.
  */
 data class ReminderAnswer(
     val reminders: List<Reminder>,
@@ -85,6 +87,8 @@ data class ReminderAnswer(
     val dayChangeWake: Long? = null,
     val habits: Habits? = null,
     val game: String? = null,
+    val firstDay: Boolean? = null,
+    val nextBossWake: Long? = null,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -151,7 +155,9 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val dayChangeWake = if (paused || phase != null || hero != null || habits != null) clock?.until else null
     // The game's id (servers from 0.12 on): new after an import or a new game, see [gameReplaced].
     val game = gameOf(json)
-    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits, game)
+    val firstDay = if (json.has("first_day")) json.optBoolean("first_day") else null
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits, game,
+        firstDay = firstDay, nextBossWake = if (boss == null && firstDay != null) clock?.until else null)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */
@@ -170,7 +176,7 @@ internal fun JSONObject.intOrNull(key: String): Int? = if (has(key) && !isNull(k
  */
 fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList(), countdown: Boolean = true): Long? =
     ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky) + stickyWakeUps(answer.home) +
-        bossWakeUps(answer.boss.takeIf { countdown }) + listOfNotNull(answer.dayChangeWake))
+        bossWakeUps(answer.boss.takeIf { countdown }) + listOfNotNull(answer.dayChangeWake, answer.nextBossWake.takeIf { countdown }))
         .filter { it > now }.minOrNull()
 
 /** Kinds that only tell something: nothing to do later. */

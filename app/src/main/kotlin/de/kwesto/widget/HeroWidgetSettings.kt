@@ -74,7 +74,7 @@ class HeroWidgetSettingsActivity : ComponentActivity() {
             val state = getAppWidgetState<Preferences>(applicationContext, PreferencesGlanceStateDefinition, glanceId)
             val settings = Settings(applicationContext)
             val scheme = settings.loadScheme()?.let(::schemeOrDefault)
-            val pet = petSprite(settings.loadReminders().answer?.hero?.pet, PET_SPRITES)
+            val pet = settings.loadReminders().answer?.hero.let { petSprite(it?.pet, PET_SPRITES, it?.egg) }
             setContent {
                 KwestoTheme(scheme = scheme) {
                     SettingsDialog(heroCompactOf(state[HeroWidget.COMPACT]), pet, onDone = { choice ->

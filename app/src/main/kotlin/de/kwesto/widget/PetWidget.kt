@@ -3,6 +3,7 @@ package de.kwesto.widget
 import android.animation.ValueAnimator
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -57,6 +58,7 @@ import de.kwesto.data.petChangesAt
 import de.kwesto.data.petMood
 import de.kwesto.data.petMotion
 import de.kwesto.data.petNight
+import de.kwesto.data.PET_TO_COME
 import de.kwesto.data.petSprite
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.reminders.Reminding
@@ -107,7 +109,7 @@ class PetWidget : GlanceAppWidget() {
                         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
                         GameButton(LocalContext.current.getString(R.string.now_open_game), "today", colors)
                     }
-                    else -> Meadow(hero.pet, pleased, moment, colors)
+                    else -> Meadow(hero.pet, hero.egg, pleased, moment, colors)
                 }
             }
         }
@@ -205,13 +207,14 @@ class PetMoodWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
 /** The meadow with the pet, below it the name and level. */
 @Composable
-private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetMoments.Moment, c: KwestoColors) {
+private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, pleasedUntil: Long, moment: PetMoments.Moment, c: KwestoColors) {
     val context = LocalContext.current
     val metrics = context.resources.displayMetrics
     val zone = ZoneId.systemDefault()
-    val sprite = petSprite(pet, PET_SPRITES)
+    val sprite = petSprite(pet, PET_SPRITES, eggWaits)
+    val none = sprite == PET_TO_COME   // only a pale paw: it doesn't move, a tap opens the game
     // Not hatched yet, or a newer server's pet that this app has no picture for: both are an egg in all they do.
-    val egg = sprite == "egg"
+    val egg = sprite == "egg" || none
     val mood = petMood(pet.takeUnless { egg }, pleasedUntil, moment.now, zone)
     val night = petNight(moment.now, zone)
     val tones = c.pixelTones
@@ -228,6 +231,7 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetMom
     val meadow = meadowBitmap((width * scale).roundToInt(), (height * scale).roundToInt(), maxOf(2, (dot * scale).toInt()), night, colors)
     val words = context.getString(
         when {
+            none -> R.string.pet_none
             egg -> R.string.pet_egg
             mood == PetMood.SAD -> R.string.pet_sad
             mood == PetMood.LONELY -> R.string.pet_lonely
@@ -239,7 +243,7 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetMom
     )
     Box(
         GlanceModifier.fillMaxWidth().defaultWeight().background(c.border).padding(2.dp)
-            .clickable(actionRunCallback<PetTapAction>()).say(listOfNotNull(pet?.name, words).joinToString(", ")),
+            .clickable(if (none) openGame(context, "today") else actionRunCallback<PetTapAction>()).say(listOfNotNull(pet?.name, words).joinToString(", ")),
     ) {
         // The room's height is only an estimate (the name below it). So the picture keeps its own height, else
         // the launcher would stretch it; what is left above is sky, in the very color the picture has there.
@@ -255,7 +259,7 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetMom
     }
     val level = pet?.let { context.getString(R.string.hero_level, it.level) }
     Text(
-        listOfNotNull(pet?.name, level).joinToString(" · ").ifEmpty { context.getString(R.string.pet_egg) },
+        listOfNotNull(pet?.name, level).joinToString(" · ").ifEmpty { words },
         GlanceModifier.fillMaxWidth().padding(top = 3.dp).clickable(openGame(context, "today")),
         style = text(c.gold, 11, bold = true, align = TextAlign.Center), maxLines = 1,
     )
@@ -272,14 +276,18 @@ internal fun calm(): Boolean = !ValueAnimator.areAnimatorsEnabled()
 internal fun petFlipper(context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Float, high: Int): RemoteViews {
     val pixels = maxOf(1, (dot * context.resources.displayMetrics.density).toInt())
     val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high) }
-    return RemoteViews(context.packageName, R.layout.pet_flipper).apply {
+    return flipper(context, motion.frames.map(pictures::getValue), motion.every)
+}
+
+/** [pictures] one after the other, each for [every] milliseconds, then from the start. */
+internal fun flipper(context: Context, pictures: List<Bitmap>, every: Int): RemoteViews =
+    RemoteViews(context.packageName, R.layout.pet_flipper).apply {
         removeAllViews(R.id.pet_flipper)   // a redraw may meet the old pictures
-        motion.frames.forEach { frame ->
+        pictures.forEach { picture ->
             addView(
                 R.id.pet_flipper,
-                RemoteViews(context.packageName, R.layout.pet_frame).apply { setImageViewBitmap(R.id.pet_frame, pictures.getValue(frame)) },
+                RemoteViews(context.packageName, R.layout.pet_frame).apply { setImageViewBitmap(R.id.pet_frame, picture) },
             )
         }
-        if (motion.every > 0) setInt(R.id.pet_flipper, "setFlipInterval", motion.every)
+        if (every > 0) setInt(R.id.pet_flipper, "setFlipInterval", every)
     }
-}

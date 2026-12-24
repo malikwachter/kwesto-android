@@ -144,7 +144,7 @@ private fun Stage(stage: StageView, tapped: Boolean, c: KwestoColors) {
         else -> context.resources.getQuantityString(R.plurals.stage_days, stage.daysLeft, stage.daysLeft)
     }
     val boss = stage.boss?.let { bossName(context, it.key) }.orEmpty()
-    val won = context.getString(R.string.stage_won)
+    val won = context.getString(if (stage.firstDay) R.string.stage_first_day else R.string.stage_won)
     // Android allows a widget pictures of 1.5 screens in all, and Glance sends one for upright and one for sideways.
     val maxPixels = metrics.widthPixels * metrics.heightPixels / 3
     val picture = stageBitmap(stage, layout, StageWords(boss, days, won), c, rings, metrics.density, fontScale, maxPixels)
@@ -161,11 +161,11 @@ private fun Stage(stage: StageView, tapped: Boolean, c: KwestoColors) {
                 Box(GlanceModifier.fillMaxSize().clickable(openGame(context, "battle")).say(words)) {}
             }
         }
-        Pet(stage, tapped, stagePetAt(layout.width, stage) + layout.line, layout.bars + STAGE_TURF + layout.line, layout.flat, unit, c)
+        if (stage.pet != null || stage.egg) Pet(stage, tapped, stagePetAt(layout.width, stage) + layout.line, layout.bars + STAGE_TURF + layout.line, layout.flat, unit, c)
     }
 }
 
-/** The pet at the flag: [left] and [bottom] in page pixels, from the widget's edges. */
+/** The pet at the flag, or its egg: [left] and [bottom] in page pixels, from the widget's edges. */
 @Composable
 private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, flat: Boolean, unit: Float, c: KwestoColors) {
     val context = LocalContext.current
@@ -188,12 +188,13 @@ private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, flat:
         },
     )
     val dot = STAGE_PET_DOT * unit
+    val tap = if (stage.pet == null) openGame(context, "today") else actionRunCallback<StagePetTapAction>()   // the egg is opened in the game
     Box(
         GlanceModifier.fillMaxSize().padding(start = (maxOf(0, left - room) * unit).dp, bottom = (bottom * unit).dp),
         contentAlignment = Alignment.BottomStart,
     ) {
         Box(
-            GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp).clickable(actionRunCallback<StagePetTapAction>())
+            GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp).clickable(tap)
                 .say(listOfNotNull(stage.pet?.name, words).joinToString(", ")),
         ) {
             AndroidRemoteViews(

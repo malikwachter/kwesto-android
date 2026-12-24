@@ -114,6 +114,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `res/xml/pet_widget.xml`, `res/layout/pet_*.xml` | the widget "pet"'s size and description; the ViewFlipper with its moving picture | first size |
 | `…/data/StageWidget.kt` | the widget "Pet & boss": what the stage shows (`stageNow`), where the border, the pet and the sun stand, its sizes | measures (`STAGE_*`) |
 | `…/ui/theme/StageScene.kt` | the stage as a picture, like `stage.js` on the server: colors by care and season, plants, special days, the writing | a change of the page's stage |
+| `…/ui/theme/ArenaScene.kt` | the box in the widget "Boss & Begegnung", from the stage's parts: the boss's night, your land, the waving flag | look of that box |
 | `…/ui/theme/StageSprites.kt` | the stage's pixel pictures, copied from `sprites.js` (`st_…`) | – |
 | `…/widget/StageWidget.kt` | the widget "Pet & boss" (Glance): the picture, the moving pet on it, the three places to tap, its receiver | – |
 | `res/xml/stage_widget.xml` | the widget "Pet & boss"'s size and description for the launcher | first size |
@@ -408,7 +409,8 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
   only works for our own widgets "hero".
 - **Pixel pictures:** a widget can't draw on a Canvas, so `pixelBitmap` paints the grid from
   `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
-  screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
+  screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg,
+  before the first win a pale paw (see the widget "pet").
   Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`). Lonely or
   overjoyed (`pet.mood`, servers from 0.14 on): a picture of its own in full color (`petLook`), without the
   cloud and the hearts, like the page's pet card.
@@ -425,8 +427,10 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
   lonely has no end the app could know. Looks like on the page's stage: closed eyes under a rain cloud on the
   grey meadow, beaming with two hearts. A server before 0.14 sends no `mood`: as before. XP gained = more than in the
   last answer (`xpRose`, `Settings.savePetPleased`): a finished quest, wherever it was ticked, but also a boss
-  beaten by the auto battle; the app can't tell them apart. Without a pet, or with one the app
-  doesn't know yet: the egg, no moods.
+  beaten by the auto battle; the app can't tell them apart. With a pet the app
+  doesn't know yet, or while the egg waits to be opened (`pet` null, `egg` true): the egg, no moods. Before the first
+  boss dropped it (`egg` false, servers from 0.14 on): a pale paw and "No pet yet", like on the hero page (draft P1,
+  decided 2026-12-24). An older server sends no `egg`: the egg from the start.
 - **Redrawing:** with every new answer, and when the mood changes by the clock: `PetMoodWorker`
   (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
 - **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,
@@ -447,9 +451,11 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
   decorate the land. The pet stands at the flag.
 - **Its values:** while one is placed, `Reminding` asks with `hero=1&boss=1`: `boss.hp`, `hp_max`, `days_left`,
   `hero.pet` with `care` and `birthday`, `calendar.season` and `events`, `paused`. Without `days_left` or `care`
-  (a server before 0.14), logged out: "Open the game". `pet` null is the egg. `boss` null, although the
-  app asked for it (`KeptReminders.bossBeaten`): just beaten, all the land is yours until the next boss comes. Not
-  asked, it is null as well, so the app keeps whether it did. Offline over the day change the days
+  (a server before 0.14), logged out: "Open the game". `hero.egg`: the first boss's egg lies
+  where he stood, a tap opens the game; `pet` null without it: nobody. `boss` null, although the app asked for it
+  (`KeptReminders.bossGone`, `landIsYours`): just beaten, or a new game's first day (`first_day`, with words of its
+  own). All the land is yours until the next boss comes, at the latest at the day change: then the app has to ask
+  first. Not asked, `boss` is null as well, so the app keeps whether it did. Offline over the day change the days
   count down and the decorations go; the care stays, only the server knows it.
 - **No alarm of its own:** the boss's countdown wakes the phone only for the widget "Boss & Begegnung"
   (`nextAlarm(…, countdown)`).
@@ -470,12 +476,20 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
 
 Today's boss, the hits tonight's battle would bring, the time to it and the waiting encounter, only to
 read (`widget/BossWidget.kt`, rules in `data/BossWidget.kt`). Look: draft B1 "Arena",
-without the moon (decided 2026-12-20).
+without the moon (decided 2026-12-20); the land behind the boss and after a win: drafts V2, E2, T1 and M2 (decided
+2026-12-24).
 
 - **Its values:** while one is placed (`BossWidget.placed`), `Reminding` adds `boss=1` (`widgetQuery`);
   the server adds `boss` (`key`, `hp`, `hp_max`, `threatened_hits`, `battle_until`). The encounter is the
-  answer's `encounter` (always sent). Older servers, logged out, no boss (for a while after
-  every win, servers from 0.14 on): "Open the game", with the encounter if one waits.
+  answer's `encounter` (always sent). Older servers without a boss, logged out: "Open the game",
+  with the encounter if one waits.
+- **Whose land** (`ui/theme/ArenaScene.kt`, places in `data/BossWidget.kt`): behind the boss his night from the quest
+  page, with what he leaves lying around. While there is no boss (`landIsYours`, servers from 0.14 on) your land in its
+  season, with your flag and "All yours!", on a new game's first day "No battle today. A boss comes tomorrow." A waiting
+  encounter then stands on the land. The flag waves three times every 4 seconds (a `ViewFlipper` like the pet's), not
+  with Android's animations off. The box's height is an estimate: the picture stands on its lower edge, above it is
+  more sky.
+- **The day change** wakes the app while there is no boss (`nextBossWake`): it brings the next one.
 - **Its looks** use the sizes of the widget "hero" (`heroLayout`): tall = the boss's name with ↻, the
   boss on a stage, HP, "3 hits threaten" (red) or "No hits" (green) with "in 4 h" on the right, and the
   waiting encounter as a strip below ("Robber is waiting", "2 more days"); low = one line with the
@@ -487,7 +501,7 @@ without the moon (decided 2026-12-20).
   redraw from the kept answer; the widget redraws with every new answer (background check, alarms, ↻)
   and at its own wake-ups (`bossWakeUps`, part of `nextAlarm`): every whole hour before the battle, half
   an hour before and at it. Without them "in 4 h" stayed up to 3 hours (the background check) too long.
-- **Taps:** the widget opens the battle (`#go=battle`), the encounter part its card (`#go=encounter`).
+- **Taps:** the widget opens the battle (`#go=battle`), without a boss the quest page (`#go=today`), the encounter part its card (`#go=encounter`).
 - **Pictures:** `ui/theme/GameSprites.kt`. A boss the app doesn't know yet gets the slime and the name
   "Boss"; an unknown encounter shows only "Someone is waiting".
 - **⚙ "App" in the page** lists it as `boss` (`Capabilities.widgets`); a page that doesn't know the key

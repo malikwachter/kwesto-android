@@ -50,7 +50,7 @@ fun petBitmap(sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>
     val rows = petRows(sprite + mood.look, frame.eyesClosed)
     val left = (PET_WIDE - rows[0].length) / 2 + frame.side
     val top = high - rows.size - frame.up
-    drawPixels(canvas, rows, spriteColors(tones, dim = mood == PetMood.SAD), dot, (left * dot).toFloat(), (top * dot).toFloat())
+    drawPixels(canvas, rows, spriteColors(tones, dim = mood == PetMood.SAD, name = sprite), dot, (left * dot).toFloat(), (top * dot).toFloat())
     val colors = spriteColors(tones)
     val small = maxOf(1, dot * 2 / 5)
     val petTop = (high - PET_SIZE) * dot

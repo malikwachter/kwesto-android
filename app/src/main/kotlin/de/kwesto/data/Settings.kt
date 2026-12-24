@@ -40,10 +40,10 @@ data class KeptReminders(
     val answer: ReminderAnswer? get() = text?.let { parseReminders(it, receivedAt) }
 
     /**
-     * Asked for the boss and there is none: just beaten, the next one comes with the next quest or day
-     * (servers from 0.14 on; before that only until the game's first boss).
+     * Asked for the boss and there is none: just beaten, or a new game's first day. The next one comes with the next
+     * quest, at the latest with the next day. Servers before 0.14 had no such time: there it means nothing.
      */
-    val bossBeaten: Boolean get() = bossAsked && answer?.let { it.boss == null } == true
+    val bossGone: Boolean get() = bossAsked && answer?.let { it.boss == null && it.firstDay != null } == true
 }
 
 class Settings(private val context: Context) {

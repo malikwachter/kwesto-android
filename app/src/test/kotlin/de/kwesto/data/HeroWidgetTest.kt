@@ -50,7 +50,11 @@ class HeroWidgetTest {
     @Test
     fun petPicture() {
         val known = setOf("fox", "owl")
-        assertEquals("egg", petSprite(null, known))   // before the first boss
+        assertEquals("egg", petSprite(null, known))   // a server before 0.14 doesn't say if there is one
+        assertEquals("egg", petSprite(null, known, egg = true))
+        assertEquals("paw", petSprite(null, known, egg = false))   // the first boss hasn't dropped it yet
+        assertEquals("paw", petLook(null, known, egg = false))
+        assertEquals("egg", petSprite(HeroPet("unicorn", null, 1, false), known, egg = false))
         assertEquals("fox", petSprite(HeroPet("fox", null, 1, false), known))
         assertEquals("egg", petSprite(HeroPet("unicorn", null, 1, false), known))   // a newer server's pet
     }

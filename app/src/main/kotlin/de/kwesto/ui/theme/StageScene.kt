@@ -20,6 +20,7 @@ import de.kwesto.data.careLevel
 import de.kwesto.data.stageBorder
 import de.kwesto.data.stageFont
 import de.kwesto.data.stageSunAt
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -147,28 +148,39 @@ private fun Color.toned(tones: List<Color>): Color = if (tones.size == 4) toTone
 private fun palette(tones: List<Color>, own: Map<Char, Color>): Map<Char, Color> =
     (SPRITE_COLORS + own).let { if (tones.size == 4) toTones(it, tones) else it }
 
-/** The stage in page pixels, without frame, pet and writing. [bossBar]: the scheme's color for the boss's numbers, [border]: its lines. */
-fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossBar: Color, border: Color): PixelSheet {
-    val width = layout.width
-    val view = layout.view
-    val sheet = PixelSheet(width, view + STAGE_TURF + layout.bars)
-    val care = stage.pet?.care
-    val level = careLevel(care)
-    val g = stageBorder(width, stage.boss)
-    val night = width - g   // 0: the boss is beaten
-    val ground = GROUNDS.getValue(stage.season)
+/**
+ * Paints the parts of a stage on [sheet], in page pixels. Its ground begins at [view]. Your land goes from the left up
+ * to the border `g`, from there on it is the boss's night. In [season], under the sky of this [care].
+ */
+internal class Scenery(val sheet: PixelSheet, val view: Int, val tones: List<Color>, val season: Season, val care: Int?) {
+    private val level = careLevel(care)
+    private val ground = GROUNDS.getValue(season)
     val turf = ground.turf.mixed(Color(0xFF5A4630), TIRED[level]).toned(tones)
     val soil = ground.soil.mixed(Color(0xFF3D3020), TIRED[level]).toned(tones)
-    val hills = ground.hills.mixed(Color(0xFF231D20), HILLS_TIRED[level]).toned(tones)
+    private val hills = ground.hills.mixed(Color(0xFF231D20), HILLS_TIRED[level]).toned(tones)
+    private val width = sheet.width
 
-    /** [bottom]: above the ground. */
+    /** A picture standing on the ground, or [bottom] above it. */
     fun put(name: String, dot: Int, left: Int, bottom: Int = 0, own: Map<Char, Color> = emptyMap()) {
         val rows = STAGE_SPRITES[name] ?: ALL_SPRITES.getValue(name)
         sheet.draw(rows, palette(tones, own), dot, left, view - bottom - rows.size * dot)
     }
+
     fun hang(name: String, dot: Int, left: Int, top: Int, own: Map<Char, Color> = emptyMap()) =
         sheet.draw(STAGE_SPRITES.getValue(name), palette(tones, own), dot, left, top)
-    fun bands(colors: List<Color>, ends: List<Int>, left: Int, right: Int) {
+
+    /** A picture that repeats from [from] on and is cut off at [to]. */
+    private fun repeated(name: String, dot: Int, colors: Map<Char, Color>, from: Int, to: Int, top: Int) {
+        val rows = STAGE_SPRITES.getValue(name)
+        val strip = PixelSheet(to - from, rows.size * dot)
+        for (left in 0 until strip.width step rows[0].length * dot) strip.draw(rows, colors, dot, left, 0)
+        sheet.put(strip, from, top) { x, y -> y >= 0 && strip[x - from, y - top] != 0 }
+    }
+
+    /** A string of lights or pennants across your land. */
+    fun string(name: String, g: Int) = repeated(name, 3, palette(tones, emptyMap()), 0, g, 6)
+
+    private fun bands(colors: List<Color>, ends: List<Int>, left: Int, right: Int) {
         var top = 0
         colors.zip(ends).forEach { (color, end) ->
             val bottom = (view * end / 100f).roundToInt()
@@ -177,84 +189,109 @@ fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossB
         }
     }
 
-    // The sky: yours by care, on the other side always night
-    bands(SKIES[level], listOf(24, 46, 64, 100), 0, g)
-    bands(NIGHT_SKY, listOf(34, 62, 100), g, width)
-    if (night > 0) repeat((night + 25) / 26) { i ->
-        val left = g + 8 + (i * 53) % maxOf(10, night - 14)
-        val top = 6 + (i * 19) % 46
-        sheet.fill(STAR.toned(tones), left, top, left + 3, top + 3)
-    }
-    // On a flat stage a high sun would stand above the picture.
-    put("sun", 4, minOf(34, (g * 0.2).roundToInt()), minOf(stageSunAt(care), view - 36), if (level <= 1) SUN_PALE else emptyMap())
-    when (level) {
-        0 -> listOf(6 to 4, 58 to 12, 112 to 4).map { Triple(it, 4, CLOUD_STORM) }
-        1 -> listOf(10 to 8, 78 to 18).map { Triple(it, 4, CLOUD_GREY) }
-        2 -> listOf(Triple(14 to 12, 3, CLOUD_ROSE))
-        else -> emptyList()
-    }.forEach { (at, dot, own) -> if (at.first < g - 36) hang("cloud", dot, at.first, at.second, own) }
-    if (stage.fireworks && night > 0) {
-        hang("burst", 4, g + 14, 8)
-        if (night >= 120) hang("burst", 3, g + 62, 30, colors('y' to 0xFFFF6F91))
-    }
-
-    /** A picture that repeats from [from] on and is cut off at [to]. */
-    fun repeated(name: String, dot: Int, colors: Map<Char, Color>, from: Int, to: Int, top: Int) {
-        val rows = STAGE_SPRITES.getValue(name)
-        val strip = PixelSheet(to - from, rows.size * dot)
-        for (left in 0 until strip.width step rows[0].length * dot) strip.draw(rows, colors, dot, left, 0)
-        sheet.put(strip, from, top) { x, y -> y >= 0 && strip[x - from, y - top] != 0 }
-    }
-    // Each side has its own hills, up to the border.
-    repeated("hills", 5, mapOf('x' to hills), 0, g, view - 50)
-    repeated("hills", 4, mapOf('x' to NIGHT_HILLS.toned(tones)), g, width, view - 40)
-
-    // What grows, from left to right. New land gets the next one, the old ones stay where they are.
-    val buds = listOf(Plant("grass", 3, mapOf('g' to turf, 'G' to soil)), Plant("bud", 3), null)
-    repeat((g - 6) / 32) { i ->
-        val plant = when {
-            i < 2 && stage.party != null -> null   // the decorations stand there
-            level >= 3 -> ground.grow[i % 6]
-            level == 2 -> buds[i % 3]
-            level == 1 -> listOf(Plant("tuft", 3), null, Plant("rock", 3))[i % 3]
-            else -> listOf(Plant("branch", 4), null, null)[i % 3]
+    /** Yours by care, on the other side always night. */
+    fun sky(g: Int) {
+        bands(SKIES[level], listOf(24, 46, 64, 100), 0, g)
+        bands(NIGHT_SKY, listOf(34, 62, 100), g, width)
+        val night = width - g
+        if (night > 0) repeat((night + 25) / 26) { i ->
+            val left = g + 8 + (i * 53) % maxOf(10, night - 14)
+            val top = 6 + (i * 19) % 46
+            sheet.fill(STAR.toned(tones), left, top, left + 3, top + 3)
         }
-        plant?.let { put(it.name, it.dot, 4 + i * 32, own = it.colors) }
-    }
-    fun string(name: String) = repeated(name, 3, palette(tones, emptyMap()), 0, g, 6)
-    when (stage.party) {
-        StageParty.BIRTHDAY -> { put("balloons", 4, 4, 22); put("cake", 3, 18) }
-        StageParty.SPRING_FESTIVAL -> { string("pennants"); put("tulip", 5, 6, own = ROSE); put("tulip", 5, 36, own = BUTTER) }
-        StageParty.MIDSUMMER -> { put("logs", 4, 8); put("fire", 5, 10, 8) }
-        StageParty.HARVEST_FESTIVAL -> { put("sheaf", 5, 2); put("pumpkin", 4, 38) }
-        StageParty.NIGHT_OF_LIGHTS -> { string("lanterns"); put("fir", 5, 4) }
-        null -> {}
     }
 
-    // The boss's side: what it leaves lying around, and the boss itself. The flag marks the border.
-    stage.boss?.let { bossSprite(it.key) }?.let { boss ->
-        repeat(maxOf(1, (night - 74) / 40)) { i ->
-            val name = if (i % 2 == 1) "rock" else MESS[boss] ?: "rock"
-            put(name, 3, width - 72 - i * 40 - STAGE_SPRITES.getValue(name)[0].length * 3, own = if (i % 2 == 1) DARK_ROCK else emptyMap())
+    fun sunAndClouds(g: Int) {
+        // On a flat stage a high sun would stand above the picture.
+        put("sun", 4, minOf(34, (g * 0.2).roundToInt()), minOf(stageSunAt(care), view - 36), if (level <= 1) SUN_PALE else emptyMap())
+        when (level) {
+            0 -> listOf(6 to 4, 58 to 12, 112 to 4).map { Triple(it, 4, CLOUD_STORM) }
+            1 -> listOf(10 to 8, 78 to 18).map { Triple(it, 4, CLOUD_GREY) }
+            2 -> listOf(Triple(14 to 12, 3, CLOUD_ROSE))
+            else -> emptyList()
+        }.forEach { (at, dot, own) -> if (at.first < g - 36) hang("cloud", dot, at.first, at.second, own) }
+    }
+
+    /** Each side has its own hills, up to the border. */
+    fun hills(g: Int) {
+        repeated("hills", 5, mapOf('x' to hills), 0, g, view - 50)
+        repeated("hills", 4, mapOf('x' to NIGHT_HILLS.toned(tones)), g, width, view - 40)
+    }
+
+    /**
+     * What grows, from left to right. New land gets the next one, the old ones stay where they are. Nothing grows in the
+     * first [bare] places and where something stands ([taken]).
+     */
+    fun plants(g: Int, bare: Int = 0, taken: List<IntRange> = emptyList()) {
+        val buds = listOf(Plant("grass", 3, mapOf('g' to turf, 'G' to soil)), Plant("bud", 3), null)
+        for (i in bare until (g - 6) / 32) {
+            val plant = when {
+                level >= 3 -> ground.grow[i % 6]
+                level == 2 -> buds[i % 3]
+                level == 1 -> listOf(Plant("tuft", 3), null, Plant("rock", 3))[i % 3]
+                else -> listOf(Plant("branch", 4), null, null)[i % 3]
+            } ?: continue
+            val left = 4 + i * 32
+            val right = left + STAGE_SPRITES.getValue(plant.name)[0].length * plant.dot
+            if (taken.none { left <= it.last + 3 && right >= it.first - 3 }) put(plant.name, plant.dot, left, own = plant.colors)
         }
-        put("flag", 4, g - 4)
-        put(boss, 4, width - 10 - ALL_SPRITES.getValue(boss)[0].length * 4)
     }
 
-    // The ground: a light edge on the soil, brighter where the land was won from this boss
-    sheet.fill(soil, 0, view, g, view + STAGE_TURF)
-    sheet.fill(NIGHT_SOIL.toned(tones), g, view, width, view + STAGE_TURF)
-    sheet.fill(turf, 0, view, g, view + STAGE_TURF / 2)
-    sheet.fill(NIGHT_TURF.toned(tones), g, view, width, view + STAGE_TURF / 2)
-    if (g in STAGE_HOME + 1 until width) sheet.fill(turf.mixed(Color.White, 0.35f), STAGE_HOME, view, g, view + STAGE_TURF / 2)
+    /** What the boss leaves lying around, [i]: every second one is a rock. Its right edge is at [right]. */
+    fun mess(boss: String, i: Int, right: Int) {
+        val name = if (i % 2 == 1) "rock" else MESS[boss] ?: "rock"
+        put(name, 3, right - STAGE_SPRITES.getValue(name)[0].length * 3, own = if (i % 2 == 1) DARK_ROCK else emptyMap())
+    }
 
-    if (!layout.flat) {
-        val top = view + STAGE_TURF
-        sheet.fill(soil, 0, top, g, sheet.height)
-        sheet.fill(bossBar, g, top, width, sheet.height)
-        for (x in g + 3 + 12 until width step 14) sheet.fill(bossBar.mixed(Color.Black, 0.28f), x, top, x + 2, sheet.height)
-        sheet.fill(border, 0, top, width, top + 3)
-        sheet.fill(border, g, top, g + 3, sheet.height)
+    /** The strip of ground, [high] pixels: a light edge on the soil, brighter from [wonFrom] on. */
+    fun ground(g: Int, high: Int = STAGE_TURF, wonFrom: Int = g) {
+        sheet.fill(soil, 0, view, g, view + high)
+        sheet.fill(NIGHT_SOIL.toned(tones), g, view, width, view + high)
+        sheet.fill(turf, 0, view, g, view + high / 2)
+        sheet.fill(NIGHT_TURF.toned(tones), g, view, width, view + high / 2)
+        sheet.fill(turf.mixed(Color.White, 0.35f), wonFrom, view, g, view + high / 2)
+    }
+}
+
+/** The stage in page pixels, without frame, pet and writing. [bossBar]: the scheme's color for the boss's numbers, [border]: its lines. */
+fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossBar: Color, border: Color): PixelSheet {
+    val width = layout.width
+    val view = layout.view
+    val sheet = PixelSheet(width, view + STAGE_TURF + layout.bars)
+    val g = stageBorder(width, stage.boss)
+    val night = width - g   // 0: there is no boss
+    with(Scenery(sheet, view, tones, stage.season, stage.pet?.care)) {
+        sky(g)
+        sunAndClouds(g)
+        if (stage.fireworks && night > 0) {
+            hang("burst", 4, g + 14, 8)
+            if (night >= 120) hang("burst", 3, g + 62, 30, colors('y' to 0xFFFF6F91))
+        }
+        hills(g)
+        plants(g, bare = if (stage.party != null) 2 else 0)   // the decorations stand there
+        when (stage.party) {
+            StageParty.BIRTHDAY -> { put("balloons", 4, 4, 22); put("cake", 3, 18) }
+            StageParty.SPRING_FESTIVAL -> { string("pennants", g); put("tulip", 5, 6, own = ROSE); put("tulip", 5, 36, own = BUTTER) }
+            StageParty.MIDSUMMER -> { put("logs", 4, 8); put("fire", 5, 10, 8) }
+            StageParty.HARVEST_FESTIVAL -> { put("sheaf", 5, 2); put("pumpkin", 4, 38) }
+            StageParty.NIGHT_OF_LIGHTS -> { string("lanterns", g); put("fir", 5, 4) }
+            null -> {}
+        }
+        // The boss's side: what it leaves lying around, and the boss itself. The flag marks the border.
+        stage.boss?.let { bossSprite(it.key) }?.let { boss ->
+            repeat(maxOf(1, (night - 74) / 40)) { i -> mess(boss, i, width - 72 - i * 40) }
+            put("flag", 4, g - 4)
+            put(boss, 4, width - 10 - ALL_SPRITES.getValue(boss)[0].length * 4)
+        }
+        ground(g, wonFrom = if (night > 0) STAGE_HOME else g)
+        if (!layout.flat) {
+            val top = view + STAGE_TURF
+            sheet.fill(soil, 0, top, g, sheet.height)
+            sheet.fill(bossBar, g, top, width, sheet.height)
+            for (x in g + 3 + 12 until width step 14) sheet.fill(bossBar.mixed(Color.Black, 0.28f), x, top, x + 2, sheet.height)
+            sheet.fill(border, 0, top, width, top + 3)
+            sheet.fill(border, g, top, g + 3, sheet.height)
+        }
     }
     return sheet
 }
@@ -282,7 +319,7 @@ fun framedStage(stage: PixelSheet, rings: List<Pair<Color, Int>>): PixelSheet {
     return sheet
 }
 
-/** The words on the stage. [boss] shows only where the night is wide enough, [won] stands in the bar while there is no boss. */
+/** The words on the stage. [boss] shows only where the night is wide enough, [won] stands in the bar while there is none. */
 class StageWords(val boss: String, val days: String, val won: String)
 
 /**
@@ -320,8 +357,7 @@ private class StageWriting(
         if (layout.flat) return
         val middle = layout.view + STAGE_TURF + (layout.bars + 3) / 2f
         if (stage.boss == null) {
-            paint.textSize = 12.8f * font
-            return shadowed(words.won, (layout.width - paint.measureText(words.won)) / 2, middle)
+            return centered(words.won, middle)
         }
         numbers(stage.boss, middle)
     }
@@ -379,6 +415,22 @@ private class StageWriting(
         if (room) shadowed(of, left + first + 5, middle)
         paint.textSize = 16 * font
         shadowed(hp, left, middle)
+    }
+
+    /** Across the whole bar, on two lines where one is too long (the first day's words). */
+    private fun centered(text: String, middle: Float) {
+        val room = layout.width - 12f
+        paint.textSize = 12.8f * font
+        val lines = if (paint.measureText(text) <= room) listOf(text) else {
+            val cut = text.indices.filter { text[it] == ' ' }.minByOrNull { abs(it - text.length / 2) } ?: text.length
+            listOf(text.take(cut), text.drop(cut).trim())
+        }
+        if (lines.size > 1) paint.textSize = 10.5f * font
+        val widest = lines.maxOf { paint.measureText(it) }
+        if (widest > room) paint.textSize *= room / widest
+        lines.forEachIndexed { i, line ->
+            shadowed(line, (layout.width - paint.measureText(line)) / 2, middle + (i - (lines.size - 1) / 2f) * 12 * font)
+        }
     }
 
     /** White with the hard shadow of the page's bars, so it can be read on any ground. */
