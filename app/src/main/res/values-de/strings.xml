@@ -355,6 +355,15 @@
     <string name="widget_hero_description">Level, HP, XP, Gold und dein Haustier</string>
     <string name="widget_pet_name">Haustier</string>
     <string name="widget_pet_description">Dein Haustier auf seiner Wiese. Tipp es an!</string>
+    <string name="widget_stage_name">Haustier &amp; Boss</string>
+    <string name="widget_stage_description">Dein Land und die Nacht des Bosses, an der Grenze dein Haustier</string>
+    <string name="stage_care">Pflege %1$d %%</string>
+    <string name="stage_last_day">letzter Tag</string>
+    <string name="stage_pause">Pause</string>
+    <plurals name="stage_days">
+        <item quantity="one">%d Tag</item>
+        <item quantity="other">%d Tage</item>
+    </plurals>
     <string name="pet_egg">Ei</string>
     <string name="pet_happy">froh</string>
     <string name="pet_pleased">freut sich</string>

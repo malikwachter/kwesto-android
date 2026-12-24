@@ -1,5 +1,6 @@
 package de.kwesto.widget
 
+import android.animation.ValueAnimator
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.widget.RemoteViews
@@ -96,7 +97,7 @@ class PetWidget : GlanceAppWidget() {
             val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
             val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
             val pleased by remember { settings.petPleasedFlow() }.collectAsState(firstPleased)
-            val moment by moments.collectAsState()
+            val moment by pet.moments.collectAsState()
             val colors = SchemeColors.getValue(schemeOrDefault(scheme))
             val hero = heroNow(kept, moment.now)
             Frame(colors) {
@@ -112,18 +113,14 @@ class PetWidget : GlanceAppWidget() {
         }
     }
 
-    /** What changes without a new answer: a tap just now, and the time it is drawn for. */
-    internal data class Moment(val tapped: Boolean = false, val now: Long = System.currentTimeMillis())
-
     companion object {
         private const val WORK = "pet-mood"
 
-        /** Only while the app's process lives: a forgotten hop is no loss. */
-        private val moments = MutableStateFlow(Moment())
+        private val pet = PetMoments { PetWidget().updateAll(it) }
 
         /** Draws again with the time now, and plans the next change by the clock (evening, morning, no longer pleased). */
         suspend fun redraw(context: Context) {
-            draw(context)
+            pet.draw(context)
             if (!placed(context)) return
             val now = System.currentTimeMillis()
             val wait = petChangesAt(Settings(context).petPleased(), now, ZoneId.systemDefault()) - now
@@ -132,31 +129,43 @@ class PetWidget : GlanceAppWidget() {
             WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
         }
 
-        private suspend fun draw(context: Context) {
-            moments.update { it.copy(now = System.currentTimeMillis()) }
-            PetWidget().updateAll(context)
-        }
-
-        /** The pet was tapped (T2): it hops once. A tap during the hop does nothing. */
-        internal suspend fun hop(context: Context) {
-            if (moments.value.tapped) return
-            moments.update { it.copy(tapped = true) }
-            try {
-                draw(context)
-                delay(PET_TAP_MS)
-            } finally {
-                // Also when Android stops the action: else the hop would go round and round.
-                withContext(NonCancellable) {
-                    moments.update { it.copy(tapped = false) }
-                    draw(context)
-                }
-            }
-        }
+        internal suspend fun hop(context: Context) = pet.hop(context)
 
         /** Is a widget "pet" placed? Then the app asks the server for the hero's values (?hero=1). */
         suspend fun placed(context: Context): Boolean =
             runCatching { GlanceAppWidgetManager(context).getGlanceIds(PetWidget::class.java).isNotEmpty() }
                 .getOrDefault(false)
+    }
+}
+
+/**
+ * What changes in a widget with the pet without a new answer: a tap just now, and the time it is drawn for.
+ * Only while the app's process lives: a forgotten hop is no loss. [redraw]: draws the widget again.
+ */
+internal class PetMoments(private val redraw: suspend (Context) -> Unit) {
+    data class Moment(val tapped: Boolean = false, val now: Long = System.currentTimeMillis())
+
+    val moments = MutableStateFlow(Moment())
+
+    suspend fun draw(context: Context) {
+        moments.update { it.copy(now = System.currentTimeMillis()) }
+        redraw(context)
+    }
+
+    /** The pet was tapped (T2): it hops once. A tap during the hop does nothing. */
+    suspend fun hop(context: Context) {
+        if (moments.value.tapped) return
+        moments.update { it.copy(tapped = true) }
+        try {
+            draw(context)
+            delay(PET_TAP_MS)
+        } finally {
+            // Also when Android stops the action: else the hop would go round and round.
+            withContext(NonCancellable) {
+                moments.update { it.copy(tapped = false) }
+                draw(context)
+            }
+        }
     }
 }
 
@@ -196,7 +205,7 @@ class PetMoodWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
 /** The meadow with the pet, below it the name and level. */
 @Composable
-private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWidget.Moment, c: KwestoColors) {
+private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetMoments.Moment, c: KwestoColors) {
     val context = LocalContext.current
     val metrics = context.resources.displayMetrics
     val zone = ZoneId.systemDefault()
@@ -238,7 +247,7 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWid
             Image(ImageProvider(meadow), null, GlanceModifier.fillMaxWidth().height(height.dp), contentScale = ContentScale.FillBounds)
             Box(GlanceModifier.padding(bottom = (dot * (GRASS_BLOCKS - 2)).dp)) {
                 AndroidRemoteViews(
-                    flipper(context, sprite, mood, petMotion(mood, egg, moment.tapped), c, dot, high),
+                    petFlipper(context, sprite, mood, petMotion(mood, egg, moment.tapped, calm()), c, dot.toFloat(), high),
                     GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
                 )
             }
@@ -252,11 +261,15 @@ private fun ColumnScope.Meadow(pet: HeroPet?, pleasedUntil: Long, moment: PetWid
     )
 }
 
+/** Are Android's animations off ("remove animations")? The launcher turns the pictures over all the same, so the app sends only one. */
+internal fun calm(): Boolean = !ValueAnimator.areAnimatorsEnabled()
+
 /**
  * The moving picture. Glance itself has none, but a widget may hold a ViewFlipper: the launcher turns
  * its pictures over by itself, without the app. The same picture is painted and sent only once.
+ * [dot]: dp per pixel of the pet.
  */
-private fun flipper(context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Int, high: Int): RemoteViews {
+internal fun petFlipper(context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Float, high: Int): RemoteViews {
     val pixels = maxOf(1, (dot * context.resources.displayMetrics.density).toInt())
     val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high) }
     return RemoteViews(context.packageName, R.layout.pet_flipper).apply {

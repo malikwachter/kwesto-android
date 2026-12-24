@@ -73,11 +73,13 @@ const val PET_TAP_MS = 1_000L
  * so does the egg. [tapped] (T2): it hops with hearts, like in the game. A sad or lonely one only stirs, like
  * there; the egg wobbles. Hearts only come with a tap, a pleased pet has none standing above it. Only an
  * overjoyed one has, like on the page; its happy eyes are closed anyway, so it doesn't blink.
+ * [calm]: Android's animations are off, so nothing moves; a tap only shows the hearts.
  */
-fun petMotion(mood: PetMood, egg: Boolean, tapped: Boolean): PetMotion {
+fun petMotion(mood: PetMood, egg: Boolean, tapped: Boolean, calm: Boolean = false): PetMotion {
     val still = PetFrame(eyesClosed = mood == PetMood.ASLEEP && !egg)
     val down = mood == PetMood.SAD || mood == PetMood.LONELY
     val rest = PetFrame(hearts = if (mood == PetMood.OVERJOYED && !egg) 1 else null)
+    if (calm) return PetMotion(listOf(if (tapped && !egg && !down) PetFrame(hearts = 1) else if (tapped) rest else still.copy(hearts = rest.hearts)), 0)
     if (tapped) {
         val steps = if (egg || down) {
             listOf(PetFrame(side = -1), PetFrame(), PetFrame(side = 1))

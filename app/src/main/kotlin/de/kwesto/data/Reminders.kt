@@ -165,11 +165,12 @@ internal fun JSONObject.intOrNull(key: String): Int? = if (has(key) && !isNull(k
  * [later]: the reminders the player put off, they need the same alarm. The day change too, if the
  * lasting notification is on: its count must be the new day's (the alarm asks the server again).
  * The same for the home screen widget's list, if there is one, the boss widget's countdown and the
- * end of a pause day (the hero widget's tag).
+ * end of a pause day (the hero widget's tag). [countdown]: is there a boss widget? The widget "Pet & boss" asks for
+ * the boss too, but has no countdown the phone would have to wake up for.
  */
-fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList()): Long? =
+fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList(), countdown: Boolean = true): Long? =
     ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky) + stickyWakeUps(answer.home) +
-        bossWakeUps(answer.boss) + listOfNotNull(answer.dayChangeWake))
+        bossWakeUps(answer.boss.takeIf { countdown }) + listOfNotNull(answer.dayChangeWake))
         .filter { it > now }.minOrNull()
 
 /** Kinds that only tell something: nothing to do later. */

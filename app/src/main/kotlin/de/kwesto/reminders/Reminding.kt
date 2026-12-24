@@ -42,6 +42,7 @@ import de.kwesto.widget.BossWidget
 import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.PetWidget
+import de.kwesto.widget.StageWidget
 import de.kwesto.widget.RightNowWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -130,6 +131,7 @@ object Reminding {
         if (freshList) RightNowWidget.freshList(context) else RightNowWidget.redraw(context)
         HeroWidget.redraw(context)
         PetWidget.redraw(context)
+        StageWidget.redraw(context)
         BossWidget.redraw(context)
         HabitWidgets.redraw(context, freshList)
     }
@@ -207,7 +209,7 @@ object Reminding {
     /** The one alarm for the next time: in the kept answer or put off. */
     private suspend fun planAll(context: Context, settings: Settings, now: Long) {
         val kept = settings.loadReminders()
-        plan(context, nextAlarm(kept.answer ?: ReminderAnswer(emptyList(), null), now, kept.later))
+        plan(context, nextAlarm(kept.answer ?: ReminderAnswer(emptyList(), null), now, kept.later, BossWidget.placed(context)))
     }
 
     /** Asks the server. Returns false if there are no reminders to plan (logged out, old server). */
@@ -224,7 +226,7 @@ object Reminding {
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
                 )
-                plan(context, nextAlarm(answer, now, kept.later))
+                plan(context, nextAlarm(answer, now, kept.later, BossWidget.placed(context)))
                 Notifications.sticky(context, stickyView(answer, now), now)
                 redrawWidgets(context, freshList = true)   // an encounter answered, a pause day …
                 newBadges(context, answer)
@@ -367,8 +369,9 @@ object Reminding {
             val cookie = SessionCookie.header(origin) ?: return ReminderFetch.LoggedOut
             KwestoServer(appUserAgent(context))
                 .reminders(
-                    origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context) || PetWidget.placed(context),
-                    boss = BossWidget.placed(context), habits = HabitWidgets.placed(context),
+                    origin, cookie, home = RightNowWidget.placed(context),
+                    hero = HeroWidget.placed(context) || PetWidget.placed(context) || StageWidget.placed(context),
+                    boss = BossWidget.placed(context) || StageWidget.placed(context), habits = HabitWidgets.placed(context),
                 )
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end

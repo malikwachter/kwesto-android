@@ -139,6 +139,13 @@ private fun frameWidth(c: KwestoColors): Dp = when (c.shape) {
     else -> 2.dp
 }
 
+/** The frame from outside to inside: each line's color and thickness in dp. Siegel has a second line inside, like style.css's outline with a gap. */
+internal fun frameRings(c: KwestoColors): List<Pair<Color, Int>> {
+    val edge = if (c.shape in setOf(SchemeShape.KOHLE, SchemeShape.ARCADE, SchemeShape.VERLIES)) c.frame else c.border
+    val line = edge to frameWidth(c).value.toInt()
+    return if (c.shape == SchemeShape.SIEGEL) listOf(line, c.panel to 2, c.border to 1) else listOf(line)
+}
+
 /** From the widget's edge to its content: far enough in to stay clear of the corners' steps. */
 internal fun framePadding(c: KwestoColors): Dp = frameWidth(c) + if (c.shape == SchemeShape.SIEGEL) 10.dp else 8.dp
 
@@ -150,17 +157,13 @@ internal fun framePadding(c: KwestoColors): Dp = frameWidth(c) + if (c.shape == 
  */
 @Composable
 internal fun Frame(c: KwestoColors, modifier: GlanceModifier = GlanceModifier, content: @Composable ColumnScope.() -> Unit) {
-    val edge = if (c.shape in setOf(SchemeShape.KOHLE, SchemeShape.ARCADE, SchemeShape.VERLIES)) c.frame else c.border
-    val width = frameWidth(c)
+    val rings = frameRings(c)
     Box(GlanceModifier.fillMaxSize().then(modifier)) {
         // Each layer in a box of its own: Glance allows at most 10 children in one.
-        Box(GlanceModifier.fillMaxSize()) { SteppedArea(edge, 0.dp) }
-        Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, width) }
-        if (c.shape == SchemeShape.SIEGEL) {
-            // Siegel: a second line inside, like style.css's outline with a gap
-            Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.border, width + 2.dp) }
-            Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, width + 3.dp) }
+        rings.forEachIndexed { i, (color, _) ->
+            Box(GlanceModifier.fillMaxSize()) { SteppedArea(color, rings.take(i).sumOf { it.second }.dp) }
         }
+        Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, rings.sumOf { it.second }.dp) }
         Column(GlanceModifier.fillMaxSize().padding(framePadding(c))) { content() }
     }
 }

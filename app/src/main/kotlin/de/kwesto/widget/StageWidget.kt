@@ -1,0 +1,201 @@
+package de.kwesto.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import de.kwesto.AppCapabilities
+import de.kwesto.R
+import de.kwesto.data.PetMood
+import de.kwesto.data.STAGE_PET_DOT
+import de.kwesto.data.STAGE_TURF
+import de.kwesto.data.Settings
+import de.kwesto.data.StageView
+import de.kwesto.data.petMotion
+import de.kwesto.data.petSprite
+import de.kwesto.data.schemeOrDefault
+import de.kwesto.data.stageBorder
+import de.kwesto.data.stageLayout
+import de.kwesto.data.stageMood
+import de.kwesto.data.stageNow
+import de.kwesto.data.stagePetAt
+import de.kwesto.reminders.Reminding
+import de.kwesto.ui.theme.KwestoColors
+import de.kwesto.ui.theme.PET_HIGH
+import de.kwesto.ui.theme.PET_HIGH_FLAT
+import de.kwesto.ui.theme.PET_SPRITES
+import de.kwesto.ui.theme.PET_WIDE
+import de.kwesto.ui.theme.SPRITES
+import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.StageWords
+import de.kwesto.ui.theme.stageBitmap
+
+/**
+ * The home screen widget "Pet & boss" (rules: data/StageWidget.kt, picture: ui/theme/StageScene.kt): the quest
+ * page's stage. A tap on the pet makes it hop, on the boss's night opens the battle, on your land the quest page.
+ */
+class StageWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val settings = Settings(context)
+        val firstKept = settings.loadReminders()
+        val firstScheme = settings.loadScheme()
+        val loggedOut = loggedOut(context)
+        provideContent {
+            val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
+            val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
+            val moment by pet.moments.collectAsState()
+            val colors = SchemeColors.getValue(schemeOrDefault(scheme))
+            val stage = stageNow(kept, moment.now)
+            when {
+                loggedOut -> Frame(colors) { LoggedOut(colors) }
+                stage == null -> Frame(colors) {   // not asked yet, or a server without the stage's values
+                    Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
+                    GameButton(LocalContext.current.getString(R.string.now_open_game), "today", colors)
+                }
+                else -> Stage(stage, moment.tapped, colors)
+            }
+        }
+    }
+
+    companion object {
+        private val pet = PetMoments { StageWidget().updateAll(it) }
+
+        /** A new answer: draw again. Nothing here changes by the clock alone but the day, and then the app asks again. */
+        suspend fun redraw(context: Context) = pet.draw(context)
+
+        internal suspend fun hop(context: Context) = pet.hop(context)
+
+        /** Is a widget "Pet & boss" placed? Then the app asks the server for hero and boss (?hero=1&boss=1). */
+        suspend fun placed(context: Context): Boolean =
+            runCatching { GlanceAppWidgetManager(context).getGlanceIds(StageWidget::class.java).isNotEmpty() }
+                .getOrDefault(false)
+    }
+}
+
+/** Android's side of the widget (manifest, res/xml/stage_widget.xml). */
+class StageWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = StageWidget()
+
+    /** The first widget was placed: ask the server soon, so its values come. */
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        Reminding.soon(context)
+    }
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        AppCapabilities.widgetsChanged()
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        AppCapabilities.widgetsChanged()
+    }
+}
+
+/** A tap on the pet on its stage. */
+class StagePetTapAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = StageWidget.hop(context)
+}
+
+/** The picture fills the whole widget, frame and all. On top of it, unseen: the boss's side, and the pet that moves. */
+@Composable
+private fun Stage(stage: StageView, tapped: Boolean, c: KwestoColors) {
+    val context = LocalContext.current
+    val metrics = context.resources.displayMetrics
+    val fontScale = context.resources.configuration.fontScale
+    val rings = frameRings(c)
+    val size = LocalSize.current
+    val layout = stageLayout(size.width.value, size.height.value, rings.sumOf { it.second }, fontScale)
+    val border = stageBorder(layout.width, stage.boss.hp, stage.boss.hpMax)
+    val unit = layout.unit
+    val days = when {
+        stage.asleep -> context.getString(R.string.stage_pause)
+        stage.daysLeft == 1 -> context.getString(R.string.stage_last_day)
+        else -> context.resources.getQuantityString(R.plurals.stage_days, stage.daysLeft, stage.daysLeft)
+    }
+    val boss = bossName(context, stage.boss.key)
+    // Android allows a widget pictures of 1.5 screens in all, and Glance sends one for upright and one for sideways.
+    val maxPixels = metrics.widthPixels * metrics.heightPixels / 3
+    val picture = stageBitmap(stage, layout, StageWords(boss, days), c, rings, metrics.density, fontScale, maxPixels)
+    val care = stage.pet?.care?.let { context.getString(R.string.stage_care, it) } ?: context.getString(R.string.now_open_game)
+    Box(GlanceModifier.fillMaxSize()) {
+        Image(
+            ImageProvider(picture), care, GlanceModifier.fillMaxSize().clickable(openGame(context, "today")),
+            contentScale = ContentScale.FillBounds,
+        )
+        Box(GlanceModifier.fillMaxSize().padding(start = ((layout.line + border) * unit).dp)) {
+            val words = listOf(boss, barWords(context, R.string.hero_hp, stage.boss.hp, stage.boss.hpMax), days).joinToString(", ")
+            Box(GlanceModifier.fillMaxSize().clickable(openGame(context, "battle")).say(words)) {}
+        }
+        Pet(stage, tapped, stagePetAt(border, stage.pet == null) + layout.line, layout.bars + STAGE_TURF + layout.line, layout.flat, unit, c)
+    }
+}
+
+/** The pet at the flag: [left] and [bottom] in page pixels, from the widget's edges. */
+@Composable
+private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, flat: Boolean, unit: Float, c: KwestoColors) {
+    val context = LocalContext.current
+    val sprite = petSprite(stage.pet, PET_SPRITES)
+    val egg = sprite == "egg"   // also a newer server's pet that this app has no picture for
+    val mood = if (egg) PetMood.HAPPY else stageMood(stage)
+    // Asleep as on the page: with hanging ears. A tap wakes it for its hop.
+    val look = if (mood == PetMood.ASLEEP && !tapped) sprite + PetMood.LONELY.look else sprite
+    val high = if (flat) PET_HIGH_FLAT else PET_HIGH
+    // Its picture is wider than the pet itself (room for the hearts), so it begins further left.
+    val room = (PET_WIDE - SPRITES.getValue(sprite)[0].length) / 2 * STAGE_PET_DOT
+    val words = context.getString(
+        when {
+            egg -> R.string.pet_egg
+            mood == PetMood.ASLEEP -> R.string.pet_asleep
+            mood == PetMood.LONELY -> R.string.pet_lonely
+            mood == PetMood.SAD -> R.string.pet_sad
+            mood == PetMood.OVERJOYED -> R.string.pet_overjoyed
+            else -> R.string.pet_happy
+        },
+    )
+    val dot = STAGE_PET_DOT * unit
+    Box(
+        GlanceModifier.fillMaxSize().padding(start = (maxOf(0, left - room) * unit).dp, bottom = (bottom * unit).dp),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Box(
+            GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp).clickable(actionRunCallback<StagePetTapAction>())
+                .say(listOfNotNull(stage.pet?.name, words).joinToString(", ")),
+        ) {
+            AndroidRemoteViews(
+                petFlipper(context, look, mood, petMotion(mood, egg, tapped, calm()), c, dot, high),
+                GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
+            )
+        }
+    }
+}

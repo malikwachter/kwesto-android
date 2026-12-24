@@ -1,0 +1,123 @@
+package de.kwesto.data
+
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
+
+/**
+ * The home screen widget "Pet & boss" (widget/StageWidget.kt): the stage of the quest page (stage.js on the
+ * server). Your land on the left, the boss's night on the right, the pet at the border between them. The border
+ * is the boss's HP, the sky the pet's care, the ground the season. Its values are the server's `hero`, `boss`
+ * and `calendar`. Here what it shows and where things stand; the picture is in ui/theme/StageScene.kt.
+ * Look: drafts G1, F1, T2 and M2 (decided 2026-12-24).
+ */
+
+/** The seasons, by the server's words. */
+enum class Season { SPRING, SUMMER, AUTUMN, WINTER }
+
+/** What decorates the land. The pet's birthday comes before the festivals. */
+enum class StageParty(val event: String? = null) {
+    BIRTHDAY, SPRING_FESTIVAL("spring_festival"), MIDSUMMER("midsummer"),
+    HARVEST_FESTIVAL("harvest_festival"), NIGHT_OF_LIGHTS("night_of_lights")
+}
+
+/** What the stage shows. [pet] null: the egg, it has no care. [daysLeft]: 1 = the boss's last day. */
+data class StageView(
+    val boss: BossCard, val pet: HeroPet?, val daysLeft: Int, val season: Season,
+    val party: StageParty? = null, val fireworks: Boolean = false, val asleep: Boolean = false,
+)
+
+/**
+ * The stage of the kept answer as it is [now]. Null: nothing asked yet, or a server before 0.14, which sends
+ * neither the care nor the days left. Offline over the day change the days count down by themselves, and
+ * the day's decorations go; the care stays as it was, only the server knows it.
+ */
+fun stageNow(kept: KeptReminders, now: Long): StageView? {
+    val answer = kept.answer ?: return null
+    val boss = answer.boss ?: return null
+    val left = boss.daysLeft ?: return null
+    val hero = heroNow(kept, now) ?: return null
+    if (hero.pet != null && hero.pet.care == null) return null
+    val clock = dayClock(kept.text, kept.receivedAt)
+    val today = gameDayAt(clock, now) ?: clock?.day
+    val passed = if (clock == null || today == null) 0 else ChronoUnit.DAYS.between(LocalDate.parse(clock.day), LocalDate.parse(today)).toInt()
+    val events = answer.calendar?.events.orEmpty().takeIf { passed == 0 }.orEmpty()
+    return StageView(
+        boss = boss,
+        pet = hero.pet,
+        daysLeft = maxOf(1, left - passed),
+        season = answer.calendar?.season ?: Season.SPRING,
+        party = if (hero.pet?.birthday == true && passed == 0) StageParty.BIRTHDAY else StageParty.entries.firstOrNull { it.event in events },
+        fireworks = "anniversary" in events || today?.endsWith("-12-31") == true,
+        asleep = pausedNow(kept, now),
+    )
+}
+
+/** The pet's mood here follows the page, not the clock: it only sleeps on a pause day. */
+fun stageMood(stage: StageView): PetMood = when {
+    stage.pet == null -> PetMood.HAPPY   // the egg has no moods
+    stage.asleep -> PetMood.ASLEEP
+    stage.pet.mood == PET_LONELY -> PetMood.LONELY
+    stage.pet.sad -> PetMood.SAD
+    stage.pet.mood == PET_OVERJOYED -> PetMood.OVERJOYED
+    else -> PetMood.HAPPY
+}
+
+/** Five levels of care, 0 (worst) to 4 (perfect), as careLevel() on the page. The egg waits under a grey sky. */
+fun careLevel(care: Int?): Int = when {
+    care == null -> 1
+    care >= 100 -> 4
+    care >= 75 -> 3
+    care >= 50 -> 2
+    care >= 25 -> 1
+    else -> 0
+}
+
+// Measures in the page's pixels, one of them is one dp here. The land is never narrower than HOME (else the
+// pet has no room), the night never than NIGHT.
+const val STAGE_HOME = 108
+const val STAGE_NIGHT = 84
+const val STAGE_PET = 60
+/** The egg can't walk: it stays here while the border moves on. */
+const val STAGE_EGG_AT = 26
+/** The strip of ground below the picture. */
+const val STAGE_TURF = 8
+/** One pixel of the pet. */
+const val STAGE_PET_DOT = 5
+
+/** Where the border stands on a stage [width] wide: the less HP the boss has, the more land is yours. */
+fun stageBorder(width: Int, hp: Int, hpMax: Int): Int =
+    ((STAGE_HOME + (width - STAGE_HOME - STAGE_NIGHT) * (1 - barFill(hp, hpMax))) / 2).roundToInt() * 2
+
+/** Where the pet's left edge is with the border at [border]: at the flag. */
+fun stagePetAt(border: Int, egg: Boolean): Int = if (egg) STAGE_EGG_AT else border - 4 - STAGE_PET - 6
+
+/** How high the sun stands above the ground. From 75 % care on it is clear of the hills. */
+fun stageSunAt(care: Int?): Int {
+    val value = care ?: 93
+    return ((if (value <= 75) -30 + value * 68 / 75.0 else 38 + (value - 75) * 0.88) / 2).let { Math.round(it).toInt() } * 2
+}
+
+/**
+ * The stage in a widget. [width] and [view]: the picture inside the frame, [bars]: the numbers' height, 0
+ * when flat (F1). [unit]: dp per page pixel, 1 unless the widget is too small for both of them.
+ */
+data class StageLayout(val unit: Float, val line: Int, val width: Int, val view: Int, val bars: Int) {
+    /** The whole picture with its frame. */
+    val fullWidth get() = width + 2 * line
+    val fullHeight get() = view + STAGE_TURF + bars + 2 * line
+    val flat get() = bars == 0
+}
+
+/** [line]: how thick the frame is. The numbers need room above them for the pet's hop (PET_HIGH in ui/theme/PetScene.kt). */
+fun stageLayout(widthDp: Float, heightDp: Float, line: Int, fontScale: Float): StageLayout {
+    val unit = minOf(1f, widthDp / (STAGE_HOME + STAGE_NIGHT + 2 * line), heightDp / (14 * STAGE_PET_DOT + STAGE_TURF + 2 * line))
+    // Rounded first: the division leaves 191.99998 where 192 is meant.
+    val width = (widthDp / unit + 0.01f).toInt() - 2 * line
+    val room = (heightDp / unit + 0.01f).toInt() - 2 * line - STAGE_TURF
+    val bars = (29 * stageFont(fontScale)).roundToInt()
+    return if (room - bars >= 17 * STAGE_PET_DOT) StageLayout(unit, line, width, room - bars, bars) else StageLayout(unit, line, width, room, 0)
+}
+
+/** The writing grows with Android's text size, as far as the picture has room for it. */
+fun stageFont(fontScale: Float): Float = fontScale.coerceIn(1f, 1.3f)

@@ -5,12 +5,13 @@ import de.kwesto.reminders.Reminding
 import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HeroWidgetReceiver
 import de.kwesto.widget.PetWidgetReceiver
+import de.kwesto.widget.StageWidgetReceiver
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The widgets that show something: hero, pet and boss. The habit widgets are in HabitWidgetsTest. */
+/** The widgets that show something: hero, pet, boss and the stage with both. The habit widgets are in HabitWidgetsTest. */
 @RunWith(AndroidJUnit4::class)
 class WidgetsTest : WidgetHostTest() {
     private fun answer(json: String) {
@@ -73,8 +74,36 @@ class WidgetsTest : WidgetHostTest() {
         see("jump: battle")
     }
 
+    /** The picture itself can't be read, but TalkBack hears it, and each part opens its own page. */
+    @Test
+    fun theStageShowsPetAndBossAndEachPartOpensItsPage() {
+        val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
+        answer(STAGE)
+        val land = stage.button(text(R.string.stage_care, 82))
+        assertTrue("The app did not ask for hero and boss", server.requests.any { "hero=1" in it.line && "boss=1" in it.line })
+        stage.button("Mio, " + text(R.string.pet_happy))
+        val days = context.resources.getQuantityString(R.plurals.stage_days, 4, 4)
+        tap(stage.button(text(R.string.boss_dust_dragon) + ", " + text(R.string.hero_hp) + " 80/120, " + days))
+        see("jump: battle")
+        tap(land)
+        see("jump: today")
+    }
+
+    /** A server before 0.14 sends no days and no care: only the way into the game. */
+    @Test
+    fun theStageNeedsANewerServer() {
+        val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
+        answer(STAGE.replace(", \"days_left\": 4", ""))
+        stage.says(text(R.string.now_open_game))
+    }
+
     private companion object {
         const val HERO = """{"reminders": [], "last_auto_battle": null, "hero": {"level": 12, "xp": 40, "xp_needed": 100,
             "hp": 41, "hp_max": 60, "gold": 321, "pet": {"species": "cat", "name": "Mio", "level": 4, "sad": false}}}"""
+        const val STAGE = """{"reminders": [], "last_auto_battle": null, "paused": false,
+            "calendar": {"day": "2026-12-24", "moon": null, "events": [], "season": "winter"},
+            "hero": {"level": 12, "xp": 40, "xp_needed": 100, "hp": 41, "hp_max": 60, "gold": 321, "pet": {"species": "fox",
+            "name": "Mio", "level": 4, "sad": false, "mood": null, "until": null, "care": 82, "birthday": false}},
+            "boss": {"key": "dust_dragon", "hp": 80, "hp_max": 120, "threatened_hits": 0, "battle_until": 7200, "paused": false, "days_left": 4}}"""
     }
 }

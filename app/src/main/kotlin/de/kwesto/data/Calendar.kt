@@ -6,16 +6,18 @@ import org.json.JSONObject
  * Today's calendar: `calendar` in `GET /api/widget`, servers from 0.10 on. [day] is the game day it
  * belongs to. [moon] ("full", "new") comes only on days it changes the game, the server decides that,
  * so the app shows whatever comes. [events]: a festival, "market", "resolution", "anniversary". The
- * season is left out on purpose: it is there every day and changes nothing by itself (decided 2026-12-20).
+ * [season] is only for the ground of the widget "Pet & boss"; the notification leaves it out on purpose: it
+ * is there every day and changes nothing by itself (decided 2026-12-20).
  */
-data class CalendarDay(val day: String, val moon: String?, val events: List<String>)
+data class CalendarDay(val day: String, val moon: String?, val events: List<String>, val season: Season? = null)
 
 /** Missing or odd: none, so the morning notification simply has no calendar line. */
 internal fun parseCalendar(json: JSONObject?): CalendarDay? {
     if (json == null || !json.has("day")) return null
     val moon = if (json.isNull("moon")) null else json.optString("moon").ifEmpty { null }
     val events = json.optJSONArray("events")
-    return CalendarDay(json.getString("day"), moon, List(events?.length() ?: 0) { events!!.optString(it) })
+    val season = Season.entries.firstOrNull { it.name.equals(json.optString("season"), ignoreCase = true) }
+    return CalendarDay(json.getString("day"), moon, List(events?.length() ?: 0) { events!!.optString(it) }, season)
 }
 
 /** The words the app knows, in the order shown: the moon, then the events. */

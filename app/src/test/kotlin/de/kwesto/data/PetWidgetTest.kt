@@ -102,6 +102,19 @@ class PetWidgetTest {
         }
     }
 
+    /** Android's animations are off: one single picture, whatever it does. */
+    @Test
+    fun calmNothingMoves() {
+        for (mood in PetMood.entries) for (egg in listOf(false, true)) for (tapped in listOf(false, true)) {
+            val motion = petMotion(mood, egg, tapped, calm = true)
+            assertEquals(1, motion.frames.size)
+            assertEquals(0, motion.every)
+            assertTrue(motion.frames[0].up == 0 && motion.frames[0].side == 0)
+        }
+        assertEquals(PetFrame(hearts = 1), petMotion(PetMood.HAPPY, egg = false, tapped = true, calm = true).frames[0])
+        assertEquals(PetFrame(eyesClosed = true), petMotion(PetMood.ASLEEP, egg = false, tapped = false, calm = true).frames[0])
+    }
+
     @Test
     fun everyPetCanCloseItsEyes() {
         PET_SPRITES.forEach { name ->

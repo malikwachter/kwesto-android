@@ -112,6 +112,11 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, closed eyes, hearts, "z z", rain cloud | a new pet: its closed eyes |
 | `…/widget/PetWidget.kt` | the widget "pet" (Glance): drawing, the hop, its receiver, the redraw by the clock | look of the widget |
 | `res/xml/pet_widget.xml`, `res/layout/pet_*.xml` | the widget "pet"'s size and description; the ViewFlipper with its moving picture | first size |
+| `…/data/StageWidget.kt` | the widget "Pet & boss": what the stage shows (`stageNow`), where the border, the pet and the sun stand, its sizes | measures (`STAGE_*`) |
+| `…/ui/theme/StageScene.kt` | the stage as a picture, like `stage.js` on the server: colors by care and season, plants, special days, the writing | a change of the page's stage |
+| `…/ui/theme/StageSprites.kt` | the stage's pixel pictures, copied from `sprites.js` (`st_…`) | – |
+| `…/widget/StageWidget.kt` | the widget "Pet & boss" (Glance): the picture, the moving pet on it, the three places to tap, its receiver | – |
+| `res/xml/stage_widget.xml` | the widget "Pet & boss"'s size and description for the launcher | first size |
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
 | `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
 | `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
@@ -426,11 +431,38 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
   (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
 - **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,
   through `AndroidRemoteViews`): the launcher turns the pictures of `petMotion` over by itself, only
-  while the home screen shows, without the app running. A launcher that doesn't: the pet stands still.
+  while the home screen shows, without the app running. A launcher that doesn't: the pet stands still. With
+  Android's animations off (`calm`) the app sends only one picture; a tap then shows just the hearts.
 - **Taps:** the pet hops with hearts (a sad or lonely one only stirs, the egg wobbles), its name opens the game.
   Hearts only come with a tap; being pleased shows no standing ones, it only keeps the pet awake at night.
   Only an overjoyed pet has two standing ones, and doesn't blink: its happy eyes are closed.
 - **⚙ "App" in the page** gets it as `pet`; a page that doesn't know the key leaves it out.
+
+## Home screen widget "Pet & boss" (needs a server from v0.14)
+
+The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in `data/StageWidget.kt`, picture in
+`ui/theme/StageScene.kt`). Look: drafts G1, F1, T2 and M2, decided 2026-12-24.
+
+- **What it means:** the border is the boss's HP, the sky the pet's care, the ground the season; special days
+  decorate the land. The pet stands at the flag.
+- **Its values:** while one is placed, `Reminding` asks with `hero=1&boss=1`: `boss.hp`, `hp_max`, `days_left`,
+  `hero.pet` with `care` and `birthday`, `calendar.season` and `events`, `paused`. Without `days_left` or `care`
+  (a server before 0.14), logged out: "Open the game". `pet` null is the egg. Offline over the day change the days
+  count down and the decorations go; the care stays, only the server knows it.
+- **No alarm of its own:** the boss's countdown wakes the phone only for the widget "Boss & Begegnung"
+  (`nextAlarm(…, countdown)`).
+- **The picture** is painted small first, one pixel per page pixel (`stagePixels`, plain numbers without Android, so
+  the unit tests look at real pixels), then enlarged with hard edges to the screen; only the writing is drawn at
+  full size. Its corners are see-through, so it needs 4 bytes per pixel: it is kept below a third of the
+  screen's pixels, because Android limits what a widget may send, and Glance sends it for upright and sideways.
+- **Sizes** (`stageLayout`): the card keeps the page's size, a higher widget gets more sky. Too low for the
+  numbers: flat, without them. Narrower than land and night need: everything shrinks.
+- **Left out:** snow, leaves and rain (a widget only turns over finished pictures), the pet's bubble, the border's
+  jump after a battle.
+- **Taps:** the pet hops, the night opens the battle, the land the quest page. Unlike in the widget "pet" it sleeps
+  only on pause days, as on the page. TalkBack reads each of the three.
+- **⚙ "App" in the page** gets it as `stage`; a page that doesn't know the key leaves it out.
+- **When the page's stage changes** (`stage.js`, `.stage…` in `style.css`, `st_…` in `sprites.js`), change it here too.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
 

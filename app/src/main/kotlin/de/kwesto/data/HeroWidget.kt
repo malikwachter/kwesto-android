@@ -11,10 +11,12 @@ import org.json.JSONObject
 /**
  * The pet as the server sends it; [species] names its picture (sprites.js on the server). [mood] (servers from
  * 0.14 on): [PET_LONELY], [PET_OVERJOYED] or null; [until] = the last game day of the joy. A lonely pet is
- * [sad] too, for apps that know only that.
+ * [sad] too, for apps that know only that. [care] (0 to 100) and [birthday], also from 0.14 on, are for the
+ * widget "Pet & boss" (data/StageWidget.kt).
  */
 data class HeroPet(
     val species: String, val name: String?, val level: Int, val sad: Boolean, val mood: String? = null, val until: String? = null,
+    val care: Int? = null, val birthday: Boolean = false,
 )
 
 const val PET_LONELY = "lonely"
@@ -47,6 +49,8 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
             sad = it.optBoolean("sad", false),
             mood = it.optString("mood").takeIf { mood -> mood == PET_LONELY || mood == PET_OVERJOYED },   // a later one: as without
             until = if (it.isNull("until")) null else it.optString("until").ifEmpty { null },
+            care = it.intOrNull("care"),
+            birthday = it.optBoolean("birthday", false),
         )
     },
 )

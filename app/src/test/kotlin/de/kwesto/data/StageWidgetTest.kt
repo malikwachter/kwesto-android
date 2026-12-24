@@ -1,0 +1,190 @@
+package de.kwesto.data
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import de.kwesto.ui.theme.ALL_SPRITES
+import de.kwesto.ui.theme.HandheldColors
+import de.kwesto.ui.theme.STAGE_SPRITES
+import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.framedStage
+import de.kwesto.ui.theme.stagePixels
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StageWidgetTest {
+    private val hour = 3_600_000L
+    private val fox = """{"species": "fox", "name": "Mio", "level": 4, "sad": false, "mood": null, "until": null, "care": 82, "birthday": false}"""
+
+    /** An answer from 12:00 on game day 2026-12-24 (phone time 0), which ends in 12 hours. */
+    private fun kept(
+        pet: String = fox, boss: String = """, "days_left": 4""", events: String = "", season: String = "winter", paused: Boolean = false, day: String = "2026-12-24",
+    ): KeptReminders {
+        val text = """{"reminders": [], "last_auto_battle": null, "today": {"day": "$day", "until": 43200}, "paused": $paused,
+            "calendar": {"day": "$day", "moon": null, "events": [$events], "season": "$season"},
+            "hero": {"level": 3, "xp": 1, "xp_needed": 9, "hp": 5, "hp_max": 9, "gold": 0, "pet": $pet},
+            "boss": {"key": "dust_dragon", "hp": 62, "hp_max": 139, "threatened_hits": 0, "battle_until": 7200, "paused": $paused$boss}}"""
+        return KeptReminders(text, 0, emptySet(), null)
+    }
+
+    private val view = StageView(BossCard("shuffle_slime", 62, 139, 0, null), HeroPet("fox", "Mio", 4, false, care = 82), 4, Season.WINTER)
+
+    @Test
+    fun itReadsWhatTheServerSends() {
+        val stage = stageNow(kept(), hour)!!
+        assertEquals("dust_dragon", stage.boss.key)
+        assertEquals(4, stage.daysLeft)
+        assertEquals(82, stage.pet?.care)
+        assertEquals(Season.WINTER, stage.season)
+        assertNull(stage.party)
+        assertFalse(stage.fireworks)
+        assertFalse(stage.asleep)
+    }
+
+    @Test
+    fun aServerBefore014HasNoStage() {
+        assertNull(stageNow(kept(boss = ""), hour))
+        assertNull(stageNow(kept(pet = """{"species": "fox", "name": "Mio", "level": 4, "sad": false}"""), hour))
+        assertNull(stageNow(KeptReminders(null, 0, emptySet(), null), hour))
+    }
+
+    @Test
+    fun beforeTheFirstWinThereIsAnEgg() {
+        val stage = stageNow(kept(pet = "null"), hour)!!
+        assertNull(stage.pet)
+        assertEquals(PetMood.HAPPY, stageMood(stage))
+        assertEquals(STAGE_EGG_AT, stagePetAt(200, egg = true))
+    }
+
+    @Test
+    fun specialDaysDecorateTheLand() {
+        assertEquals(StageParty.NIGHT_OF_LIGHTS, stageNow(kept(events = "\"market\", \"night_of_lights\""), hour)!!.party)
+        assertEquals(StageParty.BIRTHDAY, stageNow(kept(pet = fox.replace("\"birthday\": false", "\"birthday\": true"), events = "\"midsummer\""), hour)!!.party)
+        assertTrue(stageNow(kept(events = "\"anniversary\""), hour)!!.fireworks)
+        assertTrue(stageNow(kept(day = "2026-12-31"), hour)!!.fireworks)
+    }
+
+    @Test
+    fun offlineTheDaysCountDownAndTheDecorationsGo() {
+        val lights = kept(events = "\"night_of_lights\"", paused = true)
+        assertTrue(stageNow(lights, hour)!!.asleep)
+        val tomorrow = stageNow(lights, 13 * hour)!!
+        assertEquals(3, tomorrow.daysLeft)
+        assertNull(tomorrow.party)
+        assertFalse(tomorrow.asleep)
+        assertEquals(1, stageNow(lights, 13 * hour + 20 * DAY_MS)!!.daysLeft)
+        assertTrue(stageNow(kept(day = "2026-12-30"), 13 * hour)!!.fireworks)
+    }
+
+    @Test
+    fun theMoodFollowsThePageNotTheClock() {
+        fun mood(pet: HeroPet, asleep: Boolean = false) = stageMood(view.copy(pet = pet, asleep = asleep))
+        val pet = view.pet!!
+        assertEquals(PetMood.HAPPY, mood(pet))
+        assertEquals(PetMood.LONELY, mood(pet.copy(sad = true, mood = PET_LONELY)))
+        assertEquals(PetMood.SAD, mood(pet.copy(sad = true)))
+        assertEquals(PetMood.OVERJOYED, mood(pet.copy(mood = PET_OVERJOYED)))
+        assertEquals(PetMood.ASLEEP, mood(pet.copy(sad = true, mood = PET_LONELY), asleep = true))
+    }
+
+    /** The same numbers as borderAt() and the sun's place in the server's stage.js. */
+    @Test
+    fun theBorderIsTheBosssHealthAndTheSunTheCare() {
+        assertEquals(STAGE_HOME, stageBorder(350, 139, 139))
+        assertEquals(350 - STAGE_NIGHT, stageBorder(350, 0, 139))
+        assertEquals(196, stageBorder(350, 62, 139))
+        assertEquals(350 - STAGE_NIGHT, stageBorder(350, 5, 0))   // an odd answer
+        assertEquals(listOf(-30, -8, 16, 38, 60), listOf(0, 25, 50, 75, 100).map(::stageSunAt))
+        assertEquals(listOf(0, 1, 2, 3, 4), listOf(0, 25, 50, 75, 100).map(::careLevel))
+    }
+
+    @Test
+    fun flatItLosesTheNumbersAndVerySmallItShrinks() {
+        val normal = stageLayout(356f, 196f, line = 3, fontScale = 1f)
+        assertEquals(StageLayout(1f, 3, 350, 153, 29), normal)
+        assertEquals(356 to 196, normal.fullWidth to normal.fullHeight)
+        val flat = stageLayout(356f, 88f, 3, 1f)
+        assertTrue(flat.flat)
+        assertEquals(74, flat.view)
+        val narrow = stageLayout(150f, 196f, 3, 1f)
+        assertEquals(STAGE_HOME + STAGE_NIGHT, narrow.width)   // both of them still fit
+        assertTrue(narrow.unit < 1f)
+        val low = stageLayout(356f, 60f, 3, 1f)
+        assertEquals(70, low.view)
+        assertTrue(stageLayout(356f, 196f, 3, 1.3f).bars > normal.bars)
+        assertEquals(stageLayout(356f, 196f, 3, 1.3f), stageLayout(356f, 196f, 3, 2f))
+    }
+
+    @Test
+    fun theStageAloneNeedsNoCountdown() {
+        val answer = kept().answer!!
+        assertEquals(hour, nextAlarm(answer, now = 0))   // the boss widget: "in 1 h"
+        assertEquals(12 * hour, nextAlarm(answer, now = 0, countdown = false))   // only the day change
+    }
+
+    private fun draw(stage: StageView, colors: String = "glut", height: Float = 196f) = SchemeColors.getValue(colors).let {
+        stagePixels(stage, stageLayout(356f, height, 3, 1f), it.pixelTones, it.bossBar, it.border)
+    }
+
+    @Test
+    fun thePictureShowsBorderSkyAndGround() {
+        val sheet = draw(view)
+        assertEquals(Color(0xFF5A3F80).toArgb(), sheet[0, 0])          // 82 %: the rose sky
+        assertEquals(Color(0xFF14081A).toArgb(), sheet[349, 0])        // the boss's night
+        assertEquals(Color(0xFFE6EEF8).toArgb(), sheet[0, 153])        // snow
+        assertNotEquals(sheet[0, 153], sheet[150, 153])                // the land won from this boss is brighter
+        assertEquals(Color(0xFFFF4130).toArgb(), sheet[205, 188])      // the boss's numbers
+        assertNotEquals(sheet[0, 153], draw(view.copy(season = Season.SUMMER))[0, 153])
+        assertNotEquals(sheet[0, 0], draw(view.copy(pet = view.pet!!.copy(care = 9)))[0, 0])
+    }
+
+    /** The string of lights belongs to your land: at the border (196) it is cut off. */
+    @Test
+    fun decorationsStayOnTheLand() {
+        listOf(StageParty.SPRING_FESTIVAL, StageParty.NIGHT_OF_LIGHTS).forEach { party ->
+            val plain = draw(view)
+            val decorated = draw(view.copy(party = party))
+            for (y in 0 until 40) for (x in 196 until 350) assertEquals(plain[x, y], decorated[x, y])
+        }
+    }
+
+    /** Nothing may crash and no pixel stay empty, whatever comes together. */
+    @Test
+    fun everyStageCanBeDrawn() {
+        val pets = listOf(null, 0, 24, 25, 50, 75, 100).map { care -> care?.let { view.pet!!.copy(care = it) } }
+        for (season in Season.entries) for (party in StageParty.entries + null) for (pet in pets) for (hp in listOf(0, 1, 139)) {
+            val stage = view.copy(boss = view.boss.copy(hp = hp), pet = pet, season = season, party = party, fireworks = true)
+            for (height in listOf(196f, 88f)) assertFalse(draw(stage, height = height).pixels.any { it == 0 })
+        }
+        listOf("shuffle_slime", "laundry_golem", "dust_dragon", "sock_hydra", "grumble_ghost", "from_a_newer_server").forEach { draw(view.copy(boss = view.boss.copy(key = it))) }
+    }
+
+    @Test
+    fun handheldKeepsToItsFourTones() {
+        val tones = HandheldColors.pixelTones.map { it.toArgb() }.toSet()
+        val sky = stagePixels(view.copy(party = StageParty.BIRTHDAY), stageLayout(356f, 88f, 2, 1f), HandheldColors.pixelTones, HandheldColors.bossBar, HandheldColors.border)
+        // Only the fresh strip of land is mixed lighter, like on the page.
+        val others = (0 until 74).flatMap { y -> (0 until sky.width).map { x -> sky[x, y] } }.toSet() - tones
+        assertTrue("$others", others.isEmpty())
+    }
+
+    @Test
+    fun theFrameHasSteppedCorners() {
+        val framed = framedStage(draw(view), listOf(Color.Black to 3))
+        assertEquals(356 to 196, framed.width to framed.height)
+        assertEquals(0, framed[0, 0])                                  // see-through
+        assertEquals(0, framed[11, 3])
+        assertEquals(Color.Black.toArgb(), framed[12, 0])
+        assertEquals(Color.Black.toArgb(), framed[4, 4])
+        assertEquals(Color(0xFF5A3F80).toArgb(), framed[15, 3])        // the sky begins inside the line
+    }
+
+    @Test
+    fun everyPictureIsEven() {
+        STAGE_SPRITES.forEach { (name, rows) -> assertEquals(name, 1, rows.map { it.length }.toSet().size) }
+        assertTrue(ALL_SPRITES.keys.none { it in STAGE_SPRITES })      // the drawing looks into both
+    }
+}
