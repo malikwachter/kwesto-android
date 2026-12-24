@@ -229,6 +229,8 @@
     <!-- Battle report (servers from 0.13 on): title, then one line each, only those there are -->
     <string name="report_defeated">%1$s defeated!</string>
     <string name="report_holds_out">%1$s holds out</string>
+    <string name="report_lucky">Lucky Day!</string>
+    <string name="report_lucky_pet">Your pet beat the boss while you slept.</string>
     <string name="report_damage">Dealt %1$d · taken %2$d</string>
     <string name="report_hp">HP %1$d/%2$d</string>
     <string name="report_loot">Loot: %1$s</string>

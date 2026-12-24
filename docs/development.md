@@ -277,6 +277,9 @@ the switches per kind in its ⚙); the app knows no game rule.
   newest event id; the first answer ever only remembers it).
   With `last_auto_battle.report` (`data/Reports.kt`) it tells damage, loot, level-up or what a
   death cost, with the boss or the fallen hero as its picture; without one (older server) one line.
+  With `report.lucky` (servers from 0.14 on) the title is "Lucky Day!" and the first line says that the
+  pet won: nothing was done that day, and it beat the boss alone. The pet's name stays out, the text is
+  on the lock screen too.
 - **Restart and update:** Android forgets alarms; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` set it
   again from the kept answer and ask once soon. So does allowing exact alarms
   (`SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`).

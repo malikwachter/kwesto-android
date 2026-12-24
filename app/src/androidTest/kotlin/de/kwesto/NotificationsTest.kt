@@ -83,6 +83,23 @@ class NotificationsTest : DeviceTest() {
     }
 
     @Test
+    fun aLuckyDaySaysThatThePetWon() {
+        remind(
+            plan = """{"last_auto_battle": {"event": 1, "day": "2026-12-21", "result": "normal", "hp": 50, "hp_max": 60},
+                "reminders": [{"kind": "result", "day": "2026-12-22", "at": "08:00", "in": 30}]}""",
+            then = """{"reminders": [], "last_auto_battle": {"event": 2, "day": "2026-12-22", "result": "victory", "hp": 41, "hp_max": 60,
+                "report": {"boss": "laundry_golem", "defeated": true, "boss_hp": 0, "boss_hp_max": 120, "dealt": 6, "taken": 9,
+                "hp": 41, "xp": 85, "gold": 23, "items": 0, "level": null, "death": null, "lucky": true}}}""",
+        )
+        val report = shown("result")
+        assertEquals(text(R.string.report_lucky), report.title)
+        assertSays(
+            report.words, text(R.string.report_lucky_pet), text(R.string.report_defeated, text(R.string.boss_laundry_golem)),
+            text(R.string.report_damage, 6, 9), text(R.string.report_xp, 85),
+        )
+    }
+
+    @Test
     fun theWeekReviewTellsTheFinishedWeek() {
         remind("""{"last_auto_battle": null, "reminders": [{"kind": "review", "day": "2026-12-21", "at": "09:00", "in": 30,
             "info": {"rate": 82, "streak": 12, "quests": 41, "bosses": 3, "rate_before": 74}}]}""")

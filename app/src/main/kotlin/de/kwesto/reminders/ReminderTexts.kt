@@ -130,14 +130,19 @@ internal class ReminderTexts(private val context: Context, private val r: Remind
         }
     }
 
-    /** "Laundry Golem defeated!", "Laundry Golem holds out" or "Your hero has fallen." */
+    /** "Laundry Golem defeated!", "Laundry Golem holds out", "Your hero has fallen." or "Lucky Day!" */
     private fun reportTitle(b: BattleReport): String = when {
         b.death != null -> res.getString(R.string.remind_result_death)
+        b.lucky -> res.getString(R.string.report_lucky)
         b.defeated -> res.getString(R.string.report_defeated, bossName(context, b.boss))
         else -> res.getString(R.string.report_holds_out, bossName(context, b.boss))
     }
 
-    /** Damage and HP, then only the lines there is something for: a death's cost, or boss, loot and level-up. */
+    /**
+     * Damage and HP, then only the lines there is something for: a death's cost, or boss, loot and level-up.
+     * A Lucky Day says first who won, in the page's words but without the pet's name: that is the player's
+     * own word, and this text is on the lock screen too.
+     */
     private fun reportLines(b: BattleReport, hpMax: Int): String {
         val damage = res.getString(R.string.report_damage, b.dealt, b.taken)
         val death = b.death
@@ -154,6 +159,8 @@ internal class ReminderTexts(private val context: Context, private val r: Remind
             b.items.takeIf { it > 0 }?.let { plural(R.plurals.report_items, it) },
         ).joinToString(", ")
         return listOfNotNull(
+            if (b.lucky) res.getString(R.string.report_lucky_pet) else null,
+            if (b.lucky) res.getString(R.string.report_defeated, bossName(context, b.boss)) else null,
             damage + " · " + res.getString(R.string.report_hp, b.hp, hpMax),
             if (b.defeated) null else res.getString(R.string.remind_review_boss, b.bossHp, b.bossHpMax),
             loot.takeIf { it.isNotEmpty() }?.let { res.getString(R.string.report_loot, it) },
