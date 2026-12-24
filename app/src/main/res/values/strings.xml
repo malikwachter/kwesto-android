@@ -519,6 +519,7 @@
     <string name="badge_travellers" tools:ignore="PluralsCandidate">Travellers (%d met)</string>
     <string name="badge_wheel_of_year">Wheel of the year</string>
     <string name="badge_good_intentions">Good intentions</string>
+    <string name="badge_lucky_day">Lucky day</string>
     <string name="lock_prompt_title">Unlock Kwesto</string>
     <string name="lock_locked">Locked</string>
     <string name="lock_unlock">Unlock</string>

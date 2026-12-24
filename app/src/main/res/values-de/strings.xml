@@ -506,6 +506,7 @@
     <string name="badge_travellers">Weitgereist (%d Begegnungen)</string>
     <string name="badge_wheel_of_year">Jahresrad</string>
     <string name="badge_good_intentions">Gute Vorsätze</string>
+    <string name="badge_lucky_day">Glückstag</string>
     <string name="lock_prompt_title">Kwesto entsperren</string>
     <string name="lock_locked">Gesperrt</string>
     <string name="lock_unlock">Entsperren</string>

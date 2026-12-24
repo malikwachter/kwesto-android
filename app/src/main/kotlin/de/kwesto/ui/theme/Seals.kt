@@ -58,6 +58,7 @@ val BADGE_SYMBOLS: Map<String, List<String>> = mapOf(
     "back_from_holiday" to listOf("x.x.x", ".xxx.", "xxxxx", ".xxx.", "x.x.x"),
     "final_whistle" to listOf("xxxxx", ".x.x.", "..x..", ".xxx.", "xxxxx"),
     "got_up" to listOf("..x..", ".xxx.", "..x..", ".x.x.", "x...x"),
+    "lucky_day" to listOf(".x.x.", "xx.xx", "..x..", "xx.xx", ".x.x."),        // clover
     "weekend_warrior" to listOf("x...x", ".x.x.", "..x..", ".x.x.", "x...x"),
     "pet_birthday" to listOf("..x..", "..x..", "xxxxx", "x...x", "xxxxx"),
     "archivist" to listOf("xx.xx", "x.x.x", "x.x.x", "xxxxx", "....."),

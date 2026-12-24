@@ -1,6 +1,7 @@
 package de.kwesto.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import de.kwesto.share.BadgeShare
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,6 +21,11 @@ class SealsTest {
         assertEquals(12, plain.size)
         assertTrue(plain.all { it.length == 13 })
         assertEquals('1', plain[5][6])   // wax where a symbol would be
+    }
+
+    @Test
+    fun everySealHasANameAndEveryNameASeal() {
+        assertEquals(BADGE_SYMBOLS.keys, BadgeShare.NAMES.keys)   // a new badge is copied in two places
     }
 
     @Test

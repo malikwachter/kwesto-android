@@ -31,7 +31,7 @@ import java.util.Locale
  */
 object BadgeShare {
     /** The names, copied from the server's i18n.js ("badge.…"). A badge missing here: [R.string.badge_unknown]. */
-    private val NAMES = mapOf(
+    internal val NAMES = mapOf(
         "bosses" to R.string.badge_bosses, "streak" to R.string.badge_streak, "level" to R.string.badge_level,
         "on_time" to R.string.badge_on_time, "first_pet" to R.string.badge_first_pet,
         "first_project" to R.string.badge_first_project, "on_time_row" to R.string.badge_on_time_row,
@@ -50,6 +50,7 @@ object BadgeShare {
         "weekend_warrior" to R.string.badge_weekend_warrior, "pet_birthday" to R.string.badge_pet_birthday,
         "archivist" to R.string.badge_archivist, "travellers" to R.string.badge_travellers,
         "wheel_of_year" to R.string.badge_wheel_of_year, "good_intentions" to R.string.badge_good_intentions,
+        "lucky_day" to R.string.badge_lucky_day,
     )
 
     /** "10 bosses defeated". Names without a number simply leave the step out. */
