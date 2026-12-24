@@ -757,7 +757,8 @@ shows none of it (the notes are still on F-Droid and GitHub). A fresh install sh
 ## Security
 
 - Release builds talk HTTPS only (`res/xml/network_security_config.xml`); the debug build also allows HTTP. Trusted are the system's CAs and the ones the owner installed (a home server with its own CA), like in the browser.
-- Links leave the app only for `https`, `http`, `mailto` and `otpauth` (`openOutside`), and only to apps that open links (`CATEGORY_BROWSABLE`).
+- Links leave the app only for `https`, `http`, `mailto`, `otpauth` and `webcal`/`webcals` (`openOutside`), and only to apps that open links (`CATEGORY_BROWSABLE`).
+  The last two are the calendar feed's "Open in calendar app" (servers from 0.14 on). Its address holds a key, so opened links are never logged; crash reports leave out every message for the same reason.
 - The WebView's Safe Browsing and usage statistics are off (manifest): it only shows the own server, and both would report to the WebView's maker.
 - Answers to the app's own calls are read up to 100 000 characters, so another service at the address can't fill the memory.
 - The password goes to the server once and is not stored. The cookie isn't in any backup

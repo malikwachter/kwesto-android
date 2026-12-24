@@ -1,5 +1,7 @@
 package de.kwesto
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -167,6 +169,32 @@ class StartTest : DeviceTest() {
     private fun switchIcon(on: Boolean) {
         inPage("tell({type: 'app-icon', on: $on})")
         waitFor("the switch to be saved") { (runBlocking { settings.iconFollowsScheme() } == on).takeIf { it } }
+    }
+
+    /** The calendar feed's "Open in calendar app". The monitor catches the link, so the test needs no such app. */
+    @Test
+    fun aCalendarLinkLeavesForAnotherApp() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val calendarLink = IntentFilter(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addDataScheme("webcal")
+        }
+        val monitor = instrumentation.addMonitor(calendarLink, null, true)
+        try {
+            logInQuietly()
+            openApp()
+            see(PracticeServer.GAME)
+            inPage("""{
+                const link = document.createElement("a");
+                link.href = location.origin.replace("http", "webcal") + "/api/calendar/key.ics";
+                document.body.append(link);
+                link.click();
+            }""")
+            waitFor("the link to leave the app") { (monitor.hits == 1).takeIf { it } }
+            see(PracticeServer.GAME)   // the page itself stays
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
     }
 
     @Test

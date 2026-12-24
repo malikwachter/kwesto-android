@@ -607,13 +607,16 @@ private fun sameOrigin(url: Uri, origin: String): Boolean {
 }
 
 /**
- * Schemes another app may open: web and mail links, and otpauth:// (the two-factor setup, for the
- * authenticator app). Nothing else: no intent://, file:// or content:// from a page into the phone.
+ * Schemes another app may open: web and mail links, otpauth:// (the two-factor setup, for the
+ * authenticator app) and webcal:// (the calendar feed, for a calendar app; webcals:// = over https).
+ * Nothing else: no intent://, file:// or content:// from a page into the phone.
  */
-private val OUTSIDE_SCHEMES = setOf("https", "http", "mailto", "otpauth")
+private val OUTSIDE_SCHEMES = setOf("https", "http", "mailto", "otpauth", "webcal", "webcals")
+
+internal fun mayLeave(scheme: String?): Boolean = scheme?.lowercase() in OUTSIDE_SCHEMES
 
 internal fun openOutside(context: Context, url: Uri) {
-    if (url.scheme?.lowercase() !in OUTSIDE_SCHEMES) return toast(context, R.string.no_app_for_link)
+    if (!mayLeave(url.scheme)) return toast(context, R.string.no_app_for_link)
     try {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, url)
