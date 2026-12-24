@@ -37,8 +37,32 @@ private const val STEP = 2
 /** How far a pet [columns] wide stands from the picture's left edge: in its middle. */
 fun petMargin(columns: Int): Int = (PET_WIDE - columns) / 2
 
-/** One [frame] of the pet, [dot] screen pixels per pixel, [high] of them high ([PET_HIGH] or [PET_HIGH_FLAT]). The feet are on the picture's lower edge. */
-fun petBitmap(sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>, dot: Int, high: Int = PET_HIGH): Bitmap {
+/** The pet thinks of its wish: a paw in a bubble ("k" its line, "w" its paper), and two blocks towards the pet's ear. */
+val THOUGHT: List<String> = run {
+    val line = "k".repeat(PAW[0].length + 4)
+    val space = "k" + "w".repeat(PAW[0].length + 2) + "k"
+    val bubble = listOf(line, space) + PAW.map { "kw" + it.replace('.', 'w') + "wk" } + listOf(space, line)
+    bubble.map { "......$it" } + listOf("kkkk", "kwwk", "kwwk", "kkkk").map { "...$it" + ".".repeat(15) } +
+        listOf("kkk", "kwk", "kkk").map { it + ".".repeat(19) }
+}
+
+/** The same above the pet's head, for the stage: only one block, below the bubble. */
+val THOUGHT_OVER: List<String> = THOUGHT.take(14).map { it.drop(6) } +
+    listOf("....", "kkkk", "kwwk", "kwwk", "kkkk").map { "....$it" + ".".repeat(8) }
+
+/** Without a block, where there is no room for it. */
+val THOUGHT_LOW: List<String> = THOUGHT_OVER.take(14)
+
+/** Colors of the bubble as on the page (.stage-talk in style.css), the paw darker than on a quest, to be seen on the light paper. */
+fun thoughtColors(c: KwestoColors): Map<Char, Color> =
+    if (c.pixelTones.size == 4) mapOf('k' to c.pixelTones[0], 'w' to c.pixelTones[3], 'o' to c.pixelTones[1])
+    else mapOf('k' to c.border, 'w' to Color(0xFFF6E7E2), 'o' to Color(0xFFA05A14))
+
+/**
+ * One [frame] of the pet, [dot] screen pixels per pixel, [high] of them high ([PET_HIGH] or [PET_HIGH_FLAT]). The feet are on the picture's
+ * lower edge. [thinks]: its bubble takes the place of the right heart.
+ */
+fun petBitmap(sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>, dot: Int, high: Int = PET_HIGH, thinks: Boolean = false): Bitmap {
     val bitmap = createBitmap(PET_WIDE * dot, high * dot)
     val canvas = Canvas(bitmap)
     val rows = petRows(sprite + mood.look, frame.eyesClosed)
@@ -57,7 +81,7 @@ fun petBitmap(sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>
         drawPixels(canvas, picture, colors, size, x.coerceIn(0, bitmap.width - picture[0].length * size).toFloat(), maxOf(0, y).toFloat())
     frame.hearts?.let { rise ->
         around(HEART, left - small, top - (rise + 1) * step)
-        around(HEART, right - 5 * small, top - (rise + 2) * step)
+        if (!thinks) around(HEART, right - 5 * small, top - (rise + 2) * step)
     }
     // Asleep, but tapped awake for the hop (its frames have open eyes): no "z z" meanwhile.
     if (mood == PetMood.ASLEEP && frame.eyesClosed) {

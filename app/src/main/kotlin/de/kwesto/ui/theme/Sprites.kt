@@ -35,6 +35,12 @@ internal fun letterColors(text: String): Map<Char, Color> {
 internal fun List<String>.doubled(): List<String> =
     flatMap { row -> row.map { "$it$it" }.joinToString("").let { listOf(it, it) } }
 
+/** The paw in its own size: on the quest the pet wishes for, and in its thoughts. */
+val PAW = listOf(
+    "...oo..oo...", "..ooo..ooo..", "..ooo..ooo..", "oo.o....o.oo", "ooo.oooo.ooo",
+    ".oooooooooo.", "..oooooooo..", ".oooooooooo.", ".oooooooooo.", "..ooo..ooo..",
+)
+
 val SPRITES = mapOf(
     // 20 × 23, its letters are body parts (HERO_COLORS), not colors: later hair, skin and gear can change.
     "hero" to listOf(
@@ -54,10 +60,7 @@ val SPRITES = mapOf(
         ".....3313.....", "...31nnon13...", "..3nonnnnon3..", ".3nnnnonnnnn3.", ".5llllllllll5.", ".4rrwrrrrwrr4.",
         ".4rrwwwwwwrr4.", "4rrrwrrrrwrrr4", "2RRRRRRRRRRRR2", ".222222222222.",
     ),
-    "paw" to listOf(   // no pet yet
-        "...oo..oo...", "..ooo..ooo..", "..ooo..ooo..", "oo.o....o.oo", "ooo.oooo.ooo",
-        ".oooooooooo.", "..oooooooo..", ".oooooooooo.", ".oooooooooo.", "..ooo..ooo..",
-    ).doubled(),
+    "paw" to PAW.doubled(),   // no pet yet
 )
 
 /** What the egg, the bowl and the encounters without people bring along (EGG_COLORS, ITEM_COLORS, EDGE_COLORS in sprites.js). */

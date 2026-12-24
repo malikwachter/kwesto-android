@@ -377,6 +377,8 @@ Written with Jetpack Glance (`widget/RightNowWidget.kt`, rules in `data/HomeWidg
   `STICKY_HOME_MAX`) and whatever the notification's switch says. A bigger widget shows more, the
   list scrolls. Older servers send no `home`: the widget only offers "Open the game"
   (`WidgetMood.OPEN_GAME`, also logged out and after the day change until the new list came).
+  The one quest with `wish: true` (servers from 0.14 on) has a gold paw before its time, here and in the window: the
+  pet wishes for it (draft P1, decided 2026-12-24).
   Placing the first widget asks the server soon (`RightNowWidgetReceiver.onEnabled`).
 - **Redrawing:** inside `provideContent` the widget collects `Settings.remindersFlow()` and
   `schemeFlow()`, so a new answer or another scheme redraws it. Times passing (a quest turning
@@ -439,6 +441,12 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
   stands beside the pet (`petBowl`, draft N1, decided 2026-12-24), grey while it can't eat, not on a pause day. A tap
   opens the quest page, where it is fed (draft A): food is rare, a tap by mistake must not use it up. Offline over the
   day change a full pet is hungry again (`heroNow`), if its care allows it.
+- **Wish** (`pet.wish` = `id`, `title`, `done`, or null; servers from 0.14 on): about twice a week the pet wishes for one of
+  the day's quests. While it is open, a thought bubble with a paw stands at its ear (`petThinks`, `petThought`, draft W1,
+  decided 2026-12-24), not while it sleeps, is lonely or on a pause day. Without the quest's title, which others could read
+  on the home screen; TalkBack says it. A tap opens the quest page. When the next answer says `done` for the same quest
+  (`wishCameTrue`), the pet hops once with hearts in this widget and in "Pet & boss" (`Reminding.petThanks`, M1). The
+  widgets show no hearts or friendship level: decided against, they change too rarely.
 - **Redrawing:** with every new answer, and when the mood changes by the clock: `PetMoodWorker`
   (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
 - **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,
@@ -456,7 +464,8 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
 `ui/theme/StageScene.kt`). Look: drafts G1, F1, T2 and M2, decided 2026-12-24.
 
 - **What it means:** the border is the boss's HP, the sky the pet's care, the ground the season; special days
-  decorate the land. The pet stands at the flag.
+  decorate the land. The pet stands at the flag, with its thought bubble above it while it has a wish (`stageThoughtAt`,
+  see the widget "pet"); in a low widget the bubble touches its ears.
 - **Its values:** while one is placed, `Reminding` asks with `hero=1&boss=1`: `boss.hp`, `hp_max`, `days_left`,
   `hero.pet` with `care` and `birthday`, `calendar.season` and `events`, `paused`. Without `days_left` or `care`
   (a server before 0.14), logged out: "Open the game". `hero.egg`: the first boss's egg lies

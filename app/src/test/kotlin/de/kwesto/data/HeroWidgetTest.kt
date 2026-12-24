@@ -114,6 +114,17 @@ class HeroWidgetTest {
     }
 
     @Test
+    fun aWishIsOnlyForItsOwnDay() {
+        val text = """{"reminders": [], "today": {"day": "2026-12-26", "until": 3600},
+            "hero": {"pet": {"species": "fox", "level": 1, "wish": {"id": 7, "title": "Water the plants", "done": false}}}}"""
+        fun wish(now: Long) = heroNow(KeptReminders(text, 0, emptySet(), null), now)!!.pet!!.wish
+        assertEquals(PetWish(7, "Water the plants", done = false), wish(0))
+        assertNull(wish(3_600_000L))   // offline over the day change
+        assertNull(pet(""""wish": null""").wish)
+        assertNull(pet(""""sad": false""").wish)   // an older server
+    }
+
+    @Test
     fun askOnlyForWhatIsPlaced() {
         assertEquals("", widgetQuery(home = false, hero = false))
         assertEquals("?home=1", widgetQuery(home = true, hero = false))

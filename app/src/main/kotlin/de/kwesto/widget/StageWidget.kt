@@ -42,11 +42,14 @@ import de.kwesto.data.HeroPet
 import de.kwesto.data.PetMood
 import de.kwesto.data.STAGE_DOT
 import de.kwesto.data.STAGE_PET
+import de.kwesto.data.STAGE_THOUGHT_DOT
 import de.kwesto.data.STAGE_TURF
 import de.kwesto.data.Settings
+import de.kwesto.data.StageLayout
 import de.kwesto.data.StageView
 import de.kwesto.data.petMotion
 import de.kwesto.data.petSprite
+import de.kwesto.data.petThinks
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.stageBorder
 import de.kwesto.data.stageBowlAt
@@ -54,6 +57,7 @@ import de.kwesto.data.stageLayout
 import de.kwesto.data.stageMood
 import de.kwesto.data.stageNow
 import de.kwesto.data.stagePetAt
+import de.kwesto.data.stageThoughtAt
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.KwestoColors
@@ -63,6 +67,8 @@ import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.PET_WIDE
 import de.kwesto.ui.theme.SchemeColors
 import de.kwesto.ui.theme.StageWords
+import de.kwesto.ui.theme.THOUGHT_LOW
+import de.kwesto.ui.theme.THOUGHT_OVER
 import de.kwesto.ui.theme.bowlBitmap
 import de.kwesto.ui.theme.petMargin
 import de.kwesto.ui.theme.stageBitmap
@@ -171,7 +177,7 @@ private fun Stage(stage: StageView, tapped: Boolean, c: KwestoColors) {
                 Box(GlanceModifier.fillMaxSize().clickable(openGame(context, "battle")).say(words)) {}
             }
         }
-        if (stage.pet != null || stage.egg) Pet(stage, tapped, stagePetAt(layout.width, stage) + layout.line, layout.bars + STAGE_TURF + layout.line, layout.flat, unit, c)
+        if (stage.pet != null || stage.egg) Pet(stage, tapped, stagePetAt(layout.width, stage) + layout.line, layout.bars + STAGE_TURF + layout.line, layout, c)
         stageBowlAt(layout.width, stage)?.let { Bowl(stage.pet!!, it + layout.line, layout.bars + STAGE_TURF + layout.line, unit, c) }
     }
 }
@@ -216,18 +222,22 @@ private fun Bowl(pet: HeroPet, left: Int, bottom: Int, unit: Float, c: KwestoCol
 
 /** The pet at the flag, or its egg: [left] (of a place [STAGE_PET] wide) and [bottom] in page pixels, from the widget's edges. */
 @Composable
-private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, flat: Boolean, unit: Float, c: KwestoColors) {
+private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, layout: StageLayout, c: KwestoColors) {
     val context = LocalContext.current
+    val unit = layout.unit
     val sprite = petSprite(stage.pet, PET_SPRITES)
     val egg = sprite == "egg"   // also a newer server's pet that this app has no picture for
     val mood = if (egg) PetMood.HAPPY else stageMood(stage)
     // Asleep as on the page: with hanging ears. A tap wakes it for its hop.
     val look = if (mood == PetMood.ASLEEP && !tapped) sprite + PetMood.LONELY.look else sprite
-    val high = if (flat) PET_HIGH_FLAT else PET_HIGH
+    val high = if (layout.flat) PET_HIGH_FLAT else PET_HIGH
     // A narrow pet stands on the right of its place, at the flag, the egg on the left. The picture is wider than the
     // pet itself (room for the hearts), so it begins further left.
-    val columns = ALL_SPRITES.getValue(sprite)[0].length
-    val start = left + (if (egg) 0 else STAGE_PET - columns * STAGE_DOT) - petMargin(columns) * STAGE_DOT
+    val rows = ALL_SPRITES.getValue(sprite)
+    val columns = rows[0].length
+    val edge = left + if (egg) 0 else STAGE_PET - columns * STAGE_DOT
+    val start = edge - petMargin(columns) * STAGE_DOT
+    val thinks = petThinks(stage.pet.takeUnless { egg }, mood, stage.asleep)
     val words = context.getString(
         when {
             egg -> R.string.pet_egg
@@ -249,9 +259,13 @@ private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, flat:
                 .say(listOfNotNull(stage.pet?.name, words).joinToString(", ")),
         ) {
             AndroidRemoteViews(
-                petFlipper(context, look, mood, petMotion(mood, egg, tapped, calm()), c, dot, high),
+                petFlipper(context, look, mood, petMotion(mood, egg, tapped, calm()), c, dot, high, thinks),
                 GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
             )
         }
+    }
+    if (thinks) {
+        val at = stageThoughtAt(layout.view, edge, rows.size, THOUGHT_OVER.size, THOUGHT_LOW.size)
+        Thought(stage.pet!!, if (at.tail) THOUGHT_OVER else THOUGHT_LOW, at.left * unit, (bottom + at.bottom) * unit, STAGE_THOUGHT_DOT * unit, c)
     }
 }

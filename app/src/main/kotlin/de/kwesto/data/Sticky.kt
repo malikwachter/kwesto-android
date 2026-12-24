@@ -13,6 +13,7 @@ import org.json.JSONObject
  * [reason]: time (a daily's own time, at [time] on the phone's clock), deadline ([days] past it, 0 =
  * today), catch_up (a missed daily that came back, [days] since its date; servers from v0.13 on) or
  * milestone. A reason this version doesn't know shows the title alone. [check]: the quest the window may check off (7c), null = only open the game.
+ * [wish]: the pet wishes for it today (servers from 0.14 on), a paw says so until it is done.
  */
 data class StickyItem(
     val id: Long,
@@ -22,6 +23,7 @@ data class StickyItem(
     val time: Long? = null,
     val days: Int? = null,
     val check: Long? = null,
+    val wish: Boolean = false,
 ) {
     /** Days past its date, null if it isn't: a to-do past its deadline or a missed daily to catch up on. */
     val daysOver: Int? get() = days?.takeIf { it > 0 && (reason == "deadline" || reason == "catch_up") }
@@ -68,6 +70,7 @@ private fun parseStickyItem(e: JSONObject, receivedAt: Long) = StickyItem(
     time = e.timeOf("in", receivedAt),
     days = e.intOrNull("days"),
     check = if (e.has("check") && !e.isNull("check")) e.getLong("check") else null,
+    wish = e.optBoolean("wish", false),
 )
 
 internal fun parseSticky(s: JSONObject, receivedAt: Long): Sticky {

@@ -4,6 +4,11 @@ import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.meadowScale
 import de.kwesto.ui.theme.petRows
+import de.kwesto.ui.theme.THOUGHT
+import de.kwesto.ui.theme.THOUGHT_LOW
+import de.kwesto.ui.theme.THOUGHT_OVER
+import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.thoughtColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -156,5 +161,64 @@ class PetWidgetTest {
             val pet = (width - 22 * dot) / 2
             assertTrue("$width $dot", bowl.left >= 1 && bowl.dot >= 1 && bowl.left + 14 * bowl.dot <= pet + 4 * dot)
         }
+    }
+
+    private val wishing = pet.copy(wish = PetWish(7, "Water the plants", done = false))
+
+    @Test
+    fun itThinksOfItsOpenWish() {
+        assertTrue(petThinks(wishing, PetMood.HAPPY, paused = false))
+        assertTrue(petThinks(wishing, PetMood.OVERJOYED, paused = false))
+        assertFalse(petThinks(wishing, PetMood.ASLEEP, paused = false))
+        assertFalse(petThinks(wishing, PetMood.LONELY, paused = false))
+        assertFalse(petThinks(wishing, PetMood.HAPPY, paused = true))
+        assertFalse(petThinks(wishing.copy(wish = wishing.wish!!.copy(done = true)), PetMood.HAPPY, paused = false))
+        assertFalse(petThinks(pet, PetMood.HAPPY, paused = false))
+        assertFalse(petThinks(null, PetMood.HAPPY, paused = false))
+    }
+
+    /** M1: only when this wish is done now and was open before, so it never hops twice for it. */
+    @Test
+    fun itSaysThankYouOnceForAWish() {
+        fun hero(wish: PetWish?) = HeroCard(3, 50, 100, 40, 50, 0, pet.copy(wish = wish))
+        val open = hero(wishing.wish)
+        val done = hero(PetWish(7, "Water the plants", done = true))
+        assertTrue(wishCameTrue(open, done))
+        assertFalse(wishCameTrue(done, done))
+        assertFalse(wishCameTrue(done, open))                                    // the tick taken back
+        assertFalse(wishCameTrue(open, open))
+        assertFalse(wishCameTrue(open, hero(null)))                              // the day closed without it
+        assertFalse(wishCameTrue(open, hero(PetWish(8, "Walk", done = true))))   // another day's
+        assertFalse(wishCameTrue(null, done))                                    // the first answer
+        assertFalse(wishCameTrue(open, null))
+    }
+
+    /** W1: the bubble never leaves the meadow and never covers the pet's face, whatever the widget's size. */
+    @Test
+    fun theThoughtStandsAtThePetsEar() {
+        assertEquals(PetThought(259, 197, 5), petThought(388, 340, 17, columns = 22, rows = 20, dot = 10))   // two by two cells
+        for (width in listOf(158, 236, 330, 444, 600, 970)) for (height in listOf(105, 160, 260, 340, 500)) {
+            for (name in everyAge) {
+                val rows = ALL_SPRITES.getValue(name)
+                val dot = minOf(width / 34, height / (if (height < 142) 26 else 31), 10)
+                val ground = dot * 5 / 3
+                val at = petThought(width, height, ground, rows[0].length, rows.size, dot)
+                val where = "$name $width x $height"
+                assertTrue(where, at.left >= 0 && at.left + THOUGHT_WIDE * at.dot <= width)
+                assertTrue(where, at.bottom >= 0 && at.bottom + THOUGHT_HIGH * at.dot <= height)
+                // The bubble itself begins 6 pixels right of the picture's edge and 7 above its lower one.
+                val right = (width + rows[0].length * dot) / 2
+                val beside = at.left + 6 * at.dot >= right - 3 * dot
+                val above = at.bottom + 7 * at.dot >= ground + (rows.size - 3) * dot
+                assertTrue("$where: $at", beside || above)
+            }
+        }
+    }
+
+    @Test
+    fun theThoughtsPictureIsEven() {
+        assertEquals(THOUGHT_WIDE to THOUGHT_HIGH, THOUGHT[0].length to THOUGHT.size)
+        listOf(THOUGHT, THOUGHT_OVER, THOUGHT_LOW).forEach { picture -> assertEquals(1, picture.map { it.length }.distinct().size) }
+        SchemeColors.values.forEach { colors -> assertEquals(3, thoughtColors(colors).values.distinct().size) }
     }
 }

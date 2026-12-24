@@ -6,6 +6,8 @@ import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.HandheldColors
 import de.kwesto.ui.theme.STAGE_SPRITES
 import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.THOUGHT_LOW
+import de.kwesto.ui.theme.THOUGHT_OVER
 import de.kwesto.ui.theme.bowlPixels
 import de.kwesto.ui.theme.framedStage
 import de.kwesto.ui.theme.stagePixels
@@ -118,6 +120,22 @@ class StageWidgetTest {
         val without = draw(stage.copy(pet = stage.pet!!.copy(food = 0)))
         assertTrue((4 until 32).any { x -> with[x, 140] != without[x, 140] })                      // the fir is gone
         for (y in 0 until 153) for (x in 60 until 350) assertEquals(without[x, y], with[x, y])     // the others stay
+    }
+
+    /** W1: above the pet with its small block, in a low widget without it and down to the ears, never out of the picture. */
+    @Test
+    fun theThoughtStandsAboveThePet() {
+        val wish = ", \"wish\": {\"id\": 7, \"title\": \"Walk\", \"done\": false}}"
+        assertEquals("Walk", stageNow(kept(pet = fox.dropLast(1) + wish), hour)!!.pet?.wish?.title)
+        val high = THOUGHT_OVER.size
+        val low = THOUGHT_LOW.size
+        assertEquals(StageThought(114, 62, tail = true), stageThoughtAt(153, 100, rows = 20, high, low))
+        assertEquals(StageThought(114, 57, tail = false), stageThoughtAt(STAGE_TALL + 2, 100, rows = 20, high, low))
+        for (view in STAGE_TALL + 2..200) for (rows in listOf(12, 16, 20, 21)) {
+            val at = stageThoughtAt(view, 100, rows, high, low)
+            assertTrue("$view $rows", at.bottom + (if (at.tail) high else low) * STAGE_THOUGHT_DOT <= view)
+            assertTrue("$view $rows", at.bottom >= (rows - 3) * STAGE_DOT)
+        }
     }
 
     @Test

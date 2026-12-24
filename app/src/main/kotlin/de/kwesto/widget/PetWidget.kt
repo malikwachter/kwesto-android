@@ -64,8 +64,11 @@ import de.kwesto.data.petMood
 import de.kwesto.data.petMotion
 import de.kwesto.data.petNight
 import de.kwesto.data.petSprite
+import de.kwesto.data.petThinks
+import de.kwesto.data.petThought
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.reminders.Reminding
+import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.GRASS_BLOCKS
 import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.PET_HIGH
@@ -73,11 +76,14 @@ import de.kwesto.ui.theme.PET_HIGH_FLAT
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.PET_WIDE
 import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.THOUGHT
 import de.kwesto.ui.theme.bowlPixels
 import de.kwesto.ui.theme.meadowBitmap
 import de.kwesto.ui.theme.meadowColors
 import de.kwesto.ui.theme.meadowScale
 import de.kwesto.ui.theme.petBitmap
+import de.kwesto.ui.theme.pixelBitmap
+import de.kwesto.ui.theme.thoughtColors
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -247,6 +253,8 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolea
             else -> R.string.pet_happy
         },
     )
+    val thinks = petThinks(pet.takeUnless { egg }, mood, paused)
+    val ground = block * (GRASS_BLOCKS - 2)
     Box(
         GlanceModifier.fillMaxWidth().defaultWeight().background(c.border).padding(2.dp)
             .clickable(if (none) openGame(context, "today") else actionRunCallback<PetTapAction>()).say(listOfNotNull(pet?.name, words).joinToString(", ")),
@@ -255,15 +263,23 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolea
         // the launcher would stretch it; what is left above is sky, in the very color the picture has there.
         Box(GlanceModifier.fillMaxSize().background(Color(meadow[0, 0])), contentAlignment = Alignment.BottomCenter) {
             Image(ImageProvider(meadow), null, GlanceModifier.fillMaxWidth().height(height.dp), contentScale = ContentScale.FillBounds)
-            Box(GlanceModifier.padding(bottom = (block * (GRASS_BLOCKS - 2)).dp)) {
+            Box(GlanceModifier.padding(bottom = ground.dp)) {
                 AndroidRemoteViews(
-                    petFlipper(context, sprite, mood, petMotion(mood, egg, moment.tapped, calm()), c, dot, high),
+                    petFlipper(context, sprite, mood, petMotion(mood, egg, moment.tapped, calm()), c, dot, high, thinks),
                     GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
                 )
             }
             // While there is food, but not on a pause day, as on the stage
             if (pet != null && !egg && !paused && pet.food > 0) {
-                Bowl(pet, petBowl((width * metrics.density).toInt(), (dot * metrics.density).roundToInt()), block * (GRASS_BLOCKS - 2), c)
+                Bowl(pet, petBowl((width * metrics.density).toInt(), (dot * metrics.density).roundToInt()), ground, c)
+            }
+            if (thinks) {
+                val rows = ALL_SPRITES.getValue(sprite)
+                val at = petThought(
+                    (width * metrics.density).toInt(), (height * metrics.density).toInt(), (ground * metrics.density).roundToInt(),
+                    rows[0].length, rows.size, (dot * metrics.density).roundToInt(),
+                )
+                Thought(pet!!, THOUGHT, at.left / metrics.density, at.bottom / metrics.density, at.dot / metrics.density, c)
             }
         }
     }
@@ -295,17 +311,38 @@ private fun Bowl(pet: HeroPet, bowl: PetBowl, bottom: Float, c: KwestoColors) {
     }
 }
 
+/**
+ * What the pet thinks of: a paw, for the quest it wishes for (draft W1), without its title, which others could read too.
+ * A tap opens the quest page, where the paw is on the quest. [left], [bottom] and the paw's pixels [dot] in dp.
+ */
+@Composable
+internal fun Thought(pet: HeroPet, picture: List<String>, left: Float, bottom: Float, dot: Float, c: KwestoColors) {
+    val context = LocalContext.current
+    val pixels = (dot * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+    val words = context.getString(R.string.pet_wish, pet.name ?: context.getString(R.string.pet_yours), pet.wish?.title.orEmpty())
+    Box(
+        GlanceModifier.fillMaxSize().padding(start = left.coerceAtLeast(0f).dp, bottom = bottom.coerceAtLeast(0f).dp),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Image(
+            ImageProvider(pixelBitmap(picture, thoughtColors(c), pixels)), words,
+            GlanceModifier.size((picture[0].length * dot).dp, (picture.size * dot).dp).clickable(openGame(context, "today")),
+            contentScale = ContentScale.FillBounds,
+        )
+    }
+}
+
 /** Are Android's animations off ("remove animations")? The launcher turns the pictures over all the same, so the app sends only one. */
 internal fun calm(): Boolean = !ValueAnimator.areAnimatorsEnabled()
 
 /**
  * The moving picture. Glance itself has none, but a widget may hold a ViewFlipper: the launcher turns
  * its pictures over by itself, without the app. The same picture is painted and sent only once.
- * [dot]: dp per pixel of the pet.
+ * [dot]: dp per pixel of the pet. [thinks]: there is a bubble beside it.
  */
-internal fun petFlipper(context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Float, high: Int): RemoteViews {
+internal fun petFlipper(context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Float, high: Int, thinks: Boolean = false): RemoteViews {
     val pixels = maxOf(1, (dot * context.resources.displayMetrics.density).roundToInt())
-    val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high) }
+    val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high, thinks) }
     return flipper(context, motion.frames.map(pictures::getValue), motion.every)
 }
 

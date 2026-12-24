@@ -129,6 +129,23 @@ fun stageBowlAt(width: Int, stage: StageView): Int? {
     return if (stage.party != null && stagePetAt(width, stage) >= 76 + STAGE_BOWL) 76 else 4
 }
 
+/** The pixels of the paw in the pet's thought bubble. */
+const val STAGE_THOUGHT_DOT = 2
+
+/** The thought bubble above the pet: its left and lower edge in page pixels, the lower one from the ground. [tail]: with the small block below it. */
+data class StageThought(val left: Int, val bottom: Int, val tail: Boolean)
+
+/**
+ * Where it is above a pet [rows] pixels high whose left edge is at [petLeft], in a picture [view] high; [high] and [low]: the
+ * bubble's own height with and without its block. It leaves room for the left heart of an overjoyed pet. In a low
+ * widget it goes without the block and touches the pet's ears.
+ */
+fun stageThoughtAt(view: Int, petLeft: Int, rows: Int, high: Int, low: Int): StageThought {
+    val head = rows * STAGE_DOT + 2
+    val tail = head + high * STAGE_THOUGHT_DOT <= view
+    return StageThought(petLeft + 14, if (tail) head else maxOf(0, minOf(head, view - low * STAGE_THOUGHT_DOT - 1)), tail)
+}
+
 /** How high the sun stands above the ground. From 75 % care on it is clear of the hills. */
 fun stageSunAt(care: Int?): Int {
     val value = care ?: 93

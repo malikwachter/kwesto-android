@@ -59,6 +59,16 @@ fun petChangesAt(pleasedUntil: Long, now: Long, zone: ZoneId): Long {
 fun xpRose(before: HeroCard?, after: HeroCard?): Boolean =
     before != null && after != null && (after.level > before.level || (after.level == before.level && after.xp > before.xp))
 
+/** Does the thought bubble stand beside the pet? While its wish is open, but not asleep, lonely or on a pause day (draft W1). */
+fun petThinks(pet: HeroPet?, mood: PetMood, paused: Boolean): Boolean =
+    pet?.wish?.done == false && !paused && mood != PetMood.ASLEEP && mood != PetMood.LONELY
+
+/** Did the pet's wish come true between two answers? Then it hops once to say thank you (draft M1). */
+fun wishCameTrue(before: HeroCard?, after: HeroCard?): Boolean {
+    val wish = before?.pet?.wish ?: return false
+    return !wish.done && after?.pet?.wish?.let { it.id == wish.id && it.done } == true
+}
+
 /** One picture of a movement: [up] and [side] in steps, [hearts]: how high they are (null: none). */
 data class PetFrame(val eyesClosed: Boolean = false, val up: Int = 0, val side: Int = 0, val hearts: Int? = null)
 
@@ -106,4 +116,25 @@ fun petBowl(width: Int, dot: Int): PetBowl {
     val pet = (width - 22 * dot) / 2
     val pixel = minOf((dot * 3 + 2) / 4, (pet + 4 * dot) / 15).coerceAtLeast(1)
     return PetBowl(maxOf(pixel, pet - 15 * pixel), pixel)
+}
+
+/** Where the thought bubble's picture stands: its left and lower edge, and the pixels of the paw in it, in screen pixels. */
+data class PetThought(val left: Int, val bottom: Int, val dot: Int)
+
+/** The thought bubble's picture in the paw's pixels (THOUGHT in ui/theme/PetScene.kt). */
+const val THOUGHT_WIDE = 22
+const val THOUGHT_HIGH = 21
+
+/**
+ * The bubble beside the pet's head, on a meadow [width] × [height] screen pixels. The pet is [columns] × [rows] pixels of
+ * [dot], in the middle, [ground] above the lower edge. The smallest block is at its ear, or beside it where the meadow
+ * is too low to have the bubble above. It never leaves the meadow.
+ */
+fun petThought(width: Int, height: Int, ground: Int, columns: Int, rows: Int, dot: Int): PetThought {
+    val pixel = ((dot + 1) / 2).coerceAtLeast(1)
+    val ear = (width + columns * dot) / 2
+    val above = ground + (rows - 2) * dot
+    val highest = height - THOUGHT_HIGH * pixel - pixel
+    val left = if (above - highest > 2 * dot) ear else ear - dot * 9 / 2
+    return PetThought(left.coerceIn(0, maxOf(0, width - THOUGHT_WIDE * pixel - pixel)), minOf(above, highest).coerceAtLeast(0), pixel)
 }

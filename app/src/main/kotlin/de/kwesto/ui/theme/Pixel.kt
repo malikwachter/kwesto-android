@@ -182,6 +182,11 @@ fun PixelArt(rows: List<String>, palette: Map<Char, Color>, modifier: Modifier =
     PixelGrid(rows, colors, modifier)
 }
 
+/** A picture in one color of the scheme, which needs no change for four tones. */
+@Composable
+fun PixelArt(rows: List<String>, color: Color, modifier: Modifier = Modifier) =
+    PixelGrid(rows, remember(rows, color) { rows.joinToString("").toSet().minus('.').associateWith { color } }, modifier)
+
 @Composable
 private fun PixelGrid(rows: List<String>, palette: Map<Char, Color>, modifier: Modifier) {
     val width = rows.maxOf { it.length }

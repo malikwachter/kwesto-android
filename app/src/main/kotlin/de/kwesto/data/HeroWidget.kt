@@ -14,12 +14,16 @@ import org.json.JSONObject
  * [sad] too, for apps that know only that. [care] (0 to 100) and [birthday], also from 0.14 on, are for the
  * widget "Pet & boss" (data/StageWidget.kt). [food]: bowls in the bag, [feed]: can it eat one now ([FEED_NOW]) or
  * what is in the way; also from 0.14 on, null before. [age]: what you have seen it as, never worked out from [level].
+ * [wish]: the quest it wishes for today, null on most days.
  */
 data class HeroPet(
     val species: String, val name: String?, val level: Int, val sad: Boolean, val mood: String? = null, val until: String? = null,
     val care: Int? = null, val birthday: Boolean = false, val food: Int = 0, val feed: String? = null,
-    val age: PetAge = PetAge.GROWN,
+    val age: PetAge = PetAge.GROWN, val wish: PetWish? = null,
 )
+
+/** One of today's quests, picked by the server on some mornings; [done] = it came true. */
+data class PetWish(val id: Long, val title: String, val done: Boolean)
 
 /** How old it looks, with the [ending] of its picture's name. A server before 0.14 has only grown ones. */
 enum class PetAge(val ending: String) { BABY("_baby"), GROWN(""), OLD("_old") }
@@ -72,6 +76,7 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
             food = it.optInt("food", 0),
             feed = if (it.isNull("feed")) null else it.optString("feed").ifEmpty { null },
             age = PetAge.entries.firstOrNull { age -> age.name.equals(it.optString("age"), ignoreCase = true) } ?: PetAge.GROWN,
+            wish = it.optJSONObject("wish")?.let { w -> PetWish(w.optLong("id"), w.optString("title"), w.optBoolean("done")) },
         )
     },
     egg = if (h.has("egg")) h.optBoolean("egg") else null,
@@ -79,7 +84,7 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
 
 /**
  * The hero of the kept answer as it is [now]: without a new answer (offline) the pet's joy still ends after
- * its last day, and a pet that was full is hungry again the next day, as far as its care allows. Being lonely has no
+ * its last day, a wish is only for its own day, and a pet that was full is hungry again the next day, as far as its care allows. Being lonely has no
  * end of its own, only the server knows when a day counts.
  */
 fun heroNow(kept: KeptReminders, now: Long): HeroCard? {
@@ -88,6 +93,7 @@ fun heroNow(kept: KeptReminders, now: Long): HeroCard? {
     val clock = dayClock(kept.text, kept.receivedAt)
     val today = gameDayAt(clock, now) ?: return hero
     if (pet.until?.let { today > it } == true) pet = pet.copy(mood = null, until = null)   // ISO dates sort like days
+    if (today != clock?.day) pet = pet.copy(wish = null)
     if (pet.feed == FEED_FED && today != clock?.day) pet = pet.copy(feed = if ((pet.care ?: 0) >= FEED_FROM_CARE) FEED_NOW else FEED_CARE)
     return hero.copy(pet = pet)
 }

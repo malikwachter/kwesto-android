@@ -347,6 +347,7 @@
     </plurals>
     <string name="now_check">Check off</string>
     <string name="now_xp">+%d XP</string>
+    <string name="now_wish">your pet\'s wish</string>
     <string name="now_failed">Could not check it off. Try it in the game.</string>
     <!-- Checked off without network: it waits in the app and counts for today once sent. -->
     <string name="now_queued">Saved. It counts once the server is back.</string>
@@ -381,6 +382,7 @@
     <string name="feed_fed">full</string>
     <string name="feed_lonely">lonely</string>
     <string name="pet_yours">your pet</string>
+    <string name="pet_wish">%1$s wishes for this today: %2$s</string>
     <plurals name="stage_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
