@@ -144,4 +144,16 @@ class PetWidgetTest {
         assertTrue(big < 3f)
         assertEquals(980_000f, 800 * big * 600 * big, 1_000f)
     }
+
+    /** N1: beside the pet, never outside the meadow and hardly in front of the pet, whatever the widget's size. */
+    @Test
+    fun theSmallBowlStandsBesideThePet() {
+        assertEquals(PetBowl(2, 3), petBowl(148f, 6))       // two by two cells
+        assertEquals(PetBowl(105, 3), petBowl(360f, 6))     // wide: right beside it
+        for (width in listOf(60f, 90f, 110f, 148f, 200f, 370f)) for (dot in 1..minOf(7, (width / 18).toInt())) {
+            val bowl = petBowl(width, dot)
+            val pet = (width - 12 * dot) / 2
+            assertTrue("$width $dot", bowl.left >= 2 && bowl.dot >= 1 && bowl.left + 12 * bowl.dot <= pet + 2 * dot + 3)
+        }
+    }
 }

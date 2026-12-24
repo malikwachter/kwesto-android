@@ -6,6 +6,7 @@ import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.HandheldColors
 import de.kwesto.ui.theme.STAGE_SPRITES
 import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.bowlPixels
 import de.kwesto.ui.theme.framedStage
 import de.kwesto.ui.theme.stagePixels
 import org.junit.Assert.assertEquals
@@ -90,6 +91,42 @@ class StageWidgetTest {
         assertEquals(Color(0xFF5A3F80).toArgb(), sheet[349, 0])        // no night
         assertEquals(sheet[0, 153], sheet[349, 153])                   // nothing newly won: it is all yours
         assertEquals(sheet[0, 189], sheet[349, 189])                   // one bar
+    }
+
+    /** Food (servers from 0.14 on): the bowl stands on your land, the first plant makes room for it. */
+    @Test
+    fun theBowlStandsThereWhileThereIsFood() {
+        fun fed(food: Int, feed: String, care: Int = 82) =
+            fox.replace("\"care\": 82", "\"care\": $care, \"food\": $food, \"feed\": \"$feed\"")
+        val stage = stageNow(kept(pet = fed(2, "now")), hour)!!
+        assertEquals(2, stage.pet?.food)
+        assertEquals(FEED_NOW, stage.pet?.feed)
+        assertEquals(8, stageBowlAt(350, stage))
+        assertNull(stageBowlAt(350, stageNow(kept(), hour)!!))                                  // an older server
+        assertNull(stageBowlAt(350, stageNow(kept(pet = fed(0, "now")), hour)!!))
+        assertNull(stageBowlAt(350, stageNow(kept(pet = fed(1, "now"), paused = true), hour)!!))   // asleep
+        // A decoration keeps its place, if the pet leaves room beside it
+        val lights = stage.copy(party = StageParty.NIGHT_OF_LIGHTS)
+        assertEquals(76, stageBowlAt(350, lights))
+        assertEquals(8, stageBowlAt(350, lights.copy(boss = lights.boss!!.copy(hp = 139))))
+        // It is hungry again the next day, as far as its care allows
+        assertEquals(FEED_FED, stageNow(kept(pet = fed(1, "fed")), hour)!!.pet?.feed)
+        assertEquals(FEED_NOW, stageNow(kept(pet = fed(1, "fed")), 13 * hour)!!.pet?.feed)
+        assertEquals(FEED_CARE, stageNow(kept(pet = fed(1, "fed", care = 60)), 13 * hour)!!.pet?.feed)
+        assertEquals(FEED_LONELY, stageNow(kept(pet = fed(1, "lonely")), 13 * hour)!!.pet?.feed)
+        val with = draw(stage)
+        val without = draw(stage.copy(pet = stage.pet!!.copy(food = 0)))
+        assertTrue((4 until 32).any { x -> with[x, 140] != without[x, 140] })                      // the fir is gone
+        for (y in 0 until 153) for (x in 60 until 350) assertEquals(without[x, y], with[x, y])     // the others stay
+    }
+
+    @Test
+    fun theBowlIsGreyWhileThePetCannotEat() {
+        val can = bowlPixels(true, emptyList())
+        assertEquals(STAGE_BOWL to 24, can.width to can.height)
+        assertNotEquals(can.pixels.toList(), bowlPixels(false, emptyList()).pixels.toList())
+        val tones = HandheldColors.pixelTones
+        assertTrue((bowlPixels(false, tones).pixels.toSet() - tones.map { it.toArgb() }.toSet() - 0).isEmpty())
     }
 
     @Test

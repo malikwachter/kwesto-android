@@ -151,7 +151,12 @@ abstract class DeviceTest {
         see(By.text(Pattern.compile(Pattern.quote(words), Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)), "the button \"$words\"")
 
     protected fun see(what: BySelector, name: String): UiObject2 =
-        device.wait(Until.findObject(what), WAIT) ?: throw AssertionError("Not on the screen: $name")
+        device.wait(Until.findObject(what), WAIT)
+            ?: throw AssertionError("Not on the screen: $name. It says ${onScreen()}, the app asked for ${server.requests.map { it.line }.distinct()}")
+
+    /** Every text on the screen, for the message of a failed test: did the page come, and with what? */
+    private fun onScreen(): List<String> =
+        device.findObjects(By.text(Pattern.compile(".+", Pattern.DOTALL))).mapNotNull { part -> runCatching { part.text }.getOrNull() }   // gone meanwhile
 
     protected fun gone(words: String) {
         if (device.wait(Until.gone(saying(words)), WAIT) != true) fail("Still on the screen: \"$words\"")

@@ -166,6 +166,7 @@
     <string name="encounter_robber">Robber</string>
     <string name="encounter_rival">Challenger</string>
     <string name="encounter_goblin">Dice goblin</string>
+    <string name="encounter_friend">Animal friend</string>
     <string name="channel_group_review">Review and display</string>
     <string name="channel_morning">Morning overview</string>
     <string name="channel_review">Week review</string>
@@ -375,6 +376,11 @@
     <string name="stage_won">All yours!</string>
     <string name="stage_first_day">No battle today. A boss comes tomorrow.</string>
     <string name="stage_first_day_short">Boss tomorrow</string>
+    <string name="feed_pet">Feed %1$s (food: %2$d)</string>
+    <string name="feed_now">Feed</string>
+    <string name="feed_fed">full</string>
+    <string name="feed_lonely">lonely</string>
+    <string name="pet_yours">your pet</string>
     <plurals name="stage_days">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>

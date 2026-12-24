@@ -50,6 +50,10 @@ val SPRITES = mapOf(
         "...kkkk...", "..kwwwwk..", ".kwwwwwwk.", ".kwgwwwgk.", "kwwwwwwwwk",
         "kwwgwwgwwk", "kwwwwwwwwk", ".kwwwwwwk.", "..kkkkkk..",
     ),
+    "bowl" to listOf(   // the pet's food
+        "...nnnnnn...", "..nonnonnn..", "kkkkkkkkkkkk", "krrrrrrrrrrk",
+        "krrwwwwwwrrk", ".krrrrrrrrk.", ".kRRRRRRRRk.", "..kkkkkkkk..",
+    ),
     "paw" to listOf(
         "...oo..oo...", "..ooo..ooo..", "..ooo..ooo..", "oo.o....o.oo", "ooo.oooo.ooo",
         ".oooooooooo.", "..oooooooo..", ".oooooooooo.", ".oooooooooo.", "..ooo..ooo..",
@@ -124,6 +128,7 @@ val HERO_COLORS = mapOf(
  */
 fun spritePalette(name: String): Map<Char, Color> = when (name) {
     "hero" -> SPRITE_COLORS + HERO_COLORS
+    "enc_friend" -> SPRITE_COLORS + HERO_COLORS + FRIEND_COLORS
     in ENC_PEOPLE -> SPRITE_COLORS + ENC_PEOPLE_COLORS
     else -> SPRITE_COLORS
 }
@@ -146,9 +151,9 @@ fun spriteColors(tones: List<Color>, dim: Boolean = false, name: String = ""): M
     }
 }
 
-/** CSS grayscale(.8) brightness(.7) for one color: mostly grey, then darker. */
-internal fun greyed(c: Color): Color {
+/** CSS grayscale(.8) brightness([light]) for one color: mostly grey, then darker. */
+internal fun greyed(c: Color, light: Float = 0.7f): Color {
     val grey = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
-    fun one(v: Float) = ((v + 0.8f * (grey - v)) * 0.7f).coerceIn(0f, 1f)
+    fun one(v: Float) = ((v + 0.8f * (grey - v)) * light).coerceIn(0f, 1f)
     return Color(one(c.red), one(c.green), one(c.blue), c.alpha)
 }

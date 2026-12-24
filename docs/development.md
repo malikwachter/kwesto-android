@@ -106,7 +106,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/widget/HeroWidget.kt` | the widget "hero" (Glance): its three looks, pixel pictures as bitmaps, its receiver | look of the widget |
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
-| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg; each pet also lonely `_low` and overjoyed `_joy`), colors of a sad pet | a new pet |
+| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg, bowl; each pet also lonely `_low` and overjoyed `_joy`), colors of a sad pet | a new pet |
 | `…/ui/theme/GameSprites.kt` | the bosses and the encounters, copied from `sprites.js`, with the visiting people's colors | a new boss or encounter |
 | `…/data/PetWidget.kt` | the widget "pet": its mood by the clock and the XP, when it changes, how it moves (`petMotion`) | sleeping hours, how long it is pleased |
 | `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, closed eyes, hearts, "z z", rain cloud | a new pet: its closed eyes |
@@ -431,6 +431,10 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
   doesn't know yet, or while the egg waits to be opened (`pet` null, `egg` true): the egg, no moods. Before the first
   boss dropped it (`egg` false, servers from 0.14 on): a pale paw and "No pet yet", like on the hero page (draft P1,
   decided 2026-12-24). An older server sends no `egg`: the egg from the start.
+- **Food** (`pet.food` = how many, `pet.feed` = can it eat now; servers from 0.14 on): while there is some, a small bowl
+  stands beside the pet (`petBowl`, draft N1, decided 2026-12-24), grey while it can't eat, not on a pause day. A tap
+  opens the quest page, where it is fed (draft A): food is rare, a tap by mistake must not use it up. Offline over the
+  day change a full pet is hungry again (`heroNow`), if its care allows it.
 - **Redrawing:** with every new answer, and when the mood changes by the clock: `PetMoodWorker`
   (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
 - **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,
@@ -470,6 +474,8 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
 - **Taps:** the pet hops, the night opens the battle, the land the quest page. Unlike in the widget "pet" it sleeps
   only on pause days, as on the page. TalkBack reads each of the three.
 - **⚙ "App" in the page** gets it as `stage`; a page that doesn't know the key leaves it out.
+- **The pet's bowl** (`stageBowlAt`, `bowlBitmap`) is a picture of its own in front of the pet, like the page's button:
+  "Feed", or grey with the reason ("full", "75 %", "lonely"). A tap opens the quest page, as in the widget "pet".
 - **When the page's stage changes** (`stage.js`, `.stage…` in `style.css`, `st_…` in `sprites.js`), change it here too.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)

@@ -122,6 +122,21 @@ class WidgetsTest : WidgetHostTest() {
         see("jump: today")
     }
 
+    /** While there is food its bowl stands in both widgets of the pet. A tap feeds nothing yet, it opens the quest page. */
+    @Test
+    fun theBowlOpensTheQuestPage() {
+        fun with(feed: String) = STAGE.replace("\"birthday\": false", "\"birthday\": false, \"food\": 2, \"feed\": \"$feed\"")
+        val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
+        val pet = place(PetWidgetReceiver::class.java)
+        val words = text(R.string.feed_pet, "Mio", 2)
+        answer(with("fed"))
+        stage.button(words + ", " + text(R.string.feed_fed))
+        answer(with("now"))
+        stage.button(words)
+        tap(pet.button(words))
+        see("jump: today")
+    }
+
     /** "boss": null: just beaten, nothing opens the battle any more. */
     @Test
     fun afterAWinTheStageIsAllYours() {

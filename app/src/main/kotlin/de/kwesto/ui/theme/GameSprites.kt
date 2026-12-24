@@ -195,7 +195,14 @@ val GAME_SPRITES = mapOf(
         "...kgkNNNNkgkkkkk", "..kgk.kNNk.kkwwk.", "..kk..kNNk.kwkwk.", "....kNNkkNNkwwkk.",
         "....kNk..kNkkkkk.", "...kkk....kkk....",
     ),
+    // The hero's body with a straw hat, in green ([FRIEND_COLORS])
+    "enc_friend" to listOf(
+        "......YYYYYYYY......", ".....YyyyyyyyyY.....", ".....YrrrrrrrrY.....", "..YYYyyyyyyyyyyYYY..",
+    ) + SPRITES.getValue("hero").drop(4),
 )
+
+/** The animal friend's clothes; the rest is colored like the hero (SPRITE_COLORS in sprites.js). */
+val FRIEND_COLORS = mapOf('c' to Color(0xFF2FBF71), 'C' to Color(0xFF1E8A50), 'd' to Color(0xFF1A693E), 'D' to Color(0xFF114C2C))
 
 /**
  * Visiting people (ENC_PEOPLE_COLORS in sprites.js): their outline is a darker tone of the part next to

@@ -111,6 +111,19 @@ fun stagePetAt(width: Int, stage: StageView): Int =
     if (stage.boss == null && stage.pet != null) minOf(width - STAGE_PET - 8, (width * 0.2).roundToInt() * 2)
     else stageBorder(width, stage.boss) - 4 - STAGE_PET - 6
 
+/** The pet's bowl: one pixel of it, and how wide it is. */
+const val STAGE_BOWL_DOT = 3
+const val STAGE_BOWL = 36
+
+/**
+ * Where the bowl's left edge is, null without one: it stands there while there is food, but not on a pause day. A special
+ * day's decoration keeps its place if there is room beside it.
+ */
+fun stageBowlAt(width: Int, stage: StageView): Int? {
+    if (stage.asleep || (stage.pet?.food ?: 0) <= 0) return null
+    return if (stage.party != null && stagePetAt(width, stage) >= 76 + STAGE_BOWL) 76 else 8
+}
+
 /** How high the sun stands above the ground. From 75 % care on it is clear of the hills. */
 fun stageSunAt(care: Int?): Int {
     val value = care ?: 93

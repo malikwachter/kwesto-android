@@ -48,17 +48,21 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import de.kwesto.AppCapabilities
 import de.kwesto.R
+import de.kwesto.data.FEED_NOW
 import de.kwesto.data.HeroPet
 import de.kwesto.data.PET_TAP_MS
+import de.kwesto.data.PET_TO_COME
+import de.kwesto.data.PetBowl
 import de.kwesto.data.PetMood
 import de.kwesto.data.PetMotion
 import de.kwesto.data.Settings
 import de.kwesto.data.heroNow
+import de.kwesto.data.pausedNow
+import de.kwesto.data.petBowl
 import de.kwesto.data.petChangesAt
 import de.kwesto.data.petMood
 import de.kwesto.data.petMotion
 import de.kwesto.data.petNight
-import de.kwesto.data.PET_TO_COME
 import de.kwesto.data.petSprite
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.reminders.Reminding
@@ -69,18 +73,19 @@ import de.kwesto.ui.theme.PET_HIGH_FLAT
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.PET_WIDE
 import de.kwesto.ui.theme.SchemeColors
+import de.kwesto.ui.theme.bowlPixels
 import de.kwesto.ui.theme.meadowBitmap
 import de.kwesto.ui.theme.meadowColors
 import de.kwesto.ui.theme.meadowScale
 import de.kwesto.ui.theme.petBitmap
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import java.time.ZoneId
-import java.util.concurrent.TimeUnit
-import kotlin.math.roundToInt
 
 /**
  * The home screen widget "pet" (rules: data/PetWidget.kt, pictures: ui/theme/PetScene.kt): the pet on a
@@ -109,7 +114,7 @@ class PetWidget : GlanceAppWidget() {
                         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
                         GameButton(LocalContext.current.getString(R.string.now_open_game), "today", colors)
                     }
-                    else -> Meadow(hero.pet, hero.egg, pleased, moment, colors)
+                    else -> Meadow(hero.pet, hero.egg, pausedNow(kept, moment.now), pleased, moment, colors)
                 }
             }
         }
@@ -207,7 +212,7 @@ class PetMoodWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
 /** The meadow with the pet, below it the name and level. */
 @Composable
-private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, pleasedUntil: Long, moment: PetMoments.Moment, c: KwestoColors) {
+private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolean, pleasedUntil: Long, moment: PetMoments.Moment, c: KwestoColors) {
     val context = LocalContext.current
     val metrics = context.resources.displayMetrics
     val zone = ZoneId.systemDefault()
@@ -255,6 +260,8 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, pleasedUntil: 
                     GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
                 )
             }
+            // While there is food, but not on a pause day, as on the stage
+            if (pet != null && !egg && !paused && pet.food > 0) Bowl(pet, petBowl(width, dot), dot * (GRASS_BLOCKS - 2), c)
         }
     }
     val level = pet?.let { context.getString(R.string.hero_level, it.level) }
@@ -263,6 +270,25 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, pleasedUntil: 
         GlanceModifier.fillMaxWidth().padding(top = 3.dp).clickable(openGame(context, "today")),
         style = text(c.gold, 11, bold = true, align = TextAlign.Center), maxLines = 1,
     )
+}
+
+/** The small bowl beside the pet, grey while it can't eat. A tap opens the quest page: there it is fed. [bottom] in dp. */
+@Composable
+private fun Bowl(pet: HeroPet, bowl: PetBowl, bottom: Int, c: KwestoColors) {
+    val context = LocalContext.current
+    val sheet = bowlPixels(pet.feed == FEED_NOW, c.pixelTones, maxOf(1, (bowl.dot * context.resources.displayMetrics.density).toInt()))
+    Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+        // The tap area reaches to the meadow's corner and a bit above the bowl.
+        Box(
+            GlanceModifier.clickable(openGame(context, "today")).say(bowlWords(context, pet))
+                .padding(start = bowl.left.dp, top = 8.dp, bottom = bottom.dp),
+        ) {
+            Image(
+                ImageProvider(Bitmap.createBitmap(sheet.pixels, sheet.width, sheet.height, Bitmap.Config.ARGB_8888)), null,
+                GlanceModifier.size((12 * bowl.dot).dp, (8 * bowl.dot).dp), contentScale = ContentScale.FillBounds,
+            )
+        }
+    }
 }
 
 /** Are Android's animations off ("remove animations")? The launcher turns the pictures over all the same, so the app sends only one. */

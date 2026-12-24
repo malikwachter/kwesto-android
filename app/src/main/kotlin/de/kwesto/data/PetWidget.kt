@@ -94,3 +94,16 @@ fun petMotion(mood: PetMood, egg: Boolean, tapped: Boolean, calm: Boolean = fals
     val shut = still.copy(eyesClosed = true)
     return PetMotion(List(13) { still } + listOf(shut, still, shut), 250)
 }
+
+/** The small bowl on the meadow (draft N1): its left edge and its pixels, both in dp. */
+data class PetBowl(val left: Int, val dot: Int)
+
+/**
+ * Where the bowl stands on a meadow [width] dp wide: left of the pet (12 pixels of [dot] dp, in the middle), half as big.
+ * On a narrow meadow smaller, and at most two of the pet's pixels in front of it.
+ */
+fun petBowl(width: Float, dot: Int): PetBowl {
+    val pet = ((width - 12 * dot) / 2).toInt()
+    val pixel = minOf(dot / 2, (pet + 2 * dot) / 12).coerceAtLeast(1)
+    return PetBowl(maxOf(2, pet - 13 * pixel), pixel)
+}

@@ -12,15 +12,25 @@ import org.json.JSONObject
  * The pet as the server sends it; [species] names its picture (sprites.js on the server). [mood] (servers from
  * 0.14 on): [PET_LONELY], [PET_OVERJOYED] or null; [until] = the last game day of the joy. A lonely pet is
  * [sad] too, for apps that know only that. [care] (0 to 100) and [birthday], also from 0.14 on, are for the
- * widget "Pet & boss" (data/StageWidget.kt).
+ * widget "Pet & boss" (data/StageWidget.kt). [food]: bowls in the bag, [feed]: can it eat one now ([FEED_NOW]) or
+ * what is in the way; also from 0.14 on, null before.
  */
 data class HeroPet(
     val species: String, val name: String?, val level: Int, val sad: Boolean, val mood: String? = null, val until: String? = null,
-    val care: Int? = null, val birthday: Boolean = false,
+    val care: Int? = null, val birthday: Boolean = false, val food: Int = 0, val feed: String? = null,
 )
 
 const val PET_LONELY = "lonely"
 const val PET_OVERJOYED = "overjoyed"
+
+/** The server's words for [HeroPet.feed]: it can eat, had something today, its care is too low, it is lonely. */
+const val FEED_NOW = "now"
+const val FEED_FED = "fed"
+const val FEED_CARE = "care"
+const val FEED_LONELY = "lonely"
+
+/** From this much care (percent) on the pet eats (FEED_CARE in the server's knobs.py). */
+const val FEED_FROM_CARE = 75
 
 /**
  * [pet] null: no pet yet. [egg]: the first boss dropped one that waits to be opened in the game; null: a server before
@@ -55,6 +65,8 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
             until = if (it.isNull("until")) null else it.optString("until").ifEmpty { null },
             care = it.intOrNull("care"),
             birthday = it.optBoolean("birthday", false),
+            food = it.optInt("food", 0),
+            feed = if (it.isNull("feed")) null else it.optString("feed").ifEmpty { null },
         )
     },
     egg = if (h.has("egg")) h.optBoolean("egg") else null,
@@ -62,13 +74,17 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
 
 /**
  * The hero of the kept answer as it is [now]: without a new answer (offline) the pet's joy still ends after
- * its last day. Being lonely has no end of its own, only the server knows when a day counts.
+ * its last day, and a pet that was full is hungry again the next day, as far as its care allows. Being lonely has no
+ * end of its own, only the server knows when a day counts.
  */
 fun heroNow(kept: KeptReminders, now: Long): HeroCard? {
     val hero = kept.answer?.hero ?: return null
-    val until = hero.pet?.until ?: return hero
-    val today = gameDayAt(dayClock(kept.text, kept.receivedAt), now) ?: return hero
-    return if (today > until) hero.copy(pet = hero.pet.copy(mood = null, until = null)) else hero   // ISO dates sort like days
+    var pet = hero.pet ?: return hero
+    val clock = dayClock(kept.text, kept.receivedAt)
+    val today = gameDayAt(clock, now) ?: return hero
+    if (pet.until?.let { today > it } == true) pet = pet.copy(mood = null, until = null)   // ISO dates sort like days
+    if (pet.feed == FEED_FED && today != clock?.day) pet = pet.copy(feed = if ((pet.care ?: 0) >= FEED_FROM_CARE) FEED_NOW else FEED_CARE)
+    return hero.copy(pet = pet)
 }
 
 /**

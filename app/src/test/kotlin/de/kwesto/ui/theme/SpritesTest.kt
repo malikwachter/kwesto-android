@@ -23,5 +23,7 @@ class SpritesTest {
         assertEquals(HERO_COLORS.getValue('c'), spriteColors(emptyList(), name = "hero")['c'])   // clothes
         assertEquals(SPRITE_COLORS.getValue('k'), spriteColors(emptyList(), name = "hero")['k'])   // eyes stay the usual
         assertEquals(null, spriteColors(emptyList(), name = "fox")['c'])   // a pet doesn't see them
+        assertEquals(SPRITE_COLORS['g'], spriteColors(emptyList(), name = "enc_friend")['c'])   // the same body in green
+        assertEquals(HERO_COLORS['s'], spriteColors(emptyList(), name = "enc_friend")['s'])
     }
 }

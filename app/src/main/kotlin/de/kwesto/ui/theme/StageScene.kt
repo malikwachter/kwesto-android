@@ -4,11 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import de.kwesto.data.BossCard
+import de.kwesto.data.STAGE_BOWL_DOT
 import de.kwesto.data.STAGE_HOME
 import de.kwesto.data.STAGE_TURF
 import de.kwesto.data.Season
@@ -18,9 +20,11 @@ import de.kwesto.data.StageView
 import de.kwesto.data.bossSprite
 import de.kwesto.data.careLevel
 import de.kwesto.data.stageBorder
+import de.kwesto.data.stageBowlAt
 import de.kwesto.data.stageFont
 import de.kwesto.data.stageSunAt
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -268,7 +272,8 @@ fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossB
             if (night >= 120) hang("burst", 3, g + 62, 30, colors('y' to 0xFFFF6F91))
         }
         hills(g)
-        plants(g, bare = if (stage.party != null) 2 else 0)   // the decorations stand there
+        // The decorations stand there, or the pet's bowl
+        plants(g, bare = if (stage.party != null) 2 else if (stageBowlAt(width, stage) != null) 1 else 0)
         when (stage.party) {
             StageParty.BIRTHDAY -> { put("balloons", 4, 4, 22); put("cake", 3, 18) }
             StageParty.SPRING_FESTIVAL -> { string("pennants", g); put("tulip", 5, 6, own = ROSE); put("tulip", 5, 36, own = BUTTER) }
@@ -337,6 +342,44 @@ fun stageBitmap(stage: StageView, layout: StageLayout, words: StageWords, c: Kwe
     canvas.scale(scale, scale)
     canvas.translate(layout.line.toFloat(), layout.line.toFloat())
     StageWriting(canvas, stage, layout, words, c.pixelTones, stageFont(fontScale)).draw()
+    return bitmap
+}
+
+/** The pet's bowl, one pixel [dot] big, greyed while the pet can't eat now ([can] false). In four tones it gets one tone darker. */
+fun bowlPixels(can: Boolean, tones: List<Color>, dot: Int = STAGE_BOWL_DOT): PixelSheet {
+    val rows = SPRITES.getValue("bowl")
+    val colors = if (can || tones.size == 4) spriteColors(tones, dim = !can) else SPRITE_COLORS.mapValues { (_, c) -> greyed(c, light = 1f) }
+    return PixelSheet(rows[0].length * dot, rows.size * dot).apply { draw(rows, colors, dot, 0, 0) }
+}
+
+/**
+ * The bowl with its [label] below it (.stage-bowl on the page), a picture of its own: it stands in front of the pet and
+ * takes taps. [scale]: screen pixels per page pixel. The label may be wider than the bowl, which then stands in its middle.
+ */
+fun bowlBitmap(label: String, can: Boolean, c: KwestoColors, scale: Float, fontScale: Float): Bitmap {
+    val font = stageFont(fontScale)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        textSize = 10 * font
+    }
+    val sheet = bowlPixels(can, c.pixelTones)
+    val sign = ceil(paint.measureText(label)) + 10
+    val wide = maxOf(sheet.width.toFloat(), sign)
+    val high = 13 * font + 4
+    val top = sheet.height + 3f
+    val bitmap = createBitmap((wide * scale).roundToInt(), ((top + high + 3) * scale).roundToInt())
+    val canvas = Canvas(bitmap)
+    canvas.scale(scale, scale)
+    val left = (wide - sheet.width) / 2
+    val small = Bitmap.createBitmap(sheet.pixels, sheet.width, sheet.height, Bitmap.Config.ARGB_8888)
+    canvas.drawBitmap(small, null, RectF(left, 0f, left + sheet.width, sheet.height.toFloat()), Paint().apply { isFilterBitmap = false })
+    val from = (wide - sign) / 2
+    paint.color = c.border.toArgb()
+    canvas.drawRect(from, top, from + sign, top + high, paint)
+    paint.color = (if (can) c.green else c.panelLight).toArgb()
+    canvas.drawRect(from + 2, top + 2, from + sign - 2, top + high - 2, paint)
+    paint.color = (if (can) c.ink else c.text).toArgb()
+    canvas.drawText(label, from + 5, top + high / 2 - (paint.fontMetrics.ascent + paint.fontMetrics.descent) / 2, paint)
     return bitmap
 }
 

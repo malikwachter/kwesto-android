@@ -128,7 +128,7 @@ object Notices {
         "apprentice" to R.string.encounter_apprentice, "map" to R.string.encounter_map, "bounty" to R.string.encounter_bounty,
         "bard" to R.string.encounter_bard, "star" to R.string.encounter_star, "letter" to R.string.encounter_letter,
         "cauldron" to R.string.encounter_cauldron, "robber" to R.string.encounter_robber, "rival" to R.string.encounter_rival,
-        "goblin" to R.string.encounter_goblin,
+        "goblin" to R.string.encounter_goblin, "friend" to R.string.encounter_friend,
     )
 
     /**

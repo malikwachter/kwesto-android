@@ -33,6 +33,12 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import de.kwesto.AppCapabilities
 import de.kwesto.R
+import de.kwesto.data.FEED_CARE
+import de.kwesto.data.FEED_FED
+import de.kwesto.data.FEED_FROM_CARE
+import de.kwesto.data.FEED_LONELY
+import de.kwesto.data.FEED_NOW
+import de.kwesto.data.HeroPet
 import de.kwesto.data.PetMood
 import de.kwesto.data.STAGE_PET_DOT
 import de.kwesto.data.STAGE_TURF
@@ -42,6 +48,7 @@ import de.kwesto.data.petMotion
 import de.kwesto.data.petSprite
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.stageBorder
+import de.kwesto.data.stageBowlAt
 import de.kwesto.data.stageLayout
 import de.kwesto.data.stageMood
 import de.kwesto.data.stageNow
@@ -55,6 +62,7 @@ import de.kwesto.ui.theme.PET_WIDE
 import de.kwesto.ui.theme.SPRITES
 import de.kwesto.ui.theme.SchemeColors
 import de.kwesto.ui.theme.StageWords
+import de.kwesto.ui.theme.bowlBitmap
 import de.kwesto.ui.theme.stageBitmap
 
 /**
@@ -162,6 +170,45 @@ private fun Stage(stage: StageView, tapped: Boolean, c: KwestoColors) {
             }
         }
         if (stage.pet != null || stage.egg) Pet(stage, tapped, stagePetAt(layout.width, stage) + layout.line, layout.bars + STAGE_TURF + layout.line, layout.flat, unit, c)
+        stageBowlAt(layout.width, stage)?.let { Bowl(stage.pet!!, it + layout.line, layout.bars + STAGE_TURF + layout.line, unit, c) }
+    }
+}
+
+/** The words below the bowl: the pet can eat, or why not now. */
+private fun feedLabel(context: Context, pet: HeroPet): String = when (pet.feed) {
+    FEED_NOW -> context.getString(R.string.feed_now)
+    FEED_FED -> context.getString(R.string.feed_fed)
+    FEED_LONELY -> context.getString(R.string.feed_lonely)
+    FEED_CARE -> "$FEED_FROM_CARE %"
+    else -> "…"   // a newer server's reason
+}
+
+/** What TalkBack says about the bowl, also in the widget "pet". */
+internal fun bowlWords(context: Context, pet: HeroPet): String {
+    val words = context.getString(R.string.feed_pet, pet.name ?: context.getString(R.string.pet_yours), pet.food)
+    return if (pet.feed == FEED_NOW) words else "$words, ${feedLabel(context, pet)}"
+}
+
+/** The pet's bowl on your land, in front of the pet. A tap opens the quest page, where it eats: food is rare, no tap by mistake uses it up. */
+@Composable
+private fun Bowl(pet: HeroPet, left: Int, bottom: Int, unit: Float, c: KwestoColors) {
+    val context = LocalContext.current
+    val scale = unit * context.resources.displayMetrics.density
+    val picture = bowlBitmap(feedLabel(context, pet), pet.feed == FEED_NOW, c, scale, context.resources.configuration.fontScale)
+    Box(
+        // The tap area is larger than the picture, as on the page.
+        GlanceModifier.fillMaxSize().padding(start = ((left - 6) * unit).dp, bottom = (bottom * unit).dp),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Box(
+            GlanceModifier.clickable(openGame(context, "today")).say(bowlWords(context, pet))
+                .padding(start = (6 * unit).dp, top = (6 * unit).dp, end = (6 * unit).dp),
+        ) {
+            Image(
+                ImageProvider(picture), null, GlanceModifier.size((picture.width / scale * unit).dp, (picture.height / scale * unit).dp),
+                contentScale = ContentScale.FillBounds,
+            )
+        }
     }
 }
 
