@@ -428,6 +428,15 @@
     <string name="boss_laundry_golem">Wäschegolem</string>
     <string name="boss_dust_dragon">Staubdrache</string>
     <string name="boss_sock_hydra">Sockenhydra</string>
+    <string name="boss_dish_kraken">Geschirrkrake</string>
+    <string name="boss_snooze_clock">Schlummerwecker</string>
+    <string name="boss_cable_spider">Kabelspinne</string>
+    <string name="boss_bin_troll">Tonnentroll</string>
+    <string name="boss_couch_ogre">Sofa-Oger</string>
+    <string name="boss_mail_mimic">Briefkasten-Mimik</string>
+    <string name="boss_crumb_king">Krümelkönig</string>
+    <string name="boss_doomscroll_eye">Doomscroll-Auge</string>
+    <string name="boss_thirsty_plant">Durstpflanze</string>
     <string name="boss_grumble_ghost">Grummelgeist</string>
     <string name="hero_widget_title">HELD · LV %1$d</string>
     <string name="hero_level">LV %1$d</string>

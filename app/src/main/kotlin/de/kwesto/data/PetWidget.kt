@@ -59,7 +59,7 @@ fun petChangesAt(pleasedUntil: Long, now: Long, zone: ZoneId): Long {
 fun xpRose(before: HeroCard?, after: HeroCard?): Boolean =
     before != null && after != null && (after.level > before.level || (after.level == before.level && after.xp > before.xp))
 
-/** One picture of a movement: [up] and [side] in the pet's own pixels, [hearts]: how high they are (null: none). */
+/** One picture of a movement: [up] and [side] in steps, [hearts]: how high they are (null: none). */
 data class PetFrame(val eyesClosed: Boolean = false, val up: Int = 0, val side: Int = 0, val hearts: Int? = null)
 
 /** How the pet moves: the pictures one after the other, each for [every] milliseconds, then from the start. */
@@ -95,15 +95,15 @@ fun petMotion(mood: PetMood, egg: Boolean, tapped: Boolean, calm: Boolean = fals
     return PetMotion(List(13) { still } + listOf(shut, still, shut), 250)
 }
 
-/** The small bowl on the meadow (draft N1): its left edge and its pixels, both in dp. */
+/** The small bowl on the meadow (draft N1): its left edge and its pixels, both in screen pixels. */
 data class PetBowl(val left: Int, val dot: Int)
 
 /**
- * Where the bowl stands on a meadow [width] dp wide: left of the pet (12 pixels of [dot] dp, in the middle), half as big.
- * On a narrow meadow smaller, and at most two of the pet's pixels in front of it.
+ * Where the bowl (14 pixels) stands on a meadow [width] screen pixels wide: left of the pet (about 22 pixels of [dot], in
+ * the middle), half as big. On a narrow meadow smaller, and at most four of the pet's pixels in front of it.
  */
-fun petBowl(width: Float, dot: Int): PetBowl {
-    val pet = ((width - 12 * dot) / 2).toInt()
-    val pixel = minOf(dot / 2, (pet + 2 * dot) / 12).coerceAtLeast(1)
-    return PetBowl(maxOf(2, pet - 13 * pixel), pixel)
+fun petBowl(width: Int, dot: Int): PetBowl {
+    val pet = (width - 22 * dot) / 2
+    val pixel = minOf((dot * 3 + 2) / 4, (pet + 4 * dot) / 15).coerceAtLeast(1)
+    return PetBowl(maxOf(pixel, pet - 15 * pixel), pixel)
 }

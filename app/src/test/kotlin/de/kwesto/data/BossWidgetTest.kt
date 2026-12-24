@@ -10,6 +10,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Every boss the server can send (BOSSES and OLD_BOSSES in its items.py). */
+val BOSS_KEYS = listOf(
+    "shuffle_slime", "laundry_golem", "dust_dragon", "sock_hydra", "dish_kraken", "snooze_clock", "cable_spider", "bin_troll",
+    "couch_ogre", "mail_mimic", "crumb_king", "doomscroll_eye", "thirsty_plant", "grumble_ghost",
+)
+
 class BossWidgetTest {
     private fun answer(boss: String?) =
         parseReminders("""{"reminders": [], ${if (boss == null) "" else "\"boss\": $boss"}}""", receivedAt = 1000)!!
@@ -32,9 +38,8 @@ class BossWidgetTest {
 
     @Test
     fun everyBossAndEncounterHasAPicture() {
-        for (key in listOf("shuffle_slime", "laundry_golem", "dust_dragon", "sock_hydra", "grumble_ghost")) {
-            assertTrue(key, bossSprite(key) in ALL_SPRITES)
-        }
+        assertEquals(BOSS_KEYS.size, BOSS_KEYS.map(::bossSprite).distinct().size)   // none falls back to the slime
+        BOSS_KEYS.forEach { assertTrue(it, bossSprite(it) in ALL_SPRITES) }
         assertEquals("slime", bossSprite("new_boss"))   // a newer server's boss: a known picture
         assertEquals("enc_robber", encounterSprite("robber", ALL_SPRITES.keys))
         assertNull(encounterSprite("comet", ALL_SPRITES.keys))   // unknown: only its text
@@ -78,14 +83,15 @@ class BossWidgetTest {
     /** Every boss stands on his ground with his head inside the box, in every size a widget can have. */
     @Test
     fun theBossFitsIntoHisNight() {
-        for (key in listOf("slime", "golem", "dragon", "hydra", "ghost")) for ((width, height, most) in listOf(Triple(238, 88, 3), Triple(238, 53, 3), Triple(54, 54, 2), Triple(36, 34, 2), Triple(54, 20, 5))) {
+        val boxes = listOf(Triple(238, 88, 2f), Triple(238, 53, 2f), Triple(54, 54, 1.5f), Triple(36, 34, 1.5f), Triple(54, 20, 3f))
+        for (key in BOSS_KEYS.map(::bossSprite)) for ((width, height, most) in boxes) for (scale in listOf(2f, 2.625f, 3f)) {
             val rows = ALL_SPRITES.getValue(key)
-            val dot = arenaBossDot(width, height, rows[0].length, rows.size, most)
-            assertTrue("$key $width $height", rows.size * dot <= height - arenaTurf(height) && rows[0].length * dot <= width)
-            assertFalse(nightArena(width, height, key, dot, emptyList()).pixels.any { it == 0 })   // no holes
+            val dot = arenaBossDot(width, height, rows[0].length, rows.size, most, scale)
+            assertTrue("$key $width $height", rows.size * dot <= (height - arenaTurf(height)) * scale && rows[0].length * dot <= width * scale)
+            assertFalse(nightArena(width, height, key, (rows[0].length * dot / scale).toInt(), emptyList()).pixels.any { it == 0 })   // no holes
         }
-        assertEquals(3, arenaBossDot(238, 88, 16, 15, most = 3))
-        assertEquals(1, arenaBossDot(54, 20, 16, 15, most = 5))
+        assertEquals(6, arenaBossDot(238, 88, 28, 28, most = 2f, scale = 3f))
+        assertEquals(1, arenaBossDot(54, 20, 28, 28, most = 3f, scale = 3f))
     }
 
     /** Your land (V2) with the flag and who waits (E2): both inside, not on top of each other, nothing grows there. */

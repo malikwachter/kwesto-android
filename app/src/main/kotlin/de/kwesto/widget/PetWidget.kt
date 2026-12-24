@@ -227,13 +227,14 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolea
     val size = LocalSize.current
     val width = (size.width.value - 2 * framePadding(c).value - 4).coerceAtLeast(20f)
     val height = (size.height.value - 2 * framePadding(c).value - 4 - 20 * context.resources.configuration.fontScale).coerceAtLeast(20f)
-    // Whole dp per pixel, so every pixel stays a clean square. Big widgets get a bigger pet, up to a point:
-    // a widget's pictures must fit into what Android lets an app send to the launcher.
-    val high = if (height < 3 * (PET_HIGH + 1)) PET_HIGH_FLAT else PET_HIGH
-    val dot = minOf(width / PET_WIDE, height / (high + 1)).toInt().coerceIn(1, 7)
+    // Big widgets get a bigger pet, up to a point: a widget's pictures must fit into what Android lets an app send
+    // to the launcher. The meadow's blocks are coarser than the pet, as on the page's stage.
+    val high = if (height < 54) PET_HIGH_FLAT else PET_HIGH
+    val dot = wholePixels(minOf(width / PET_WIDE, height / (high + 2), 4f), metrics.density)
+    val block = dot * 5 / 3
     val colors = meadowColors(night, mood == PetMood.SAD || mood == PetMood.LONELY, tones)
     val scale = meadowScale(width, height, metrics.density)
-    val meadow = meadowBitmap((width * scale).roundToInt(), (height * scale).roundToInt(), maxOf(2, (dot * scale).toInt()), night, colors)
+    val meadow = meadowBitmap((width * scale).roundToInt(), (height * scale).roundToInt(), maxOf(2, (block * scale).toInt()), night, colors)
     val words = context.getString(
         when {
             none -> R.string.pet_none
@@ -254,14 +255,16 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolea
         // the launcher would stretch it; what is left above is sky, in the very color the picture has there.
         Box(GlanceModifier.fillMaxSize().background(Color(meadow[0, 0])), contentAlignment = Alignment.BottomCenter) {
             Image(ImageProvider(meadow), null, GlanceModifier.fillMaxWidth().height(height.dp), contentScale = ContentScale.FillBounds)
-            Box(GlanceModifier.padding(bottom = (dot * (GRASS_BLOCKS - 2)).dp)) {
+            Box(GlanceModifier.padding(bottom = (block * (GRASS_BLOCKS - 2)).dp)) {
                 AndroidRemoteViews(
-                    petFlipper(context, sprite, mood, petMotion(mood, egg, moment.tapped, calm()), c, dot.toFloat(), high),
+                    petFlipper(context, sprite, mood, petMotion(mood, egg, moment.tapped, calm()), c, dot, high),
                     GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
                 )
             }
             // While there is food, but not on a pause day, as on the stage
-            if (pet != null && !egg && !paused && pet.food > 0) Bowl(pet, petBowl(width, dot), dot * (GRASS_BLOCKS - 2), c)
+            if (pet != null && !egg && !paused && pet.food > 0) {
+                Bowl(pet, petBowl((width * metrics.density).toInt(), (dot * metrics.density).roundToInt()), block * (GRASS_BLOCKS - 2), c)
+            }
         }
     }
     val level = pet?.let { context.getString(R.string.hero_level, it.level) }
@@ -274,18 +277,19 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolea
 
 /** The small bowl beside the pet, grey while it can't eat. A tap opens the quest page: there it is fed. [bottom] in dp. */
 @Composable
-private fun Bowl(pet: HeroPet, bowl: PetBowl, bottom: Int, c: KwestoColors) {
+private fun Bowl(pet: HeroPet, bowl: PetBowl, bottom: Float, c: KwestoColors) {
     val context = LocalContext.current
-    val sheet = bowlPixels(pet.feed == FEED_NOW, c.pixelTones, maxOf(1, (bowl.dot * context.resources.displayMetrics.density).toInt()))
+    val density = context.resources.displayMetrics.density
+    val sheet = bowlPixels(pet.feed == FEED_NOW, c.pixelTones, bowl.dot)
     Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
         // The tap area reaches to the meadow's corner and a bit above the bowl.
         Box(
             GlanceModifier.clickable(openGame(context, "today")).say(bowlWords(context, pet))
-                .padding(start = bowl.left.dp, top = 8.dp, bottom = bottom.dp),
+                .padding(start = (bowl.left / density).dp, top = 8.dp, bottom = bottom.dp),
         ) {
             Image(
                 ImageProvider(Bitmap.createBitmap(sheet.pixels, sheet.width, sheet.height, Bitmap.Config.ARGB_8888)), null,
-                GlanceModifier.size((12 * bowl.dot).dp, (8 * bowl.dot).dp), contentScale = ContentScale.FillBounds,
+                GlanceModifier.size((sheet.width / density).dp, (sheet.height / density).dp), contentScale = ContentScale.FillBounds,
             )
         }
     }
@@ -300,7 +304,7 @@ internal fun calm(): Boolean = !ValueAnimator.areAnimatorsEnabled()
  * [dot]: dp per pixel of the pet.
  */
 internal fun petFlipper(context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Float, high: Int): RemoteViews {
-    val pixels = maxOf(1, (dot * context.resources.displayMetrics.density).toInt())
+    val pixels = maxOf(1, (dot * context.resources.displayMetrics.density).roundToInt())
     val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high) }
     return flipper(context, motion.frames.map(pictures::getValue), motion.every)
 }

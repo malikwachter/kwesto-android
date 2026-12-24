@@ -440,6 +440,15 @@
     <string name="boss_laundry_golem">Laundry Golem</string>
     <string name="boss_dust_dragon">Dust Dragon</string>
     <string name="boss_sock_hydra">Sock Hydra</string>
+    <string name="boss_dish_kraken">Dish Kraken</string>
+    <string name="boss_snooze_clock">Snooze Clock</string>
+    <string name="boss_cable_spider">Cable Spider</string>
+    <string name="boss_bin_troll">Bin Troll</string>
+    <string name="boss_couch_ogre">Couch Ogre</string>
+    <string name="boss_mail_mimic">Mail Mimic</string>
+    <string name="boss_crumb_king">Crumb King</string>
+    <string name="boss_doomscroll_eye">Doomscroll Eye</string>
+    <string name="boss_thirsty_plant">Thirsty Plant</string>
     <string name="boss_grumble_ghost">Grumble Ghost</string>
     <string name="hero_widget_title">HERO · LV %1$d</string>
     <string name="hero_level">LV %1$d</string>

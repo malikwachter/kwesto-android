@@ -44,8 +44,11 @@ internal fun parseBoss(json: JSONObject, receivedAt: Long): BossCard? {
 
 /** The bosses' pictures (BOSSES in the server's items.py). An unknown boss (a newer server) gets the slime. */
 private val BOSS_IMAGES = mapOf(
-    "shuffle_slime" to "slime", "laundry_golem" to "golem", "dust_dragon" to "dragon",
-    "sock_hydra" to "hydra", "grumble_ghost" to "ghost",
+    "shuffle_slime" to "slime", "laundry_golem" to "golem", "dust_dragon" to "dragon", "sock_hydra" to "hydra",
+    "dish_kraken" to "kraken", "snooze_clock" to "snooze_clock", "cable_spider" to "cable_spider",
+    "bin_troll" to "bin_troll", "couch_ogre" to "couch_ogre", "mail_mimic" to "mail_mimic",
+    "crumb_king" to "crumb_king", "doomscroll_eye" to "doomscroll_eye", "thirsty_plant" to "thirsty_plant",
+    "grumble_ghost" to "ghost",   // only servers before 0.14
 )
 
 fun bossSprite(key: String): String = BOSS_IMAGES[key] ?: "slime"
@@ -88,14 +91,17 @@ fun countdown(at: Long, now: Long): Countdown {
  */
 fun encounterDaysLeft(until: Long, now: Long): Int = maxOf(1, ((until - now + DAY_MS - 1) / DAY_MS).toInt())
 
-// ---- The box with the boss or your land. Measures in dp, one of them is one pixel of the picture.
+// ---- The box with the boss or your land. Measures in dp, one of them is one pixel of the picture, only the boss's are finer.
 
 /** The strip of ground in a box of this [height]; a very low one keeps the room for who stands on it. */
 fun arenaTurf(height: Int): Int = if (height < 34) 4 else STAGE_TURF
 
-/** How big the boss's pixels are: as [most] allows, but he stays inside the box. [columns] × [rows]: his picture. */
-fun arenaBossDot(width: Int, height: Int, columns: Int, rows: Int, most: Int): Int =
-    minOf(width / columns, (height - arenaTurf(height)) / rows, most).coerceAtLeast(1)
+/**
+ * How big the boss's pixels are, in whole screen pixels ([scale] of them per dp): at most [most] dp, but he stays inside
+ * the box. [columns] × [rows]: his picture.
+ */
+fun arenaBossDot(width: Int, height: Int, columns: Int, rows: Int, most: Float, scale: Float): Int =
+    (minOf(width.toFloat() / columns, (height - arenaTurf(height)).toFloat() / rows, most) * scale).toInt().coerceAtLeast(1)
 
 /** Who stands where on your land: the left edges and how big their pixels are. [visitorAt] null: nobody waits. */
 data class ArenaPlaces(val flagAt: Int, val flagDot: Int, val visitorAt: Int?, val visitorDot: Int, val visitorWide: Int) {

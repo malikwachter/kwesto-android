@@ -44,6 +44,7 @@ import de.kwesto.ui.theme.SchemeShape
 import de.kwesto.ui.theme.pixelBitmap
 import de.kwesto.ui.theme.spriteColors
 import de.kwesto.ui.web.SessionCookie
+import kotlin.math.roundToInt
 
 /*
  * The look the home screen widgets share ("right now", "hero", "Boss & Begegnung"): the window in the
@@ -192,16 +193,19 @@ internal fun Bar(label: String?, value: Int, max: Int, color: Color, c: KwestoCo
 
 /**
  * A pixel picture from sprites.js. Glance can't draw by itself (no Canvas in a widget), so the app
- * paints the picture into a small bitmap first: exactly [dot] dp per pixel on this screen, so the
- * launcher never has to stretch it (stretching would blur the hard pixel edges).
+ * paints the picture into a small bitmap first: about [dot] dp per pixel, but whole pixels of this screen, so
+ * the launcher never has to stretch it (stretching would blur the hard pixel edges).
  */
 @Composable
-internal fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false, say: String? = null) {
+internal fun Sprite(name: String, dot: Float, c: KwestoColors, dim: Boolean = false, say: String? = null) {
     val rows = ALL_SPRITES.getValue(name)
     val density = LocalContext.current.resources.displayMetrics.density
-    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim, name), maxOf(1, (dot * density).toInt()))
+    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim, name), maxOf(1, (dot * density).roundToInt()))
     Image(
         ImageProvider(bitmap), contentDescription = say,   // null: only decoration, the words are beside it
-        modifier = GlanceModifier.size((rows[0].length * dot).dp, (rows.size * dot).dp),
+        modifier = GlanceModifier.size((bitmap.width / density).dp, (bitmap.height / density).dp),
     )
 }
+
+/** At most [dot] dp, but a whole number of this screen's pixels: for a picture that must fit into its place. */
+internal fun wholePixels(dot: Float, density: Float): Float = maxOf(1, (dot * density).toInt()) / density

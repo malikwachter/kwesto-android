@@ -43,6 +43,7 @@ import de.kwesto.data.Settings
 import de.kwesto.data.heroCompactOf
 import de.kwesto.data.petSprite
 import de.kwesto.data.schemeOrDefault
+import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.KwestoTheme
 import de.kwesto.ui.theme.PET_SPRITES
@@ -50,7 +51,6 @@ import de.kwesto.ui.theme.Pixel
 import de.kwesto.ui.theme.PixelArt
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelCard
-import de.kwesto.ui.theme.SPRITES
 import de.kwesto.ui.theme.spritePalette
 import kotlinx.coroutines.launch
 
@@ -121,8 +121,8 @@ private fun SettingsDialog(start: HeroCompact, pet: String, onDone: (HeroCompact
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Box(Modifier.height(64.dp), contentAlignment = Alignment.BottomCenter) {
-                                // The hero (20 × 23) is taller than a pet (12 × 12) and has its own colors (spritePalette).
-                                PixelArt(SPRITES.getValue(look.first), spritePalette(look.first), Modifier.height(if (value == HeroCompact.HERO) 64.dp else 48.dp))
+                                // The hero is taller than a pet.
+                                PixelArt(ALL_SPRITES.getValue(look.first), spritePalette(look.first), Modifier.height(if (value == HeroCompact.HERO) 64.dp else 48.dp))
                             }
                             Text(
                                 stringResource(look.second).uppercase(), style = MaterialTheme.typography.labelLarge,

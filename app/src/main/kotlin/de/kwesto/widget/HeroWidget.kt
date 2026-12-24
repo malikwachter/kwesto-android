@@ -57,10 +57,10 @@ import de.kwesto.data.petLook
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.shownAt
 import de.kwesto.reminders.Reminding
+import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.PHASE_SPRITES
-import de.kwesto.ui.theme.SPRITES
 import de.kwesto.ui.theme.SchemeColors
 import de.kwesto.ui.theme.pixelBitmap
 
@@ -145,6 +145,9 @@ class HeroWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 }
 
+/** A pet's pixels beside the hero's 3 dp: finer, in the page's proportion (3 to 5 in the battle). */
+private const val PET_DOT = 1.8f
+
 /** H2: "HERO · LV 12" with ↻, the stage with hero and pet, then HP, XP and gold. */
 @Composable
 private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, phase: PhaseShown?, c: KwestoColors) {
@@ -169,9 +172,9 @@ private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, phase: PhaseShown?
             GlanceModifier.fillMaxSize().background(c.panelLight).padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.Bottom,
         ) {
-            Sprite("hero", 3, c)   // 20 × 23: about as tall as the old one at 4
+            Sprite("hero", 3f, c)
             Spacer(GlanceModifier.width(10.dp))
-            Sprite(petLook(hero.pet, PET_SPRITES, hero.egg), 3, c, dim = petGrey(hero.pet), say = hero.pet?.name)
+            Sprite(petLook(hero.pet, PET_SPRITES, hero.egg), PET_DOT, c, dim = petGrey(hero.pet), say = hero.pet?.name)
         }
     }
     Spacer(GlanceModifier.height(4.dp))
@@ -188,7 +191,7 @@ private fun ColumnScope.Full(hero: HeroCard, paused: Boolean, phase: PhaseShown?
 private fun Wide(hero: HeroCard, compact: HeroCompact, paused: Boolean, phase: PhaseShown?, c: KwestoColors) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        CompactSprite(hero, compact, if (compact == HeroCompact.HERO) 2 else 3, c)   // the hero is taller than a pet
+        CompactSprite(hero, compact, if (compact == HeroCompact.HERO) 2f else PET_DOT, c)   // the hero is taller than a pet
         Spacer(GlanceModifier.width(8.dp))
         Column(GlanceModifier.defaultWeight()) {
             LevelAndGold(hero, paused, phase, c)
@@ -205,9 +208,10 @@ private fun ColumnScope.Tile(hero: HeroCard, compact: HeroCompact, paused: Boole
     LevelAndGold(hero, paused, phase, c)
     Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
         // The frame and the lines above and below take about 30 dp across and 60 dp down.
-        val rows = SPRITES.getValue(compactName(hero, compact))
-        val dot = minOf((size.width.value - 30) / rows[0].length, (size.height.value - 60) / rows.size).toInt().coerceIn(1, 6)
-        CompactSprite(hero, compact, dot, c)
+        val rows = ALL_SPRITES.getValue(compactName(hero, compact))
+        val most = if (compact == HeroCompact.HERO) 6f else 2 * PET_DOT
+        val dot = minOf((size.width.value - 30) / rows[0].length, (size.height.value - 60) / rows.size).coerceIn(most / 6, most)
+        CompactSprite(hero, compact, wholePixels(dot, LocalContext.current.resources.displayMetrics.density), c)
     }
     val context = LocalContext.current
     Bar(null, hero.hp, hero.hpMax, c.red, c, say = barWords(context, R.string.hero_hp, hero.hp, hero.hpMax))
@@ -223,7 +227,7 @@ private fun ColumnScope.NoHero(layout: HeroLayout, c: KwestoColors, loggedOut: B
     }
     if (loggedOut) return LoggedOut(c)
     if (layout == HeroLayout.FULL) {
-        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("hero", 3, c) }
+        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("hero", 3f, c) }
     } else {
         Box(GlanceModifier.fillMaxWidth().defaultWeight()) {}
     }
@@ -292,7 +296,7 @@ private fun compactName(hero: HeroCard, compact: HeroCompact): String =
     if (compact == HeroCompact.HERO) "hero" else petLook(hero.pet, PET_SPRITES, hero.egg)
 
 @Composable
-private fun CompactSprite(hero: HeroCard, compact: HeroCompact, dot: Int, c: KwestoColors) {
+private fun CompactSprite(hero: HeroCard, compact: HeroCompact, dot: Float, c: KwestoColors) {
     // The pet by its name; the hero needs no words (the level beside it says whose it is).
     Sprite(compactName(hero, compact), dot, c, dim = compact == HeroCompact.PET && petGrey(hero.pet), say = if (compact == HeroCompact.PET) hero.pet?.name else null)
 }

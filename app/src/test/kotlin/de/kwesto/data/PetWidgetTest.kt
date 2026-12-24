@@ -1,7 +1,7 @@
 package de.kwesto.data
 
+import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.PET_SPRITES
-import de.kwesto.ui.theme.SPRITES
 import de.kwesto.ui.theme.meadowScale
 import de.kwesto.ui.theme.petRows
 import org.junit.Assert.assertEquals
@@ -118,20 +118,20 @@ class PetWidgetTest {
     @Test
     fun everyPetCanCloseItsEyes() {
         PET_SPRITES.forEach { name ->
-            val open = SPRITES.getValue(name)
+            val open = ALL_SPRITES.getValue(name)
             val closed = petRows(name, eyesClosed = true)
             assertNotEquals(name, open, closed)
             assertEquals(name, open.map { it.length }, closed.map { it.length })
             assertEquals(open, petRows(name, eyesClosed = false))
         }
-        assertEquals(SPRITES.getValue("egg"), petRows("egg", eyesClosed = true))
+        assertEquals(ALL_SPRITES.getValue("egg"), petRows("egg", eyesClosed = true))
     }
 
     /** The widget puts a mood's picture together from the pet's name and [PetMood.look]: one missing would crash it. */
     @Test
     fun everyPetHasAPictureForEveryMood() {
         PET_SPRITES.forEach { name ->
-            val pictures = PetMood.entries.map { it.look }.distinct().map { SPRITES.getValue(name + it) }
+            val pictures = PetMood.entries.map { it.look }.distinct().map { ALL_SPRITES.getValue(name + it) }
             assertEquals(name, 3, pictures.distinct().size)
         }
     }
@@ -148,12 +148,12 @@ class PetWidgetTest {
     /** N1: beside the pet, never outside the meadow and hardly in front of the pet, whatever the widget's size. */
     @Test
     fun theSmallBowlStandsBesideThePet() {
-        assertEquals(PetBowl(2, 3), petBowl(148f, 6))       // two by two cells
-        assertEquals(PetBowl(105, 3), petBowl(360f, 6))     // wide: right beside it
-        for (width in listOf(60f, 90f, 110f, 148f, 200f, 370f)) for (dot in 1..minOf(7, (width / 18).toInt())) {
+        assertEquals(PetBowl(7, 7), petBowl(388, 9))        // two by two cells, 2.625 pixels per dp
+        assertEquals(PetBowl(268, 7), petBowl(945, 9))      // wide: right beside it
+        for (width in listOf(120, 158, 236, 330, 444, 600, 970)) for (dot in 1..minOf(12, width / 34)) {
             val bowl = petBowl(width, dot)
-            val pet = (width - 12 * dot) / 2
-            assertTrue("$width $dot", bowl.left >= 2 && bowl.dot >= 1 && bowl.left + 12 * bowl.dot <= pet + 2 * dot + 3)
+            val pet = (width - 22 * dot) / 2
+            assertTrue("$width $dot", bowl.left >= 1 && bowl.dot >= 1 && bowl.left + 14 * bowl.dot <= pet + 4 * dot)
         }
     }
 }

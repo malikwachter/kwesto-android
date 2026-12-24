@@ -43,11 +43,10 @@ fun landArena(width: Int, height: Int, season: Season, places: ArenaPlaces, tone
     } }
 }
 
-/** The boss's night with the boss in the middle, [dot] pixels per pixel of its picture. */
-fun nightArena(width: Int, height: Int, boss: String, dot: Int, tones: List<Color>): PixelSheet {
+/** The night of the [boss], who will stand in its middle, [wide] dp wide. He is not in it, his pixels are finer: [arenaBitmap] draws him. */
+fun nightArena(width: Int, height: Int, boss: String, wide: Int, tones: List<Color>): PixelSheet {
     val sheet = PixelSheet(width, height)
     val turf = arenaTurf(height)
-    val wide = ALL_SPRITES.getValue(boss)[0].length * dot
     with(Scenery(sheet, height - turf, tones, Season.SPRING, null)) {   // the night knows neither season nor care
         sky(0)
         hills(0)
@@ -57,17 +56,25 @@ fun nightArena(width: Int, height: Int, boss: String, dot: Int, tones: List<Colo
             mess(boss, 0, (width + wide) / 2 + 48)
             mess(boss, 1, (width + wide) / 2 + 76)
         }
-        put(boss, dot, (width - wide) / 2)
         ground(0, turf)
     }
     return sheet
 }
 
-/** [sheet] enlarged with hard edges, [scale] screen pixels per dp. Nothing in it is see-through: 16-bit colors do. */
-fun arenaBitmap(sheet: PixelSheet, scale: Float): Bitmap {
+/**
+ * [sheet] enlarged with hard edges, [scale] screen pixels per dp, and in its middle the [boss], [dot] screen pixels per
+ * pixel of his picture. Nothing in it is see-through: 16-bit colors do.
+ */
+fun arenaBitmap(sheet: PixelSheet, scale: Float, boss: String? = null, dot: Int = 1, tones: List<Color> = emptyList()): Bitmap {
     val small = Bitmap.createBitmap(sheet.pixels, sheet.width, sheet.height, Bitmap.Config.ARGB_8888)
     val bitmap = createBitmap((sheet.width * scale).roundToInt(), (sheet.height * scale).roundToInt(), Bitmap.Config.RGB_565)
-    Canvas(bitmap).drawBitmap(small, null, Rect(0, 0, bitmap.width, bitmap.height), Paint().apply { isFilterBitmap = false; isDither = false })
+    val canvas = Canvas(bitmap)
+    canvas.drawBitmap(small, null, Rect(0, 0, bitmap.width, bitmap.height), Paint().apply { isFilterBitmap = false; isDither = false })
+    if (boss != null) {
+        val rows = ALL_SPRITES.getValue(boss)
+        val ground = ((sheet.height - arenaTurf(sheet.height)) * scale).roundToInt()
+        drawPixels(canvas, rows, spriteColors(tones, name = boss), dot, ((bitmap.width - rows[0].length * dot) / 2).toFloat(), (ground - rows.size * dot).toFloat())
+    }
     return bitmap
 }
 

@@ -15,19 +15,9 @@ import kotlin.math.sqrt
  * pet itself with what floats around it (hearts, "z z", a drop, a rain cloud).
  */
 
-/** The rows that change when a pet closes its eyes: sprites.js has only open ones. */
-private val CLOSED_EYES = mapOf(
-    "fox" to mapOf(5 to "kokkooookkok"),
-    "owl" to mapOf(3 to "knnnnnnnnnnk", 4 to "knnnnnnnnnnk", 5 to "kkkknyynkkkk"),
-    "baby_dragon" to mapOf(4 to ".kgkkggkkgk."),
-    "blob" to mapOf(4 to ".kbkkbbkkbk."),
-)
-
 /** The pet's picture, awake or with closed [eyesClosed]; the egg has no eyes. */
-fun petRows(sprite: String, eyesClosed: Boolean): List<String> {
-    val closed = if (eyesClosed) CLOSED_EYES[sprite].orEmpty() else emptyMap()
-    return SPRITES.getValue(sprite).mapIndexed { i, row -> closed[i] ?: row }
-}
+fun petRows(sprite: String, eyesClosed: Boolean): List<String> =
+    (if (eyesClosed) closedEyes(sprite) else null) ?: ALL_SPRITES.getValue(sprite)
 
 private val HEART = listOf(".rr.rr.", "rwrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r...")
 private val SLEEP = listOf("www", "..w", ".w.", "www")
@@ -36,42 +26,47 @@ private val DROP = listOf(".b.", "bwb", "bbb")
 /** Above a lonely pet (st_raincloud in sprites.js). */
 private val RAIN_CLOUD = listOf("...aaa....", "..aAAAaa..", ".aAAAAAAa.", "aAAAAAAAAa", ".aaaaaaaa.", "..b..b..b.", ".b..b..b..")
 
-/** The pet's picture in its own pixels: room around the 12 × 12 pet for hopping, hearts and "z z". */
-const val PET_WIDE = 18
-const val PET_HIGH = 17
+/** The pet's picture in its own pixels: room around the biggest pet (24 × 21) for hopping, hearts and "z z". */
+const val PET_WIDE = 34
+const val PET_HIGH = 29
 /** The same for a flat widget: less room above, so the pet itself is not tiny. */
-const val PET_HIGH_FLAT = 14
-private const val PET_SIZE = 12
+const val PET_HIGH_FLAT = 24
+/** One step of a [PetFrame] in those pixels, as on the page (--p in style.css). */
+private const val STEP = 2
+
+/** How far a pet [columns] wide stands from the picture's left edge: in its middle. */
+fun petMargin(columns: Int): Int = (PET_WIDE - columns) / 2
 
 /** One [frame] of the pet, [dot] screen pixels per pixel, [high] of them high ([PET_HIGH] or [PET_HIGH_FLAT]). The feet are on the picture's lower edge. */
 fun petBitmap(sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>, dot: Int, high: Int = PET_HIGH): Bitmap {
     val bitmap = createBitmap(PET_WIDE * dot, high * dot)
     val canvas = Canvas(bitmap)
     val rows = petRows(sprite + mood.look, frame.eyesClosed)
-    val left = (PET_WIDE - rows[0].length) / 2 + frame.side
-    val top = high - rows.size - frame.up
-    drawPixels(canvas, rows, spriteColors(tones, dim = mood == PetMood.SAD, name = sprite), dot, (left * dot).toFloat(), (top * dot).toFloat())
+    val step = STEP * dot
+    val left = petMargin(rows[0].length) * dot
+    val right = left + rows[0].length * dot
+    val top = (high - rows.size) * dot
+    drawPixels(
+        canvas, rows, spriteColors(tones, dim = mood == PetMood.SAD, name = sprite), dot,
+        (left + frame.side * step).toFloat(), (top - frame.up * step).toFloat(),
+    )
+    // What floats around it, in the page's sizes: 2 to the pet's 3, only the cloud's pixels are as big as the pet's.
     val colors = spriteColors(tones)
-    val small = maxOf(1, dot * 2 / 5)
-    val petTop = (high - PET_SIZE) * dot
-    val right = (PET_WIDE + PET_SIZE) / 2 * dot   // the pet's right edge
-    fun around(picture: List<String>, x: Int, y: Int) =
-        drawPixels(canvas, picture, colors, small, x.coerceIn(0, bitmap.width - picture[0].length * small).toFloat(), maxOf(0, y).toFloat())
+    val small = maxOf(1, dot * 2 / 3)
+    fun around(picture: List<String>, x: Int, y: Int, size: Int = small) =
+        drawPixels(canvas, picture, colors, size, x.coerceIn(0, bitmap.width - picture[0].length * size).toFloat(), maxOf(0, y).toFloat())
     frame.hearts?.let { rise ->
-        around(HEART, 3 * dot - dot / 2, petTop - dot - rise * dot)
-        around(HEART, right - 2 * dot, petTop - 2 * dot - rise * dot)
+        around(HEART, left - small, top - (rise + 1) * step)
+        around(HEART, right - 5 * small, top - (rise + 2) * step)
     }
     // Asleep, but tapped awake for the hop (its frames have open eyes): no "z z" meanwhile.
     if (mood == PetMood.ASLEEP && frame.eyesClosed) {
-        around(SLEEP, right - dot, petTop + dot / 2)
-        around(SLEEP, right + dot, petTop - dot * 3 / 2)
+        around(SLEEP, right - 2 * small, top + small)
+        around(SLEEP, right + 3 * small, top - 4 * small)
     }
-    if (mood == PetMood.SAD) around(DROP, right - dot, petTop + 4 * dot)
-    if (mood == PetMood.LONELY) {   // in the middle, touching its ears, in the sizes of the page's stage (3 to the pet's 5)
-        val size = maxOf(1, dot * 3 / 5)
-        val x = (bitmap.width - RAIN_CLOUD[0].length * size) / 2
-        val y = (high - rows.size) * dot + dot * 12 / 5 - RAIN_CLOUD.size * size
-        drawPixels(canvas, RAIN_CLOUD, colors, size, x.toFloat(), maxOf(0, y).toFloat())
+    if (mood == PetMood.SAD) around(DROP, right - 2 * small, top + 10 * small)
+    if (mood == PetMood.LONELY) {   // in the middle, touching its ears
+        around(RAIN_CLOUD, (left + right - RAIN_CLOUD[0].length * dot) / 2, top + (4 - RAIN_CLOUD.size) * dot, dot)
     }
     return bitmap
 }
@@ -144,5 +139,5 @@ fun meadowBitmap(width: Int, height: Int, block: Int, night: Boolean, colors: Ma
     return bitmap
 }
 
-/** How high the grass is, in the meadow's blocks. */
+/** How high the grass is, in the meadow's blocks. The pet stands on the lowest but one. */
 const val GRASS_BLOCKS = 3

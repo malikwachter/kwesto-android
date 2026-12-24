@@ -2,6 +2,7 @@ package de.kwesto.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +76,7 @@ import de.kwesto.ui.theme.meadowScale
 import de.kwesto.ui.theme.nightArena
 import de.kwesto.ui.theme.pixelBitmap
 import de.kwesto.ui.theme.spriteColors
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -166,7 +168,7 @@ private fun ColumnScope.Full(boss: BossCard, encounter: Encounter?, now: Long, c
     // Below the box: a gap, the bar, the hits, and the encounter's strip with its small picture.
     val strip = encounter?.let { 12 + maxOf(lines(1), encounterRows(it)?.second?.toFloat() ?: 0f) } ?: 0f
     val (width, height) = arenaSize(c, HEADER + 18 * fontScale() + 4 + lines(1) + 4 + lines(1) + strip)
-    BossArena(boss, width, height, 3, GlanceModifier.fillMaxWidth().defaultWeight(), c)
+    BossArena(boss, width, height, 2f, GlanceModifier.fillMaxWidth().defaultWeight(), c)
     Spacer(GlanceModifier.height(4.dp))
     Bar(context.getString(R.string.hero_hp), boss.hp, boss.hpMax, c.red, c)
     Status(boss, now, c)
@@ -183,7 +185,7 @@ private fun ColumnScope.EncounterStrip(encounter: Encounter, now: Long, c: Kwest
         verticalAlignment = Alignment.CenterVertically,
     ) {
         encounterSprite(encounter.key, ALL_SPRITES.keys)?.let {
-            Sprite(it, 1, c)
+            Sprite(it, 1f, c)
             Spacer(GlanceModifier.width(6.dp))
         }
         Text(encounterWaits(context, encounter.key), GlanceModifier.defaultWeight(), style = text(c.text, 11), maxLines = 1)
@@ -198,7 +200,7 @@ private fun Wide(boss: BossCard, encounter: Encounter?, now: Long, c: KwestoColo
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         // A narrow widget keeps the room for the bar.
         val (width, height) = slotSize(if (LocalSize.current.width.value < 240) 40 else 58, c)
-        BossArena(boss, width, height, 2, GlanceModifier.size((width + 4).dp, (height + 4).dp), c)
+        BossArena(boss, width, height, 1.5f, GlanceModifier.size((width + 4).dp, (height + 4).dp), c)
         Spacer(GlanceModifier.width(8.dp))
         Column(GlanceModifier.defaultWeight()) {
             Text(bossName(context, boss.key), style = text(c.gold, 13, bold = true), maxLines = 1)
@@ -208,7 +210,7 @@ private fun Wide(boss: BossCard, encounter: Encounter?, now: Long, c: KwestoColo
         val picture = encounter?.let { encounterSprite(it.key, ALL_SPRITES.keys) }
         if (picture != null) {
             Spacer(GlanceModifier.width(6.dp))
-            Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(picture, 1, c, say = encounter?.let { encounterWaits(context, it.key) }) }
+            Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(picture, 1f, c, say = encounter?.let { encounterWaits(context, it.key) }) }
         }
     }
 }
@@ -219,10 +221,10 @@ private fun ColumnScope.Tile(boss: BossCard, encounter: Encounter?, now: Long, c
     val context = LocalContext.current
     Text(bossName(context, boss.key), style = text(c.gold, 11, bold = true), maxLines = 1)
     val (width, height) = arenaSize(c, lines(1) + 13 + lines(1))
-    BossArena(boss, width, height, 5, GlanceModifier.fillMaxWidth().defaultWeight(), c) {
+    BossArena(boss, width, height, 3f, GlanceModifier.fillMaxWidth().defaultWeight(), c) {
         encounter?.let { encounterSprite(it.key, ALL_SPRITES.keys) }?.let {
             Box(GlanceModifier.fillMaxSize().padding(end = 2.dp, bottom = arenaTurf(height).dp), contentAlignment = Alignment.BottomEnd) {
-                Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(it, 1, c, say = encounterWaits(context, encounter.key)) }
+                Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(it, 1f, c, say = encounterWaits(context, encounter.key)) }
             }
         }
     }
@@ -263,27 +265,34 @@ private fun slotSize(wide: Int, c: KwestoColors): Pair<Int, Int> =
     wide - 4 to (LocalSize.current.height.value - 2 * framePadding(c).value).toInt().coerceIn(24, 58) - 4
 
 /**
- * The box with its [picture] from edge to edge. The height around it is only an estimate, so the picture stands on the
+ * The box with its [picture] from edge to edge, as the [bitmap] for this screen. The height around it is only an estimate, so the picture stands on the
  * lower edge and keeps its own height (else the launcher would stretch it); what is left above is sky, in the
  * picture's color there.
  */
 @Composable
-private fun Arena(picture: PixelSheet, modifier: GlanceModifier, c: KwestoColors, content: @Composable () -> Unit = {}) {
-    val scale = meadowScale(picture.width.toFloat(), picture.height.toFloat(), LocalContext.current.resources.displayMetrics.density)
+private fun Arena(picture: PixelSheet, bitmap: Bitmap, modifier: GlanceModifier, c: KwestoColors, content: @Composable () -> Unit = {}) {
     Box(modifier.background(c.border).padding(2.dp)) {
         Box(GlanceModifier.fillMaxSize().background(Color(picture[0, 0])), contentAlignment = Alignment.BottomStart) {
-            Image(ImageProvider(arenaBitmap(picture, scale)), null, GlanceModifier.fillMaxWidth().height(picture.height.dp), contentScale = ContentScale.FillBounds)
+            Image(ImageProvider(bitmap), null, GlanceModifier.fillMaxWidth().height(picture.height.dp), contentScale = ContentScale.FillBounds)
             content()
         }
     }
 }
 
+/** How many screen pixels a dp gets in a box of this size. */
+@Composable
+private fun arenaScale(width: Int, height: Int): Float =
+    meadowScale(width.toFloat(), height.toFloat(), LocalContext.current.resources.displayMetrics.density)
+
 /** The boss in his night, as on the quest page. His name stands beside it, so the picture needs no words. */
 @Composable
-private fun BossArena(boss: BossCard, width: Int, height: Int, most: Int, modifier: GlanceModifier, c: KwestoColors, content: @Composable () -> Unit = {}) {
+private fun BossArena(boss: BossCard, width: Int, height: Int, most: Float, modifier: GlanceModifier, c: KwestoColors, content: @Composable () -> Unit = {}) {
     val name = bossSprite(boss.key)
     val rows = ALL_SPRITES.getValue(name)
-    Arena(nightArena(width, height, name, arenaBossDot(width, height, rows[0].length, rows.size, most), c.pixelTones), modifier, c, content)
+    val scale = arenaScale(width, height)
+    val dot = arenaBossDot(width, height, rows[0].length, rows.size, most, scale)
+    val night = nightArena(width, height, name, (rows[0].length * dot / scale).roundToInt(), c.pixelTones)
+    Arena(night, arenaBitmap(night, scale, name, dot, c.pixelTones), modifier, c, content)
 }
 
 /** Your land with the flag, and the waiting encounter on it: a tap on it opens its card. */
@@ -293,7 +302,8 @@ private fun LandArena(answer: ReminderAnswer, width: Int, height: Int, small: Bo
     val visitor = answer.encounter
     val places = arenaPlaces(width, height, small, visitor?.let(::encounterRows))
     val turf = arenaTurf(height).dp
-    Arena(landArena(width, height, answer.calendar?.season ?: Season.SPRING, places, c.pixelTones), modifier, c) {
+    val land = landArena(width, height, answer.calendar?.season ?: Season.SPRING, places, c.pixelTones)
+    Arena(land, arenaBitmap(land, arenaScale(width, height)), modifier, c) {
         Box(GlanceModifier.fillMaxSize().padding(start = places.flagAt.dp, bottom = turf), contentAlignment = Alignment.BottomStart) {
             val pixels = maxOf(1, (places.flagDot * context.resources.displayMetrics.density).toInt())
             val pictures = FLAG_PICTURES.map { pixelBitmap(it, spriteColors(c.pixelTones), pixels) }
@@ -305,7 +315,7 @@ private fun LandArena(answer: ReminderAnswer, width: Int, height: Int, small: Bo
         if (visitor != null && places.visitorAt != null) {
             Box(GlanceModifier.fillMaxSize().padding(start = places.visitorAt.dp, bottom = turf), contentAlignment = Alignment.BottomStart) {
                 Box(GlanceModifier.clickable(openGame(context, "encounter")).say(encounterWaits(context, visitor.key))) {
-                    Sprite("enc_${visitor.key}", places.visitorDot, c)
+                    Sprite("enc_${visitor.key}", places.visitorDot.toFloat(), c)
                 }
             }
         }
@@ -385,7 +395,7 @@ private fun ColumnScope.NoBoss(layout: HeroLayout, encounter: Encounter?, now: L
     }
     if (loggedOut) return LoggedOut(c)
     if (layout == HeroLayout.FULL) {
-        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("slime", 3, c) }
+        Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { Sprite("slime", 1.8f, c) }
         GameButton(context.getString(R.string.now_open_game), "battle", c)
         if (encounter != null) EncounterStrip(encounter, now, c)
         return
@@ -395,7 +405,7 @@ private fun ColumnScope.NoBoss(layout: HeroLayout, encounter: Encounter?, now: L
         Box(GlanceModifier.defaultWeight()) { GameButton(context.getString(R.string.now_open_game), "battle", c) }
         encounter?.let { encounterSprite(it.key, ALL_SPRITES.keys) }?.let {
             Spacer(GlanceModifier.width(6.dp))
-            Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(it, 1, c, say = encounterWaits(context, encounter.key)) }
+            Box(GlanceModifier.clickable(openGame(context, "encounter"))) { Sprite(it, 1f, c, say = encounterWaits(context, encounter.key)) }
         }
     }
 }
@@ -426,7 +436,11 @@ internal fun bossName(context: Context, key: String): String =
 private val BOSS_NAMES = mapOf(
     "shuffle_slime" to R.string.boss_shuffle_slime, "laundry_golem" to R.string.boss_laundry_golem,
     "dust_dragon" to R.string.boss_dust_dragon, "sock_hydra" to R.string.boss_sock_hydra,
-    "grumble_ghost" to R.string.boss_grumble_ghost,
+    "dish_kraken" to R.string.boss_dish_kraken, "snooze_clock" to R.string.boss_snooze_clock,
+    "cable_spider" to R.string.boss_cable_spider, "bin_troll" to R.string.boss_bin_troll,
+    "couch_ogre" to R.string.boss_couch_ogre, "mail_mimic" to R.string.boss_mail_mimic,
+    "crumb_king" to R.string.boss_crumb_king, "doomscroll_eye" to R.string.boss_doomscroll_eye,
+    "thirsty_plant" to R.string.boss_thirsty_plant, "grumble_ghost" to R.string.boss_grumble_ghost,
 )
 
 /** "Räuber wartet", the same words as the encounter's notification. */

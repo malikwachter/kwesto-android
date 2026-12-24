@@ -61,8 +61,8 @@ class StageWidgetTest {
         // Dropped by the first boss: at the border once the next one is there, before that where he stood
         val egg = stageNow(kept(pet = """null, "egg": true"""), hour)!!
         assertTrue(egg.egg)
-        assertEquals(stageBorder(350, egg.boss) - 70, stagePetAt(350, egg))
-        assertEquals(280, stagePetAt(350, egg.copy(boss = null)))
+        assertEquals(stageBorder(350, egg.boss) - 82, stagePetAt(350, egg))
+        assertEquals(268, stagePetAt(350, egg.copy(boss = null)))
     }
 
     /** "boss": null = just beaten, but only if the app asked for the boss: else it is always null. */
@@ -101,14 +101,14 @@ class StageWidgetTest {
         val stage = stageNow(kept(pet = fed(2, "now")), hour)!!
         assertEquals(2, stage.pet?.food)
         assertEquals(FEED_NOW, stage.pet?.feed)
-        assertEquals(8, stageBowlAt(350, stage))
+        assertEquals(4, stageBowlAt(350, stage))
         assertNull(stageBowlAt(350, stageNow(kept(), hour)!!))                                  // an older server
         assertNull(stageBowlAt(350, stageNow(kept(pet = fed(0, "now")), hour)!!))
         assertNull(stageBowlAt(350, stageNow(kept(pet = fed(1, "now"), paused = true), hour)!!))   // asleep
         // A decoration keeps its place, if the pet leaves room beside it
         val lights = stage.copy(party = StageParty.NIGHT_OF_LIGHTS)
-        assertEquals(76, stageBowlAt(350, lights))
-        assertEquals(8, stageBowlAt(350, lights.copy(boss = lights.boss!!.copy(hp = 139))))
+        assertEquals(76, stageBowlAt(350, lights.copy(boss = lights.boss!!.copy(hp = 20))))
+        assertEquals(4, stageBowlAt(350, lights.copy(boss = lights.boss!!.copy(hp = 139))))
         // It is hungry again the next day, as far as its care allows
         assertEquals(FEED_FED, stageNow(kept(pet = fed(1, "fed")), hour)!!.pet?.feed)
         assertEquals(FEED_NOW, stageNow(kept(pet = fed(1, "fed")), 13 * hour)!!.pet?.feed)
@@ -123,7 +123,7 @@ class StageWidgetTest {
     @Test
     fun theBowlIsGreyWhileThePetCannotEat() {
         val can = bowlPixels(true, emptyList())
-        assertEquals(STAGE_BOWL to 24, can.width to can.height)
+        assertEquals(STAGE_BOWL to 30, can.width to can.height)
         assertNotEquals(can.pixels.toList(), bowlPixels(false, emptyList()).pixels.toList())
         val tones = HandheldColors.pixelTones
         assertTrue((bowlPixels(false, tones).pixels.toSet() - tones.map { it.toArgb() }.toSet() - 0).isEmpty())
@@ -165,7 +165,7 @@ class StageWidgetTest {
     fun theBorderIsTheBosssHealthAndTheSunTheCare() {
         assertEquals(STAGE_HOME, stageBorder(350, 139, 139))
         assertEquals(350 - STAGE_NIGHT, stageBorder(350, 0, 139))
-        assertEquals(196, stageBorder(350, 62, 139))
+        assertEquals(190, stageBorder(350, 62, 139))
         assertEquals(350 - STAGE_NIGHT, stageBorder(350, 5, 0))   // an odd answer
         assertEquals(listOf(-30, -8, 16, 38, 60), listOf(0, 25, 50, 75, 100).map(::stageSunAt))
         assertEquals(listOf(0, 1, 2, 3, 4), listOf(0, 25, 50, 75, 100).map(::careLevel))
@@ -178,12 +178,14 @@ class StageWidgetTest {
         assertEquals(356 to 196, normal.fullWidth to normal.fullHeight)
         val flat = stageLayout(356f, 88f, 3, 1f)
         assertTrue(flat.flat)
-        assertEquals(74, flat.view)
+        assertTrue(flat.view >= STAGE_TALL)   // the tallest boss keeps his head
+        assertTrue(stageLayout(356f, 148f, 3, 1f).flat)
+        assertEquals(STAGE_VIEW, stageLayout(356f, 149f, 3, 1f).view)   // as high as the page's, with the numbers
         val narrow = stageLayout(150f, 196f, 3, 1f)
         assertEquals(STAGE_HOME + STAGE_NIGHT, narrow.width)   // both of them still fit
         assertTrue(narrow.unit < 1f)
         val low = stageLayout(356f, 60f, 3, 1f)
-        assertEquals(70, low.view)
+        assertTrue(low.view >= STAGE_TALL && low.unit < 1f)
         assertTrue(stageLayout(356f, 196f, 3, 1.3f).bars > normal.bars)
         assertEquals(stageLayout(356f, 196f, 3, 1.3f), stageLayout(356f, 196f, 3, 2f))
     }
@@ -206,18 +208,18 @@ class StageWidgetTest {
         assertEquals(Color(0xFF14081A).toArgb(), sheet[349, 0])        // the boss's night
         assertEquals(Color(0xFFE6EEF8).toArgb(), sheet[0, 153])        // snow
         assertNotEquals(sheet[0, 153], sheet[150, 153])                // the land won from this boss is brighter
-        assertEquals(Color(0xFFFF4130).toArgb(), sheet[205, 188])      // the boss's numbers
+        assertEquals(Color(0xFFFF4130).toArgb(), sheet[200, 188])      // the boss's numbers
         assertNotEquals(sheet[0, 153], draw(view.copy(season = Season.SUMMER))[0, 153])
         assertNotEquals(sheet[0, 0], draw(view.copy(pet = view.pet!!.copy(care = 9)))[0, 0])
     }
 
-    /** The string of lights belongs to your land: at the border (196) it is cut off. */
+    /** The string of lights belongs to your land: at the border (190) it is cut off. */
     @Test
     fun decorationsStayOnTheLand() {
         listOf(StageParty.SPRING_FESTIVAL, StageParty.NIGHT_OF_LIGHTS).forEach { party ->
             val plain = draw(view)
             val decorated = draw(view.copy(party = party))
-            for (y in 0 until 40) for (x in 196 until 350) assertEquals(plain[x, y], decorated[x, y])
+            for (y in 0 until 40) for (x in 190 until 350) assertEquals(plain[x, y], decorated[x, y])
         }
     }
 
@@ -229,15 +231,16 @@ class StageWidgetTest {
             val stage = view.copy(boss = view.boss!!.copy(hp = hp), pet = pet, season = season, party = party, fireworks = true)
             for (height in listOf(196f, 88f)) for (it in listOf(stage, stage.copy(boss = null))) assertFalse(draw(it, height = height).pixels.any { p -> p == 0 })
         }
-        listOf("shuffle_slime", "laundry_golem", "dust_dragon", "sock_hydra", "grumble_ghost", "from_a_newer_server").forEach { draw(view.copy(boss = view.boss!!.copy(key = it))) }
+        (BOSS_KEYS + "from_a_newer_server").forEach { draw(view.copy(boss = view.boss!!.copy(key = it))) }
     }
 
     @Test
     fun handheldKeepsToItsFourTones() {
         val tones = HandheldColors.pixelTones.map { it.toArgb() }.toSet()
-        val sky = stagePixels(view.copy(party = StageParty.BIRTHDAY), stageLayout(356f, 88f, 2, 1f), HandheldColors.pixelTones, HandheldColors.bossBar, HandheldColors.border)
+        val layout = stageLayout(356f, 88f, 2, 1f)
+        val sky = stagePixels(view.copy(party = StageParty.BIRTHDAY), layout, HandheldColors.pixelTones, HandheldColors.bossBar, HandheldColors.border)
         // Only the fresh strip of land is mixed lighter, like on the page.
-        val others = (0 until 74).flatMap { y -> (0 until sky.width).map { x -> sky[x, y] } }.toSet() - tones
+        val others = (0 until layout.view).flatMap { y -> (0 until sky.width).map { x -> sky[x, y] } }.toSet() - tones
         assertTrue("$others", others.isEmpty())
     }
 

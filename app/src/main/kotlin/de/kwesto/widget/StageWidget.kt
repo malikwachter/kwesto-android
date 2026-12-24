@@ -40,7 +40,8 @@ import de.kwesto.data.FEED_LONELY
 import de.kwesto.data.FEED_NOW
 import de.kwesto.data.HeroPet
 import de.kwesto.data.PetMood
-import de.kwesto.data.STAGE_PET_DOT
+import de.kwesto.data.STAGE_DOT
+import de.kwesto.data.STAGE_PET
 import de.kwesto.data.STAGE_TURF
 import de.kwesto.data.Settings
 import de.kwesto.data.StageView
@@ -54,15 +55,16 @@ import de.kwesto.data.stageMood
 import de.kwesto.data.stageNow
 import de.kwesto.data.stagePetAt
 import de.kwesto.reminders.Reminding
+import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.KwestoColors
 import de.kwesto.ui.theme.PET_HIGH
 import de.kwesto.ui.theme.PET_HIGH_FLAT
 import de.kwesto.ui.theme.PET_SPRITES
 import de.kwesto.ui.theme.PET_WIDE
-import de.kwesto.ui.theme.SPRITES
 import de.kwesto.ui.theme.SchemeColors
 import de.kwesto.ui.theme.StageWords
 import de.kwesto.ui.theme.bowlBitmap
+import de.kwesto.ui.theme.petMargin
 import de.kwesto.ui.theme.stageBitmap
 
 /**
@@ -212,7 +214,7 @@ private fun Bowl(pet: HeroPet, left: Int, bottom: Int, unit: Float, c: KwestoCol
     }
 }
 
-/** The pet at the flag, or its egg: [left] and [bottom] in page pixels, from the widget's edges. */
+/** The pet at the flag, or its egg: [left] (of a place [STAGE_PET] wide) and [bottom] in page pixels, from the widget's edges. */
 @Composable
 private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, flat: Boolean, unit: Float, c: KwestoColors) {
     val context = LocalContext.current
@@ -222,8 +224,10 @@ private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, flat:
     // Asleep as on the page: with hanging ears. A tap wakes it for its hop.
     val look = if (mood == PetMood.ASLEEP && !tapped) sprite + PetMood.LONELY.look else sprite
     val high = if (flat) PET_HIGH_FLAT else PET_HIGH
-    // Its picture is wider than the pet itself (room for the hearts), so it begins further left.
-    val room = (PET_WIDE - SPRITES.getValue(sprite)[0].length) / 2 * STAGE_PET_DOT
+    // A narrow pet stands on the right of its place, at the flag, the egg on the left. The picture is wider than the
+    // pet itself (room for the hearts), so it begins further left.
+    val columns = ALL_SPRITES.getValue(sprite)[0].length
+    val start = left + (if (egg) 0 else STAGE_PET - columns * STAGE_DOT) - petMargin(columns) * STAGE_DOT
     val words = context.getString(
         when {
             egg -> R.string.pet_egg
@@ -234,10 +238,10 @@ private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, flat:
             else -> R.string.pet_happy
         },
     )
-    val dot = STAGE_PET_DOT * unit
+    val dot = STAGE_DOT * unit
     val tap = if (stage.pet == null) openGame(context, "today") else actionRunCallback<StagePetTapAction>()   // the egg is opened in the game
     Box(
-        GlanceModifier.fillMaxSize().padding(start = (maxOf(0, left - room) * unit).dp, bottom = (bottom * unit).dp),
+        GlanceModifier.fillMaxSize().padding(start = (maxOf(0, start) * unit).dp, bottom = (bottom * unit).dp),
         contentAlignment = Alignment.BottomStart,
     ) {
         Box(

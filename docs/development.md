@@ -106,10 +106,11 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/widget/HeroWidget.kt` | the widget "hero" (Glance): its three looks, pixel pictures as bitmaps, its receiver | look of the widget |
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
-| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg, bowl; each pet also lonely `_low` and overjoyed `_joy`), colors of a sad pet | a new pet |
-| `…/ui/theme/GameSprites.kt` | the bosses and the encounters, copied from `sprites.js`, with the visiting people's colors | a new boss or encounter |
+| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, egg, bowl, items), which picture has which colors (`spritePalette`), colors of a sad pet | – |
+| `…/ui/theme/Creatures.kt` | the pets (awake, lonely `_low`, overjoyed `_joy`, closed eyes) and the bosses (with what they leave lying around), each with its own colors, copied from the server's `creatures.js` | a new pet or boss |
+| `…/ui/theme/GameSprites.kt` | the encounters, copied from `sprites.js`, with the visiting people's colors | a new encounter |
 | `…/data/PetWidget.kt` | the widget "pet": its mood by the clock and the XP, when it changes, how it moves (`petMotion`) | sleeping hours, how long it is pleased |
-| `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, closed eyes, hearts, "z z", rain cloud | a new pet: its closed eyes |
+| `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, hearts, "z z", rain cloud | how much room is around the pet (`PET_*`) |
 | `…/widget/PetWidget.kt` | the widget "pet" (Glance): drawing, the hop, its receiver, the redraw by the clock | look of the widget |
 | `res/xml/pet_widget.xml`, `res/layout/pet_*.xml` | the widget "pet"'s size and description; the ViewFlipper with its moving picture | first size |
 | `…/data/StageWidget.kt` | the widget "Pet & boss": what the stage shows (`stageNow`), where the border, the pet and the sun stand, its sizes | measures (`STAGE_*`) |
@@ -408,9 +409,9 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
   widgets may differ. Backing out keeps the pet. The activity is exported (the launcher starts it) but
   only works for our own widgets "hero".
 - **Pixel pictures:** a widget can't draw on a Canvas, so `pixelBitmap` paints the grid from
-  `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
-  screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg,
-  before the first win a pale paw (see the widget "pet").
+  `ui/theme/Sprites.kt` and `Creatures.kt` into a bitmap, whole screen pixels per pixel, as near to *dot* dp
+  as that allows, so the launcher never stretches (blurs) it. Pets are drawn finer than the hero (1.8 dp to his 3),
+  about as in the page's battle. A pet the app doesn't know yet shows the egg, before the first win a pale paw (see the widget "pet").
   Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`). Lonely or
   overjoyed (`pet.mood`, servers from 0.14 on): a picture of its own in full color (`petLook`), without the
   cloud and the hearts, like the page's pet card.
@@ -468,7 +469,7 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
   full size. Its corners are see-through, so it needs 4 bytes per pixel: it is kept below a third of the
   screen's pixels, because Android limits what a widget may send, and Glance sends it for upright and sideways.
 - **Sizes** (`stageLayout`): the card keeps the page's size, a higher widget gets more sky. Too low for the
-  numbers: flat, without them. Narrower than land and night need: everything shrinks.
+  page's picture (106) above the numbers: flat, without them; the sign then hangs beside the boss, without his name. Narrower than land and night need: everything shrinks.
 - **Left out:** snow, leaves and rain (a widget only turns over finished pictures), the pet's bubble, the border's
   jump after a battle.
 - **Taps:** the pet hops, the night opens the battle, the land the quest page. Unlike in the widget "pet" it sleeps
@@ -477,6 +478,8 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
 - **The pet's bowl** (`stageBowlAt`, `bowlBitmap`) is a picture of its own in front of the pet, like the page's button:
   "Feed", or grey with the reason ("full", "75 %", "lonely"). A tap opens the quest page, as in the widget "pet".
 - **When the page's stage changes** (`stage.js`, `.stage…` in `style.css`, `st_…` in `sprites.js`), change it here too.
+- **When a pet or boss is new or redrawn** (`creatures.js`): `ui/theme/Creatures.kt`; the closed eyes (`blink`) are only
+  here, the page's pets don't blink. A boss also needs `BOSS_IMAGES`, `BOSS_NAMES` and its name in both `strings.xml`.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
 
@@ -508,7 +511,7 @@ without the moon (decided 2026-12-20); the land behind the boss and after a win:
   and at its own wake-ups (`bossWakeUps`, part of `nextAlarm`): every whole hour before the battle, half
   an hour before and at it. Without them "in 4 h" stayed up to 3 hours (the background check) too long.
 - **Taps:** the widget opens the battle (`#go=battle`), without a boss the quest page (`#go=today`), the encounter part its card (`#go=encounter`).
-- **Pictures:** `ui/theme/GameSprites.kt`. A boss the app doesn't know yet gets the slime and the name
+- **Pictures:** `ui/theme/Creatures.kt` and `GameSprites.kt`. A boss the app doesn't know yet gets the slime and the name
   "Boss"; an unknown encounter shows only "Someone is waiting".
 - **⚙ "App" in the page** lists it as `boss` (`Capabilities.widgets`); a page that doesn't know the key
   leaves it out.

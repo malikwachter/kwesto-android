@@ -18,7 +18,7 @@ class ReportsTest {
 
     @Test
     fun everyPictureCanBeDrawn() {
-        listOf("shuffle_slime", "laundry_golem", "dust_dragon", "sock_hydra", "grumble_ghost", "unknown")
+        (BOSS_KEYS + "unknown")
             .forEach { assertTrue(report.copy(boss = it).picture in ALL_SPRITES) }
         assertTrue("hero" in ALL_SPRITES)
     }

@@ -10,9 +10,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import de.kwesto.data.BossCard
-import de.kwesto.data.STAGE_BOWL_DOT
+import de.kwesto.data.STAGE_DOT
+import de.kwesto.data.STAGE_FOE
 import de.kwesto.data.STAGE_HOME
 import de.kwesto.data.STAGE_TURF
+import de.kwesto.data.STAGE_VIEW
 import de.kwesto.data.Season
 import de.kwesto.data.StageLayout
 import de.kwesto.data.StageParty
@@ -136,9 +138,6 @@ private val GROUNDS = mapOf(
     ),
 )
 
-/** What each boss leaves lying around on its side, by its picture. */
-private val MESS = mapOf("slime" to "puddle", "golem" to "shirt", "dragon" to "dust", "hydra" to "sock", "ghost" to "fog")
-
 /** [this] mixed with [part] of [other], as mixColor() on the page. */
 private fun Color.mixed(other: Color, part: Float) = Color(
     red * (1 - part) + other.red * part, green * (1 - part) + other.green * part, blue * (1 - part) + other.blue * part,
@@ -149,8 +148,10 @@ private fun Color.mixed(other: Color, part: Float) = Color(
 /** A painted surface in a scheme with only four tones takes one of them too, like the pictures. */
 private fun Color.toned(tones: List<Color>): Color = if (tones.size == 4) toTones(mapOf('x' to this), tones).getValue('x') else this
 
-private fun palette(tones: List<Color>, own: Map<Char, Color>): Map<Char, Color> =
-    (SPRITE_COLORS + own).let { if (tones.size == 4) toTones(it, tones) else it }
+private fun rowsOf(name: String): List<String> = STAGE_SPRITES[name] ?: ALL_SPRITES.getValue(name)
+
+private fun palette(name: String, tones: List<Color>, own: Map<Char, Color> = emptyMap()): Map<Char, Color> =
+    (spritePalette(name) + own).let { if (tones.size == 4) toTones(it, tones) else it }
 
 /**
  * Paints the parts of a stage on [sheet], in page pixels. Its ground begins at [view]. Your land goes from the left up
@@ -166,12 +167,12 @@ internal class Scenery(val sheet: PixelSheet, val view: Int, val tones: List<Col
 
     /** A picture standing on the ground, or [bottom] above it. */
     fun put(name: String, dot: Int, left: Int, bottom: Int = 0, own: Map<Char, Color> = emptyMap()) {
-        val rows = STAGE_SPRITES[name] ?: ALL_SPRITES.getValue(name)
-        sheet.draw(rows, palette(tones, own), dot, left, view - bottom - rows.size * dot)
+        val rows = rowsOf(name)
+        sheet.draw(rows, palette(name, tones, own), dot, left, view - bottom - rows.size * dot)
     }
 
     fun hang(name: String, dot: Int, left: Int, top: Int, own: Map<Char, Color> = emptyMap()) =
-        sheet.draw(STAGE_SPRITES.getValue(name), palette(tones, own), dot, left, top)
+        sheet.draw(rowsOf(name), palette(name, tones, own), dot, left, top)
 
     /** A picture that repeats from [from] on and is cut off at [to]. */
     private fun repeated(name: String, dot: Int, colors: Map<Char, Color>, from: Int, to: Int, top: Int) {
@@ -182,7 +183,7 @@ internal class Scenery(val sheet: PixelSheet, val view: Int, val tones: List<Col
     }
 
     /** A string of lights or pennants across your land. */
-    fun string(name: String, g: Int) = repeated(name, 3, palette(tones, emptyMap()), 0, g, 6)
+    fun string(name: String, g: Int) = repeated(name, 3, palette(name, tones), 0, g, 6)
 
     private fun bands(colors: List<Color>, ends: List<Int>, left: Int, right: Int) {
         var top = 0
@@ -243,8 +244,8 @@ internal class Scenery(val sheet: PixelSheet, val view: Int, val tones: List<Col
 
     /** What the boss leaves lying around, [i]: every second one is a rock. Its right edge is at [right]. */
     fun mess(boss: String, i: Int, right: Int) {
-        val name = if (i % 2 == 1) "rock" else MESS[boss] ?: "rock"
-        put(name, 3, right - STAGE_SPRITES.getValue(name)[0].length * 3, own = if (i % 2 == 1) DARK_ROCK else emptyMap())
+        val name = if (i % 2 == 1) "rock" else BOSS_MESS[boss] ?: "rock"
+        put(name, 3, right - rowsOf(name)[0].length * 3, own = if (i % 2 == 1) DARK_ROCK else emptyMap())
     }
 
     /** The strip of ground, [high] pixels: a light edge on the soil, brighter from [wonFrom] on. */
@@ -284,9 +285,9 @@ fun stagePixels(stage: StageView, layout: StageLayout, tones: List<Color>, bossB
         }
         // The boss's side: what it leaves lying around, and the boss itself. The flag marks the border.
         stage.boss?.let { bossSprite(it.key) }?.let { boss ->
-            repeat(maxOf(1, (night - 74) / 40)) { i -> mess(boss, i, width - 72 - i * 40) }
+            repeat(maxOf(0, (night - STAGE_FOE - 8) / 40)) { i -> mess(boss, i, width - STAGE_FOE - 8 - i * 40) }
             put("flag", 4, g - 4)
-            put(boss, 4, width - 10 - ALL_SPRITES.getValue(boss)[0].length * 4)
+            put(boss, STAGE_DOT, width - 6 - rowsOf(boss)[0].length * STAGE_DOT)
         }
         ground(g, wonFrom = if (night > 0) STAGE_HOME else g)
         if (!layout.flat) {
@@ -346,9 +347,9 @@ fun stageBitmap(stage: StageView, layout: StageLayout, words: StageWords, c: Kwe
 }
 
 /** The pet's bowl, one pixel [dot] big, greyed while the pet can't eat now ([can] false). In four tones it gets one tone darker. */
-fun bowlPixels(can: Boolean, tones: List<Color>, dot: Int = STAGE_BOWL_DOT): PixelSheet {
+fun bowlPixels(can: Boolean, tones: List<Color>, dot: Int = STAGE_DOT): PixelSheet {
     val rows = SPRITES.getValue("bowl")
-    val colors = if (can || tones.size == 4) spriteColors(tones, dim = !can) else SPRITE_COLORS.mapValues { (_, c) -> greyed(c, light = 1f) }
+    val colors = if (can || tones.size == 4) spriteColors(tones, dim = !can, name = "bowl") else spritePalette("bowl").mapValues { (_, c) -> greyed(c, light = 1f) }
     return PixelSheet(rows[0].length * dot, rows.size * dot).apply { draw(rows, colors, dot, 0, 0) }
 }
 
@@ -394,7 +395,7 @@ private class StageWriting(
     fun draw() {
         if (stage.asleep && stage.boss != null) {
             paint.textSize = 14f
-            write("z Z", layout.width - 8 - paint.measureText("z Z"), layout.view - 66f + 13, ASLEEP.toned(tones))
+            write("z Z", layout.width - 8 - paint.measureText("z Z"), layout.view - 72f + 13, ASLEEP.toned(tones))
         }
         if (stage.boss != null) sign()
         if (layout.flat) return
@@ -415,20 +416,23 @@ private class StageWriting(
         canvas.drawRect(left, top, right, bottom, paint)
     }
 
-    /** Flat, a tall boss reaches up to its sign: it hangs beside the boss, or in front of it once the night is narrow. */
+    /**
+     * In one line above the boss, with his name if there is room. On a lower picture he reaches up to it: then it hangs
+     * beside him, or in front of him once the night is narrow.
+     */
     private fun sign() {
         paint.textSize = 11 * font
-        val named = !layout.flat && night >= maxOf(150f, paint.measureText(words.boss) + 28)
-        val lines = listOfNotNull((words.boss to SIGN_NAME).takeIf { named }, words.days to SIGN_DAYS)
-        val row = 13 * font
-        val wide = lines.maxOf { paint.measureText(it.first) } + 14
-        val right = layout.width - (if (layout.flat && night >= wide + 86) 74f else 7f)
-        val high = lines.size * row + 6
-        box(SIGN_LINE.toned(tones), right - wide, 7f, right, 7 + high)
-        box(NIGHT_SKY[0].toned(tones), right - wide + 2, 9f, right - 2, 5 + high)
-        lines.forEachIndexed { i, (text, color) ->
-            write(text, right - 7 - paint.measureText(text), 10 + i * row + 10 * font, color.toned(tones))
-        }
+        val above = layout.view >= STAGE_VIEW
+        val days = paint.measureText(words.days)
+        val name = paint.measureText(words.boss) + 7 * font
+        val named = above && name + days + 20 < night
+        val wide = days + 14 + (if (named) name else 0f)
+        val right = layout.width - (if (!above && night >= wide + STAGE_FOE + 12) STAGE_FOE.toFloat() else 7f)
+        val high = 13 * font + 6
+        box(SIGN_LINE.toned(tones), right - wide, 5f, right, 5 + high)
+        box(NIGHT_SKY[0].toned(tones), right - wide + 2, 7f, right - 2, 3 + high)
+        if (named) write(words.boss, right - wide + 7, 8 + 10 * font, SIGN_NAME.toned(tones))
+        write(words.days, right - 7 - days, 8 + 10 * font, SIGN_DAYS.toned(tones))
     }
 
     /** Your side: the care beside a small sun (the egg has none). The boss's: its HP, of how many only where it fits. */
@@ -439,7 +443,7 @@ private class StageWriting(
             val text = "$care %"
             val left = (border - 21 - paint.measureText(text)) / 2
             val top = middle.roundToInt() - sun.size
-            val colors = palette(tones, emptyMap())
+            val colors = palette("sun", tones)
             sun.forEachIndexed { y, row ->
                 row.forEachIndexed { x, char ->
                     colors[char]?.let { box(it, left.roundToInt() + x * 2f, top + y * 2f, left.roundToInt() + x * 2f + 2, top + y * 2f + 2) }

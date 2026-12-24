@@ -88,13 +88,19 @@ fun careLevel(care: Int?): Int = when {
 
 // Measures in the page's pixels, one of them is one dp here. The land is never narrower than HOME (else the
 // pet has no room), the night never than NIGHT.
-const val STAGE_HOME = 108
-const val STAGE_NIGHT = 84
-const val STAGE_PET = 60
+const val STAGE_HOME = 120
+const val STAGE_NIGHT = 104
+/** The widest pet. A narrower one keeps its distance to the flag. */
+const val STAGE_PET = 72
+/** The tallest boss and pet, and the boss with his distance to the right edge. */
+const val STAGE_TALL = 84
+const val STAGE_FOE = 90
+/** How high the page's picture is: with the sign above the boss. */
+const val STAGE_VIEW = 106
 /** The strip of ground below the picture. */
 const val STAGE_TURF = 8
-/** One pixel of the pet. */
-const val STAGE_PET_DOT = 5
+/** One pixel of the pet, the boss and the bowl. */
+const val STAGE_DOT = 3
 
 /** Where the border stands on a stage [width] wide: the less HP the boss has, the more land is yours. */
 fun stageBorder(width: Int, hp: Int, hpMax: Int): Int =
@@ -111,9 +117,8 @@ fun stagePetAt(width: Int, stage: StageView): Int =
     if (stage.boss == null && stage.pet != null) minOf(width - STAGE_PET - 8, (width * 0.2).roundToInt() * 2)
     else stageBorder(width, stage.boss) - 4 - STAGE_PET - 6
 
-/** The pet's bowl: one pixel of it, and how wide it is. */
-const val STAGE_BOWL_DOT = 3
-const val STAGE_BOWL = 36
+/** How wide the pet's bowl is. */
+const val STAGE_BOWL = 42
 
 /**
  * Where the bowl's left edge is, null without one: it stands there while there is food, but not on a pause day. A special
@@ -121,7 +126,7 @@ const val STAGE_BOWL = 36
  */
 fun stageBowlAt(width: Int, stage: StageView): Int? {
     if (stage.asleep || (stage.pet?.food ?: 0) <= 0) return null
-    return if (stage.party != null && stagePetAt(width, stage) >= 76 + STAGE_BOWL) 76 else 8
+    return if (stage.party != null && stagePetAt(width, stage) >= 76 + STAGE_BOWL) 76 else 4
 }
 
 /** How high the sun stands above the ground. From 75 % care on it is clear of the hills. */
@@ -141,14 +146,14 @@ data class StageLayout(val unit: Float, val line: Int, val width: Int, val view:
     val flat get() = bars == 0
 }
 
-/** [line]: how thick the frame is. The numbers need room above them for the pet's hop (PET_HIGH in ui/theme/PetScene.kt). */
+/** [line]: how thick the frame is. Without room for the page's picture above the numbers they go, lower than the boss everything shrinks. */
 fun stageLayout(widthDp: Float, heightDp: Float, line: Int, fontScale: Float): StageLayout {
-    val unit = minOf(1f, widthDp / (STAGE_HOME + STAGE_NIGHT + 2 * line), heightDp / (14 * STAGE_PET_DOT + STAGE_TURF + 2 * line))
-    // Rounded first: the division leaves 191.99998 where 192 is meant.
+    val unit = minOf(1f, widthDp / (STAGE_HOME + STAGE_NIGHT + 2 * line), heightDp / (STAGE_TALL + 2 + STAGE_TURF + 2 * line))
+    // Rounded first: the division leaves 223.99998 where 224 is meant.
     val width = (widthDp / unit + 0.01f).toInt() - 2 * line
     val room = (heightDp / unit + 0.01f).toInt() - 2 * line - STAGE_TURF
     val bars = (29 * stageFont(fontScale)).roundToInt()
-    return if (room - bars >= 17 * STAGE_PET_DOT) StageLayout(unit, line, width, room - bars, bars) else StageLayout(unit, line, width, room, 0)
+    return if (room - bars >= STAGE_VIEW) StageLayout(unit, line, width, room - bars, bars) else StageLayout(unit, line, width, room, 0)
 }
 
 /** The writing grows with Android's text size, as far as the picture has room for it. */
