@@ -22,7 +22,8 @@ class PetWidgetTest {
     private val pet = HeroPet("fox", "Pip", 4, sad = false)
     private val everyAge = PET_SPRITES.flatMap { species -> PetAge.entries.map { petSprite(HeroPet(species, null, 1, false, age = it), PET_SPRITES) } }
     private fun at(time: String) = LocalDateTime.parse("2026-12-22T$time").atZone(zone).toInstant().toEpochMilli()
-    private fun mood(time: String, pet: HeroPet? = this.pet, pleasedUntil: Long = 0) = petMood(pet, pleasedUntil, at(time), zone)
+    private fun mood(time: String, pet: HeroPet? = this.pet, pleasedUntil: Long = 0, paused: Boolean = false) =
+        petMood(pet, pleasedUntil, paused, at(time), zone)
 
     @Test
     fun theMoodFollowsTheClock() {
@@ -50,6 +51,17 @@ class PetWidgetTest {
         assertEquals(PetMood.OVERJOYED, mood("12:00", joy))
         assertEquals(PetMood.ASLEEP, mood("23:00", joy))
         assertEquals(PetMood.OVERJOYED, mood("23:00", joy, pleasedUntil = at("23:10")))   // new XP wakes it
+    }
+
+    /** As on the page and in "Pet & boss": nothing wakes it, and nobody has to see it lonely on a day off. */
+    @Test
+    fun onAPauseDayItSleepsAllDay() {
+        val lonely = pet.copy(sad = true, mood = PET_LONELY)
+        for (one in listOf(pet, pet.copy(sad = true), lonely, pet.copy(mood = PET_OVERJOYED))) {
+            for (time in listOf("12:00", "23:00")) assertEquals(PetMood.ASLEEP, mood(time, one, pleasedUntil = at("23:10"), paused = true))
+        }
+        assertEquals(PetMood.ASLEEP, mood("12:00", pleasedUntil = at("12:30"), paused = true))
+        assertEquals(PetMood.HAPPY, mood("12:00", pet = null, paused = true))   // the egg
     }
 
     @Test

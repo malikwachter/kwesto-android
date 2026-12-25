@@ -430,7 +430,8 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
 - **Age** (`pet.age`, `PetAge`; servers from 0.14 on): baby, grown or old, a picture of its own for each. Never worked out
   from the level: the pet grows in a short scene on the quest page, and the server changes `age` only then. Without the
   value, or with one the app doesn't know, it is grown. A baby is drawn with the same pixels, so it is smaller.
-- **Mood** (`petMood`), the first that fits: lonely (the server's `mood`), sad (its `sad`, which is true for a
+- **Mood** (`petMood`), the first that fits: asleep on a pause day, all day and without a blanket (as on the page and in
+  "Pet & boss", decided 2026-12-25), lonely (the server's `mood`), sad (its `sad`, which is true for a
   lonely pet too), pleased for 30 minutes after the hero gained XP, asleep from 22:00 to 6:00 on the phone's
   clock under a blanket (as in "Pet & boss", see there), overjoyed (`mood`), else happy. Overjoyed ends after its last day (`until`) also offline (`heroNow`);
   lonely has no end the app could know. Looks like on the page's stage: closed eyes under a rain cloud on the

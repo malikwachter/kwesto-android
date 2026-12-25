@@ -22,11 +22,13 @@ val PET_SLEEP: LocalTime = LocalTime.of(22, 0)
 val PET_WAKE: LocalTime = LocalTime.of(6, 0)
 
 /**
- * Lonely and sad win over everything (like in the game), and new XP late in the evening wakes the pet for a
- * while. An overjoyed one sleeps at night too.
+ * On a pause day it sleeps all day, a lonely one too, as on the page and in "Pet & boss" (stageMood). Else lonely and sad
+ * win over everything (like in the game), and new XP late in the evening wakes the pet for a while: only here, the page
+ * lets it sleep. An overjoyed one sleeps at night too.
  */
-fun petMood(pet: HeroPet?, pleasedUntil: Long, now: Long, zone: ZoneId): PetMood = when {
+fun petMood(pet: HeroPet?, pleasedUntil: Long, paused: Boolean, now: Long, zone: ZoneId): PetMood = when {
     pet == null -> PetMood.HAPPY   // the egg has no moods
+    paused -> PetMood.ASLEEP
     pet.mood == PET_LONELY -> PetMood.LONELY
     pet.sad -> PetMood.SAD
     // Not further ahead than it can be: the phone's clock was set back.

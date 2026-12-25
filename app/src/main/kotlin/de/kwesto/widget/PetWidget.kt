@@ -226,7 +226,7 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolea
     val none = sprite == PET_TO_COME   // only a pale paw: it doesn't move, a tap opens the game
     // Not hatched yet, or a newer server's pet that this app has no picture for: both are an egg in all they do.
     val egg = sprite == "egg" || none
-    val mood = petMood(pet.takeUnless { egg }, pleasedUntil, moment.now, zone)
+    val mood = petMood(pet.takeUnless { egg }, pleasedUntil, paused, moment.now, zone)
     val night = petNight(moment.now, zone)
     val tones = c.pixelTones
     // The room inside the window: its frame, the meadow's own line and the name below.
@@ -254,8 +254,9 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolea
         },
     )
     val thinks = petThinks(pet.takeUnless { egg }, mood, paused)
-    // Asleep it lies under its blanket, as in "Pet & boss". A tap wakes it for its hop.
-    val inBed = mood == PetMood.ASLEEP && !moment.tapped
+    // As in "Pet & boss": asleep with hanging ears, at night under its blanket, on a pause day without. A tap wakes it for its hop.
+    val sleeps = mood == PetMood.ASLEEP && !moment.tapped
+    val inBed = sleeps && !paused
     val ground = block * (GRASS_BLOCKS - 2)
     Box(
         GlanceModifier.fillMaxWidth().defaultWeight().background(c.border).padding(2.dp)
@@ -268,7 +269,8 @@ private fun ColumnScope.Meadow(pet: HeroPet?, eggWaits: Boolean?, paused: Boolea
             Box(GlanceModifier.padding(bottom = ground.dp)) {
                 AndroidRemoteViews(
                     petFlipper(
-                        context, if (inBed) sprite + PetMood.LONELY.look else sprite, mood, petMotion(mood, egg, moment.tapped, calm()), c, dot, high, thinks, inBed,
+                        context, if (sleeps) sprite + PetMood.LONELY.look else sprite, mood, petMotion(mood, egg, moment.tapped, calm()), c, dot, high, thinks, inBed,
+                        bright = !night,
                     ),
                     GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
                 )
@@ -342,13 +344,14 @@ internal fun calm(): Boolean = !ValueAnimator.areAnimatorsEnabled()
 /**
  * The moving picture. Glance itself has none, but a widget may hold a ViewFlipper: the launcher turns
  * its pictures over by itself, without the app. The same picture is painted and sent only once.
- * [dot]: dp per pixel of the pet. [thinks]: there is a bubble beside it. [inBed]: it lies under its blanket.
+ * [dot]: dp per pixel of the pet. [thinks]: there is a bubble beside it. [inBed]: it lies under its blanket. [bright]: before the meadow's day sky.
  */
 internal fun petFlipper(
     context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Float, high: Int, thinks: Boolean = false, inBed: Boolean = false,
+    bright: Boolean = false,
 ): RemoteViews {
     val pixels = maxOf(1, (dot * context.resources.displayMetrics.density).roundToInt())
-    val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high, thinks, inBed) }
+    val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high, thinks, inBed, bright) }
     return flipper(context, motion.frames.map(pictures::getValue), motion.every)
 }
 

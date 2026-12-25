@@ -70,9 +70,11 @@ fun thoughtColors(c: KwestoColors): Map<Char, Color> =
 /**
  * One [frame] of the pet, [dot] screen pixels per pixel, [high] of them high ([PET_HIGH] or [PET_HIGH_FLAT]). The feet are on the picture's
  * lower edge. [thinks]: its bubble takes the place of the right heart. [inBed]: it lies under its blanket.
+ * [bright]: it stands before the meadow's day sky, which in a scheme with four tones is as light as the "z z".
  */
 fun petBitmap(
     sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>, dot: Int, high: Int = PET_HIGH, thinks: Boolean = false, inBed: Boolean = false,
+    bright: Boolean = false,
 ): Bitmap {
     val bitmap = createBitmap(PET_WIDE * dot, high * dot)
     val canvas = Canvas(bitmap)
@@ -92,16 +94,17 @@ fun petBitmap(
     // What floats around it, in the page's sizes: 2 to the pet's 3, only the cloud's pixels are as big as the pet's.
     val colors = spriteColors(tones)
     val small = maxOf(1, dot * 2 / 3)
-    fun around(picture: List<String>, x: Int, y: Int, size: Int = small) =
-        drawPixels(canvas, picture, colors, size, x.coerceIn(0, bitmap.width - picture[0].length * size).toFloat(), maxOf(0, y).toFloat())
+    fun around(picture: List<String>, x: Int, y: Int, size: Int = small, own: Map<Char, Color> = colors) =
+        drawPixels(canvas, picture, own, size, x.coerceIn(0, bitmap.width - picture[0].length * size).toFloat(), maxOf(0, y).toFloat())
     frame.hearts?.let { rise ->
         around(HEART, left - small, top - (rise + 1) * step)
         if (!thinks) around(HEART, right - 5 * small, top - (rise + 2) * step)
     }
     // Asleep, but tapped awake for the hop (its frames have open eyes): no "z z" meanwhile.
     if (mood == PetMood.ASLEEP && frame.eyesClosed) {
-        around(SLEEP, right - 2 * small, top + small)
-        around(SLEEP, right + 3 * small, top - 4 * small)
+        val ink = if (bright && tones.size == 4) mapOf('w' to tones[0]) else colors
+        around(SLEEP, right - 2 * small, top + small, own = ink)
+        around(SLEEP, right + 3 * small, top - 4 * small, own = ink)
     }
     if (mood == PetMood.SAD) around(DROP, right - 2 * small, top + 10 * small)
     if (mood == PetMood.LONELY) {   // in the middle, touching its ears
