@@ -47,3 +47,10 @@ fun offlineSince(since: Long, now: Long, zone: ZoneId = ZoneId.systemDefault(), 
     }
     return then.format(style.withLocale(locale))
 }
+
+/** "Back online" (ui/web/OfflineBar.kt) in hard steps: 1.2 seconds in all, its edge is green after the first half. */
+const val ONLINE_STEPS = 20
+const val ONLINE_STEP_MS = 60L
+
+/** How much of the edge is green after [step] steps, 0 to 1. */
+fun onlineShare(step: Int): Float = (step / (ONLINE_STEPS / 2f)).coerceIn(0f, 1f)

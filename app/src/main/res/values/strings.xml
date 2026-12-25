@@ -50,6 +50,7 @@
     <string name="log_out">Log out</string>
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
+    <string name="back_online">BACK ONLINE</string>
     <string name="pause_bar">PAUSED TODAY</string>
     <string name="widget_logged_out">Not logged in</string>
     <string name="widget_log_in">Log in</string>
@@ -120,9 +121,9 @@
 
     <!-- Long press on the app icon (shortcuts) -->
     <string name="shortcut_new">New quest</string>
-    <string name="shortcut_today">Today</string>
     <string name="shortcut_idea">New idea</string>
     <string name="share_idea">Kwesto idea</string>
+    <string name="shortcut_today">Today</string>
     <string name="shortcut_battle">Battle</string>
 
     <!-- Reminders: Android's notification channels, grouped like the switches in the page's settings -->
@@ -401,9 +402,6 @@
     <string name="pet_overjoyed">overjoyed</string>
     <string name="widget_boss_name">Boss &amp; encounter</string>
     <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
-    <string name="widget_habits_name">Habits</string>
-    <string name="widget_habits_description">Tap your habits without opening the game</string>
-    <string name="widget_habit_name">One habit</string>
     <string name="widget_streak_name">Streak</string>
     <string name="widget_streak_description">Your streak, and what today still needs</string>
     <plurals name="streak_days">
@@ -417,6 +415,9 @@
     <string name="streak_counts">today counts</string>
     <string name="streak_paused">paused</string>
     <string name="streak_free">nothing due today</string>
+    <string name="widget_habits_name">Habits</string>
+    <string name="widget_habits_description">Tap your habits without opening the game</string>
+    <string name="widget_habit_name">One habit</string>
     <string name="widget_habit_description">One habit as one big button</string>
     <string name="habits_week_days">%1$d/%2$d d</string>
     <string name="habits_week_free" tools:ignore="PluralsCandidate">%1$d/%2$d free</string>

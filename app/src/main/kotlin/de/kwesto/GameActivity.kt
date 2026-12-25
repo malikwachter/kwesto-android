@@ -1,5 +1,6 @@
 package de.kwesto
 
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -20,17 +21,17 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import de.kwesto.ui.accounts.AccountSwitcher
 import de.kwesto.ui.accounts.SwitchPicture
+import de.kwesto.ui.crash.CrashDialog
 import de.kwesto.ui.lock.AppLockGate
 import de.kwesto.ui.lock.LockScreen
+import de.kwesto.ui.lock.UnlockedHero
 import de.kwesto.ui.lock.Unlocker
-import kotlinx.coroutines.launch
-import de.kwesto.ui.crash.CrashDialog
 import de.kwesto.ui.login.LoginActions
 import de.kwesto.ui.login.LoginScreen
 import de.kwesto.ui.start.StartHero
@@ -38,6 +39,7 @@ import de.kwesto.ui.start.useStartScheme
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.KwestoTheme
 import de.kwesto.ui.web.GameScreen
+import kotlinx.coroutines.launch
 
 class GameActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()
@@ -124,6 +126,9 @@ private fun App(model: AppViewModel) {
     // known yet, blank. The login alone has nothing to guard, but the way from it to other accounts has.
     val login by model.login.collectAsStateWithLifecycle()
     val covered = locked != false && (screen != Screen.Login || login.others > 0)
+    // Unlocked: the hero is happy first (draft U1), not with Android's animations switched off.
+    var greets by remember { mutableStateOf(false) }
+    LaunchedEffect(locked) { if (locked == true) greets = ValueAnimator.areAnimatorsEnabled() }
     // The hero hops until the game's page shows for the first time (or something else does: an error, the
     // login). Above the blank cover too, so the start is one picture from Android's own on.
     var gameShown by remember(screen) { mutableStateOf(false) }
@@ -144,7 +149,7 @@ private fun App(model: AppViewModel) {
             })
         }
         when {
-            !covered -> {}
+            !covered -> if (greets) UnlockedHero(onDone = { greets = false })
             locked == true -> LockScreen()
             else -> Box(Modifier.fillMaxSize().background(Kwesto.colors.night))
         }

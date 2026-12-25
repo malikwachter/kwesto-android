@@ -19,3 +19,7 @@ fun startShadow(up: Int): Int = if (up > 1) 6 else if (up == 1) 8 else 10
  * one that got stuck): after this the start screen goes anyway, so what the page says can be read.
  */
 const val START_MAX_AFTER_LOAD_MS = 5_000L
+
+/** Unlocked (ui/lock/LockScreen.kt): two quick hops, half a second in all, then the game is there. */
+val UNLOCK_HOPS: List<Int> = listOf(2, 3, 2, 0, 2, 3, 2, 0)
+const val UNLOCK_STEP_MS = 60L

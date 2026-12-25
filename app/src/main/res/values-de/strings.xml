@@ -45,6 +45,7 @@
     <string name="log_out">Abmelden</string>
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
+    <string name="back_online">WIEDER ONLINE</string>
     <string name="pause_bar">PAUSE HEUTE</string>
     <string name="widget_logged_out">Nicht angemeldet</string>
     <string name="widget_log_in">Anmelden</string>
@@ -114,9 +115,9 @@
 
     <!-- Long press on the app icon (shortcuts) -->
     <string name="shortcut_new">Neue Quest</string>
-    <string name="shortcut_today">Heute</string>
     <string name="shortcut_idea">Neue Idee</string>
     <string name="share_idea">Kwesto-Idee</string>
+    <string name="shortcut_today">Heute</string>
     <string name="shortcut_battle">Kampf</string>
 
     <!-- Erinnerungen: Androids Benachrichtigungskanäle, gruppiert wie die Schalter in ⚙ der Seite -->
@@ -389,9 +390,6 @@
     <string name="pet_overjoyed">überglücklich</string>
     <string name="widget_boss_name">Boss &amp; Begegnung</string>
     <string name="widget_boss_description">Boss von heute, drohende Treffer und wer wartet</string>
-    <string name="widget_habits_name">Gewohnheiten</string>
-    <string name="widget_habits_description">Gewohnheiten antippen, ohne das Spiel zu öffnen</string>
-    <string name="widget_habit_name">Eine Gewohnheit</string>
     <string name="widget_streak_name">Serie</string>
     <string name="widget_streak_description">Deine Serie und was heute noch fehlt</string>
     <plurals name="streak_days">
@@ -405,6 +403,9 @@
     <string name="streak_counts">heute zählt</string>
     <string name="streak_paused">Pause</string>
     <string name="streak_free">heute nichts fällig</string>
+    <string name="widget_habits_name">Gewohnheiten</string>
+    <string name="widget_habits_description">Gewohnheiten antippen, ohne das Spiel zu öffnen</string>
+    <string name="widget_habit_name">Eine Gewohnheit</string>
     <string name="widget_habit_description">Eine Gewohnheit als großer Knopf</string>
     <string name="habits_week_days">%1$d/%2$d T</string>
     <string name="habits_week_free">%1$d/%2$d frei</string>

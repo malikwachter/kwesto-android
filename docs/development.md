@@ -73,7 +73,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/Reconnect.kt` | pull to refresh around the WebView, finding the server again while offline | when the page reloads |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
 | `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
-| `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), pause day (gold) | look of the bars |
+| `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), back online (turns green), pause day (gold) | look of the bars |
 | `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
 | `…/reminders/CheckQueueing.kt` | offline ticks and habit taps: keeping, sending (WorkManager once there is a network), the answers for the page | – |
 | `…/data/FolderBackup.kt` | folder backup rules: file name per game day, which of the app's own files go (7 newest stay), reading the export answer, what the page gets | the backup rules |
@@ -563,11 +563,6 @@ without the moon (decided 2026-12-20); the land behind the boss and after a win:
 - **⚙ "App" in the page** lists it as `boss` (`Capabilities.widgets`); a page that doesn't know the key
   leaves it out.
 
-## Home screen widgets "habits" and "one habit" (need a server from v0.12)
-
-Tap habits without opening the game (`widget/HabitWidget.kt`, rules in `data/HabitWidget.kt`). Two
-kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot (draft L3).
-
 ## Home screen tile "Streak" (needs a server from v0.15)
 
 A flame, the days and one brick for each quest today needs (`widget/StreakWidget.kt`, rules in `data/StreakWidget.kt`;
@@ -581,6 +576,11 @@ draft T3, decided 2026-12-26). From 140 dp on with words. A tap opens the quest 
 - **After the day change** without an answer only the number is left, grey: what the battle did only the server knows.
   The new day itself is asked for by the alarm at the day change (`dayChangeWake`).
 - **The flare:** between two answers of the same game today started to count (`streakLit`): three pictures, once.
+
+## Home screen widgets "habits" and "one habit" (need a server from v0.12)
+
+Tap habits without opening the game (`widget/HabitWidget.kt`, rules in `data/HabitWidget.kt`). Two
+kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot (draft L3).
 
 - **Its values:** while one is placed (`HabitWidgets.placed`), `Reminding` adds `habits=1`; the server
   adds `habits` (`closed`, `items` with `id`, `title`, `bad`, `taps` today, `week`, `goal`). An older
@@ -719,6 +719,9 @@ Optional: opening the game asks for the fingerprint, the face or the phone's PIN
 - **No screen lock on the phone:** the page gets `can: false` and greys the switch; a screen lock removed later opens the app (nothing could unlock it).
 - **Widgets and notifications** stay as they are: the phone's own lock screen guards them. Opening the game from them asks to unlock.
 - **⚙ "App" in the page:** `capabilities` carries `lock: {can, on, after, choices}` (`choices`: the "lock again after" seconds, so the page draws the app's list); a page before 0.12 shows no row.
+
+Unlocked, the hero hops twice at the same place (`UnlockedHero`, half a second), then the game shows. It loads its
+news meanwhile. With Android's animations switched off it shows at once.
 
 ## Sign-up (needs a server that offers it)
 

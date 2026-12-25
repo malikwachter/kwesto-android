@@ -53,6 +53,7 @@ internal class BridgeHost(
     val askNotify: () -> Unit,
     val pickBackupFolder: () -> Unit,
     val onKeepAwake: (Long) -> Unit,
+    val onBattle: (Boolean) -> Unit,
     val onPageOpen: (Boolean) -> Unit,
     val onPageShown: () -> Unit,
     val onPageColor: (Color) -> Unit,
@@ -126,6 +127,8 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
         "scheme" -> host.onScheme(message.optString("scheme"))
         "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
         "keep-awake" -> host.onKeepAwake(keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime()))
+        // A fight begins, or is over with its result card closed (server 0.15+): full screen meanwhile.
+        "battle" -> host.onBattle(message.optBoolean("on"))
         "reach" -> {
             host.connection.reach = reach(message)
             // The page reaches the server again: waiting ticks go at once (see Reminding.fetch).
@@ -155,14 +158,14 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
                 runCatching { context.startActivity(it) }
             }
         }
-        "download" -> runCatching {
-            PendingDownload(
-                name = message.optString("name").ifBlank { "kwesto.json" },
         // "Share" next to a project's text (server 0.15+): Android's share sheet with it.
         "share-text" -> TextShare.intent(message.optString("title"), message.optString("text"))?.let {
             AppLockGate.openingOwnScreen()
             runCatching { context.startActivity(it) }
         }
+        "download" -> runCatching {
+            PendingDownload(
+                name = message.optString("name").ifBlank { "kwesto.json" },
                 bytes = Base64.decode(message.optString("data"), Base64.DEFAULT),
             )
         }.getOrNull()?.let(host.onDownload)

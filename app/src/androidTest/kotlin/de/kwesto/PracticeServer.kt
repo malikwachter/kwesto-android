@@ -192,6 +192,8 @@ class PracticeServer : AutoCloseable {
         const val SHOW_ACCOUNTS = "Show accounts"
         const val BATTLE_ON = "Battle starts"
         const val BATTLE_OFF = "Battle ends"
+        const val FIGHT_ON = "Fight begins"
+        const val FIGHT_OFF = "Fight over"
         const val STORE = "Store answers"
         const val LOG_OUT = "Leave account"
         const val OPEN_FORM = "New entry"
@@ -219,6 +221,8 @@ class PracticeServer : AutoCloseable {
               <button onclick="tell({type: 'app-accounts'})">$SHOW_ACCOUNTS</button>
               <button onclick="tell({type: 'keep-awake', on: true})">$BATTLE_ON</button>
               <button onclick="tell({type: 'keep-awake', on: false})">$BATTLE_OFF</button>
+              <button onclick="tell({type: 'battle', on: true})">$FIGHT_ON</button>
+              <button onclick="tell({type: 'battle', on: false})">$FIGHT_OFF</button>
               <button onclick="openForm()">$OPEN_FORM</button>
               <button onclick="store()">$STORE</button>
               <button onclick="document.getElementById('login').hidden = false">$LOG_OUT</button>

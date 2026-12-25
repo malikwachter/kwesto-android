@@ -1,7 +1,9 @@
 package de.kwesto
 
+import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -9,6 +11,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -16,8 +20,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.TimeUnit
 
 /** Starting the app, logging in by hand, and what "back" does in the game. */
 @RunWith(AndroidJUnit4::class)
@@ -71,6 +73,45 @@ class StartTest : DeviceTest() {
         waitFor("the screen to stay on") { staysOn().takeIf { it } }
         see(PracticeServer.BATTLE_OFF).click()
         waitFor("the screen to sleep as usual again") { staysOn().not().takeIf { it } }
+    }
+
+    @Test
+    fun aFightHidesThePhonesBars() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.FIGHT_ON).click()
+        waitFor("the phone's bars to go") { barsShow().not().takeIf { it } }
+        see(PracticeServer.FIGHT_OFF).click()
+        waitFor("the phone's bars to come back") { barsShow().takeIf { it } }
+
+        // A page that loads anew never says that no fight runs.
+        see(PracticeServer.FIGHT_ON).click()
+        waitFor("the phone's bars to go again") { barsShow().not().takeIf { it } }
+        onPage { it.reload() }
+        waitFor("the phone's bars to come back after a reload") { barsShow().takeIf { it } }
+    }
+
+    private fun barsShow(): Boolean {
+        var show = true
+        onPage { show = ViewCompat.getRootWindowInsets(it)?.isVisible(WindowInsetsCompat.Type.statusBars()) != false }
+        return show
+    }
+
+    /** "Kwesto idea" in the share sheet is a name of its own for the app, on once the page knows ideas. */
+    @Test
+    fun textSharedToKwestoIdeaBecomesAnIdea() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        val target = ComponentName(context, "de.kwesto.IdeaTarget")
+        waitFor("the share target \"Kwesto idea\"") {
+            context.packageManager.getComponentEnabledSetting(target).takeIf { it == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }
+        }
+        context.startActivity(
+            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Paint the shed")
+                .setComponent(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        see("jump: idea")
     }
 
     /** Does the page's view ask Android to keep the screen on? */

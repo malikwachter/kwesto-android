@@ -1,6 +1,7 @@
 package de.kwesto.ui.web
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -59,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -71,11 +74,11 @@ import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
 import de.kwesto.R
 import de.kwesto.backup.FolderBackups
+import de.kwesto.data.Account
 import de.kwesto.data.Jump
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.START_MAX_AFTER_LOAD_MS
-import de.kwesto.data.Account
 import de.kwesto.data.Settings
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.pageInfo
@@ -146,6 +149,8 @@ fun GameScreen(
     var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
     // During a battle the screen stays on until this time (elapsedRealtime), see data/KeepAwake.kt.
     var awakeUntil by remember { mutableLongStateOf(0L) }
+    // A fight runs in the page, up to its closed result card ("battle"): both of the phone's bars go (draft F1).
+    var fighting by remember { mutableStateOf(false) }
     // A new number makes a new WebView: after its render process died (see onRenderProcessGone).
     var generation by remember { mutableIntStateOf(0) }
     val deaths = remember { RepeatGuard() }
@@ -256,6 +261,7 @@ fun GameScreen(
             runCatching { pickBackupFolder.launch(null) }   // a phone without a folder picker: nothing
         },
         onKeepAwake = { awakeUntil = it },
+        onBattle = { fighting = it },
         onPageOpen = { pageOpen = it },
         onPageShown = { pageShown = true },
         onPageColor = { pageColor = it },
@@ -274,7 +280,10 @@ fun GameScreen(
                 handleBridgeMessage(message, host)
             },
             onHistoryChange = { canGoBack = it },
-            onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
+            onPageStarting = {   // a new page: nothing of the old one is open, and it never says that no fight runs
+                pageOpen = false
+                fighting = false
+            },
             onPageDone = {
                 refreshDone.call()
                 pageLoaded = true
@@ -448,6 +457,16 @@ fun GameScreen(
         }
     }
 
+    // Full screen only while the fight can be seen: not under the lock or the error card. A swipe from the edge shows
+    // the bars for a moment; the page keeps away from a camera hole by itself (safeDrawing below).
+    val fullScreen = fighting && !covered && !connection.noGame && !rendererStopped
+    DisposableEffect(activity, fullScreen) {
+        val bars = activity?.window?.takeIf { fullScreen }?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+
     // Back closes what is open in the page first (server 0.10+), then goes back in the page. Only taken
     // when one of them applies: otherwise Android's own back (with its preview) leaves the app.
     BackHandler(enabled = pageOpen || canGoBack) {
@@ -464,9 +483,15 @@ fun GameScreen(
     val pull = rememberPullRefresh(origin, own, webView, connection, pullGate) { rendererStopped }
     refreshDone.call = { pull.view.isRefreshing = false }
 
+    // The bar says "Back online" once before it closes (draft B1), not with Android's animations switched off.
+    val offline = !connection.reach.ok
+    var wasOffline by remember { mutableStateOf(false) }
+    LaunchedEffect(offline) { if (offline) wasOffline = ValueAnimator.areAnimatorsEnabled() }
+
     Box(Modifier.fillMaxSize().background(pageColor)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            if (!connection.reach.ok) OfflineBar(connection.reach.since, System.currentTimeMillis())
+            if (offline) OfflineBar(connection.reach.since, System.currentTimeMillis())
+            else if (wasOffline) BackOnlineBar(onDone = { wasOffline = false })
             if (paused) PauseBar()
             if (!rendererStopped) {
                 // A new WebView (after its process died) needs a new view here too.

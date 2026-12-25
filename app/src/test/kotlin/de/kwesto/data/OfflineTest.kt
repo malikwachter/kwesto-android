@@ -58,4 +58,13 @@ class OfflineTest {
         val text = offlineSince(at(19, 23, 50), at(20, 0, 10), zone, Locale.GERMAN)
         assertTrue(text, text.startsWith("19.12.") && text.endsWith("23:50"))
     }
+
+    @Test
+    fun theEdgeTurnsGreenInTheFirstHalf() {
+        assertEquals(0f, onlineShare(0))
+        assertEquals(0.5f, onlineShare(ONLINE_STEPS / 4))
+        assertEquals(1f, onlineShare(ONLINE_STEPS / 2))
+        assertEquals(1f, onlineShare(ONLINE_STEPS))
+        assertEquals(1200L, ONLINE_STEPS * ONLINE_STEP_MS)
+    }
 }
