@@ -68,6 +68,9 @@ private val EGG_COLORS = letterColors("g: #4cc46a, W: #cfc0b4, w: #f6efe4, 1: k,
 private val BOWL_COLORS = letterColors("l: #f58a72, n: #b8814f, o: #8a5a34, R: #a8321f, w: #f4f4f8, 1: o, 2: R, 3: n, 4: r, 5: l")
 private val EDGE_COLORS = letterColors("0: r, 1: G, 2: g, 3: b, 4: N, 5: A, 6: n, 7: a, 8: Y, 9: p, v: y, x: s, z: w")
 
+/** The pet's blanket: 5 the cloth, 6 its shade, 7 its edge, 8 its stripe (SPRITE_COLORS.bed in sprites.js). */
+private val BLANKET_COLORS = letterColors("5: #c2473d, 6: #93302f, 7: #571d20, 8: #f5c542")
+
 /**
  * Rest time (shield) and boost time (bolt), 7 × 7, from the server's sprites.js (phase_rest, phase_boost).
  * One letter like there: on the hero widget's chip they are drawn in one color, the text color on jade or
@@ -95,6 +98,7 @@ fun spritePalette(name: String): Map<Char, Color> = when (name) {
     "enc_friend" -> SPRITE_COLORS + HERO_COLORS + FRIEND_COLORS
     "egg" -> SPRITE_COLORS + EGG_COLORS
     "bowl" -> SPRITE_COLORS + BOWL_COLORS
+    "blanket" -> BLANKET_COLORS
     in ENC_PEOPLE -> SPRITE_COLORS + ENC_PEOPLE_COLORS
     in GAME_SPRITES -> SPRITE_COLORS + EDGE_COLORS
     else -> SPRITE_COLORS + creatureColors(name).orEmpty()

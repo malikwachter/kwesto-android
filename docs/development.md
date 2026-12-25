@@ -479,6 +479,11 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
   count down and the decorations go; the care stays, only the server knows it.
 - **No alarm of its own:** the boss's countdown wakes the phone only for the widget "Boss & Begegnung"
   (`nextAlarm(…, countdown)`).
+- **At night** (22:00 to 6:00 as `PET_NIGHT` on the page, but on the phone's own clock) the pet sleeps under a blanket
+  (`stageInBed`, `blanketRows`), an overjoyed one too, without its hearts. A lonely or sad one stays awake, so its trouble is
+  seen, and the boss never sleeps then. `bedLift` lays it so high that the blanket ends below its face. `StageNightWorker`
+  (WorkManager, asks no server, may be some minutes late) draws again at both times. It doesn't breathe as on the page:
+  that would turn pictures over all night.
 - **The picture** is painted small first, one pixel per page pixel (`stagePixels`, plain numbers without Android, so
   the unit tests look at real pixels), then enlarged with hard edges to the screen; only the writing is drawn at
   full size. Its corners are see-through, so it needs 4 bytes per pixel: it is kept below a third of the
@@ -487,14 +492,14 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
   page's picture (106) above the numbers: flat, without them; the sign then hangs beside the boss, without his name. Narrower than land and night need: everything shrinks.
 - **Left out:** snow, leaves and rain (a widget only turns over finished pictures), the pet's bubble, the border's
   jump after a battle.
-- **Taps:** the pet hops, the night opens the battle, the land the quest page. Unlike in the widget "pet" it sleeps
-  only on pause days, as on the page. TalkBack reads each of the three.
+- **Taps:** the pet hops (asleep it wakes up for it), the boss's night opens the battle, the land the quest page. TalkBack
+  reads each of the three.
 - **⚙ "App" in the page** gets it as `stage`; a page that doesn't know the key leaves it out.
 - **The pet's bowl** (`stageBowlAt`, `bowlBitmap`) is a picture of its own in front of the pet, like the page's button:
   "Feed", or grey with the reason ("full", "75 %", "lonely"). A tap opens the quest page, as in the widget "pet".
 - **When the page's stage changes** (`stage.js`, `.stage…` in `style.css`, `st_…` in `sprites.js`), change it here too.
-- **When a pet or boss is new or redrawn** (`creatures.js`): `ui/theme/Creatures.kt`; the closed eyes (`blink`, `babyBlink`) are only
-  here, the page's pets don't blink. A boss also needs `BOSS_IMAGES`, `BOSS_NAMES` and its name in both `strings.xml`.
+- **When a pet or boss is new or redrawn** (`creatures.js`): `ui/theme/Creatures.kt`; the closed eyes (`blink`, `babyBlink`) are
+  drawn here, the page works out its own (`closeEyes()`). A boss also needs `BOSS_IMAGES`, `BOSS_NAMES` and its name in both `strings.xml`.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
 

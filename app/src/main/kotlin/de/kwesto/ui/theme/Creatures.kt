@@ -12,7 +12,7 @@ private class Creature(
     val look: List<String>,
     /** Pets: worn out, asleep or lonely. */
     val low: List<String>? = null,
-    /** Pets: very happy, and with closed eyes (only here: the page's pets don't blink). Only the rows that differ from [look]. */
+    /** Pets: very happy, and with closed eyes (drawn here, the page works out its own in closeEyes()). Only the rows that differ from [look]. */
     val joy: Map<Int, String> = emptyMap(),
     val blink: Map<Int, String> = emptyMap(),
     /** Pets up to level 4: smaller pictures of their own. */

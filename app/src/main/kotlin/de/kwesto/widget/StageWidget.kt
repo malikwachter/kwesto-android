@@ -31,6 +31,11 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import de.kwesto.AppCapabilities
 import de.kwesto.R
 import de.kwesto.data.FEED_CARE
@@ -53,6 +58,8 @@ import de.kwesto.data.petThinks
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.stageBorder
 import de.kwesto.data.stageBowlAt
+import de.kwesto.data.stageChangesAt
+import de.kwesto.data.stageInBed
 import de.kwesto.data.stageLayout
 import de.kwesto.data.stageMood
 import de.kwesto.data.stageNow
@@ -72,6 +79,8 @@ import de.kwesto.ui.theme.THOUGHT_OVER
 import de.kwesto.ui.theme.bowlBitmap
 import de.kwesto.ui.theme.petMargin
 import de.kwesto.ui.theme.stageBitmap
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
 
 /**
  * The home screen widget "Pet & boss" (rules: data/StageWidget.kt, picture: ui/theme/StageScene.kt): the quest
@@ -103,10 +112,20 @@ class StageWidget : GlanceAppWidget() {
     }
 
     companion object {
+        private const val WORK = "stage-night"
+
         private val pet = PetMoments { StageWidget().updateAll(it) }
 
-        /** A new answer: draw again. Nothing here changes by the clock alone but the day, and then the app asks again. */
-        suspend fun redraw(context: Context) = pet.draw(context)
+        /** A new answer: draw again, and plan the next change by the clock: the pet falls asleep or wakes up. At a new day the app asks again anyway. */
+        suspend fun redraw(context: Context) {
+            pet.draw(context)
+            if (!placed(context)) return
+            val now = System.currentTimeMillis()
+            // As in the widget "pet": a few minutes late is fine, so no alarm.
+            val request = OneTimeWorkRequestBuilder<StageNightWorker>()
+                .setInitialDelay(stageChangesAt(now, ZoneId.systemDefault()) - now + 1_000, TimeUnit.MILLISECONDS).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
+        }
 
         internal suspend fun hop(context: Context) = pet.hop(context)
 
@@ -135,6 +154,14 @@ class StageWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         AppCapabilities.widgetsChanged()
+    }
+}
+
+/** The pet falls asleep or wakes up: draws again and plans the next time. No server needed. */
+class StageNightWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        StageWidget.redraw(applicationContext)
+        return Result.success()
     }
 }
 
@@ -228,7 +255,7 @@ private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, layou
     val sprite = petSprite(stage.pet, PET_SPRITES)
     val egg = sprite == "egg"   // also a newer server's pet that this app has no picture for
     val mood = if (egg) PetMood.HAPPY else stageMood(stage)
-    // Asleep as on the page: with hanging ears. A tap wakes it for its hop.
+    // Asleep as on the page: with hanging ears, at night under its blanket. A tap wakes it for its hop.
     val look = if (mood == PetMood.ASLEEP && !tapped) sprite + PetMood.LONELY.look else sprite
     val high = if (layout.flat) PET_HIGH_FLAT else PET_HIGH
     // A narrow pet stands on the right of its place, at the flag, the egg on the left. The picture is wider than the
@@ -259,7 +286,7 @@ private fun Pet(stage: StageView, tapped: Boolean, left: Int, bottom: Int, layou
                 .say(listOfNotNull(stage.pet?.name, words).joinToString(", ")),
         ) {
             AndroidRemoteViews(
-                petFlipper(context, look, mood, petMotion(mood, egg, tapped, calm()), c, dot, high, thinks),
+                petFlipper(context, look, mood, petMotion(mood, egg, tapped, calm()), c, dot, high, thinks, inBed = !egg && !tapped && stageInBed(stage)),
                 GlanceModifier.size((PET_WIDE * dot).dp, (high * dot).dp),
             )
         }

@@ -37,6 +37,17 @@ private const val STEP = 2
 /** How far a pet [columns] wide stands from the picture's left edge: in its middle. */
 fun petMargin(columns: Int): Int = (PET_WIDE - columns) / 2
 
+/**
+ * The pet's blanket at night on its stage (blanket() in sprites.js), for a pet [columns] wide: one pixel wider on both sides.
+ */
+fun blanketRows(columns: Int): List<String> =
+    listOf(".." to '7', ".7" to '5', "7" to '5', "7" to '8', "7" to '6', "7" to '7').map { (edge, fill) ->
+        edge + fill.toString().repeat(columns + 2 - 2 * edge.length) + edge.reversed()
+    }
+
+/** How much higher the sleeping pet [rows] lies under it: the blanket ends below its face ("k" = eyes and mouth), as in petBed() in stage.js. */
+fun bedLift(rows: List<String>): Int = maxOf(2, rows.indexOfLast { 'k' in it } + 8 - rows.size)
+
 /** The pet thinks of its wish: a paw in a bubble ("k" its line, "w" its paper), and two blocks towards the pet's ear. */
 val THOUGHT: List<String> = run {
     val line = "k".repeat(PAW[0].length + 4)
@@ -60,20 +71,26 @@ fun thoughtColors(c: KwestoColors): Map<Char, Color> =
 
 /**
  * One [frame] of the pet, [dot] screen pixels per pixel, [high] of them high ([PET_HIGH] or [PET_HIGH_FLAT]). The feet are on the picture's
- * lower edge. [thinks]: its bubble takes the place of the right heart.
+ * lower edge. [thinks]: its bubble takes the place of the right heart. [inBed]: it lies under its blanket.
  */
-fun petBitmap(sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>, dot: Int, high: Int = PET_HIGH, thinks: Boolean = false): Bitmap {
+fun petBitmap(
+    sprite: String, mood: PetMood, frame: PetFrame, tones: List<Color>, dot: Int, high: Int = PET_HIGH, thinks: Boolean = false, inBed: Boolean = false,
+): Bitmap {
     val bitmap = createBitmap(PET_WIDE * dot, high * dot)
     val canvas = Canvas(bitmap)
     val rows = petRows(sprite + mood.look, frame.eyesClosed)
     val step = STEP * dot
     val left = petMargin(rows[0].length) * dot
     val right = left + rows[0].length * dot
-    val top = (high - rows.size) * dot
+    val top = (high - rows.size - (if (inBed) bedLift(rows) else 0)) * dot
     drawPixels(
         canvas, rows, spriteColors(tones, dim = mood == PetMood.SAD, name = sprite), dot,
         (left + frame.side * step).toFloat(), (top - frame.up * step).toFloat(),
     )
+    if (inBed) {
+        val blanket = blanketRows(rows[0].length)
+        drawPixels(canvas, blanket, spriteColors(tones, name = "blanket"), dot, (left - dot).toFloat(), ((high - blanket.size) * dot).toFloat())
+    }
     // What floats around it, in the page's sizes: 2 to the pet's 3, only the cloud's pixels are as big as the pet's.
     val colors = spriteColors(tones)
     val small = maxOf(1, dot * 2 / 3)

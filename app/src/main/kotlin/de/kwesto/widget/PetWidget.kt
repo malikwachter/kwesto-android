@@ -340,9 +340,11 @@ internal fun calm(): Boolean = !ValueAnimator.areAnimatorsEnabled()
  * its pictures over by itself, without the app. The same picture is painted and sent only once.
  * [dot]: dp per pixel of the pet. [thinks]: there is a bubble beside it.
  */
-internal fun petFlipper(context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Float, high: Int, thinks: Boolean = false): RemoteViews {
+internal fun petFlipper(
+    context: Context, sprite: String, mood: PetMood, motion: PetMotion, c: KwestoColors, dot: Float, high: Int, thinks: Boolean = false, inBed: Boolean = false,
+): RemoteViews {
     val pixels = maxOf(1, (dot * context.resources.displayMetrics.density).roundToInt())
-    val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high, thinks) }
+    val pictures = motion.frames.distinct().associateWith { petBitmap(sprite, mood, it, c.pixelTones, pixels, high, thinks, inBed) }
     return flipper(context, motion.frames.map(pictures::getValue), motion.every)
 }
 

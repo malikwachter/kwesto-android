@@ -1,6 +1,9 @@
 package de.kwesto.data
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
@@ -24,11 +27,12 @@ enum class StageParty(val event: String? = null) {
 /**
  * What the stage shows. [pet] null: none yet, [egg]: its egg waits to be opened. [daysLeft]: 1 = the boss's last day.
  * [boss] null: just beaten or not there yet ([firstDay]), all the land is yours until the next one comes.
+ * [asleep]: a pause day, both sleep. [night]: late on the clock, only the pet does.
  */
 data class StageView(
     val boss: BossCard?, val pet: HeroPet?, val daysLeft: Int, val season: Season,
     val party: StageParty? = null, val fireworks: Boolean = false, val asleep: Boolean = false,
-    val egg: Boolean = false, val firstDay: Boolean = false,
+    val egg: Boolean = false, val firstDay: Boolean = false, val night: Boolean = false,
 )
 
 /** No boss, all the land is yours. Only today: tomorrow there is a next one, and the app first has to ask who. */
@@ -42,7 +46,7 @@ fun landIsYours(kept: KeptReminders, now: Long): Boolean {
  * neither the care nor the days left. Offline over the day change the days count down by themselves, and
  * the day's decorations go; the care stays as it was, only the server knows it.
  */
-fun stageNow(kept: KeptReminders, now: Long): StageView? {
+fun stageNow(kept: KeptReminders, now: Long, zone: ZoneId = ZoneId.systemDefault()): StageView? {
     val answer = kept.answer ?: return null
     val boss = answer.boss
     if (boss == null && !landIsYours(kept, now)) return null
@@ -63,15 +67,36 @@ fun stageNow(kept: KeptReminders, now: Long): StageView? {
         asleep = pausedNow(kept, now),
         egg = hero.pet == null && hero.egg == true,
         firstDay = answer.firstDay == true,
+        night = stageNight(now, zone),
     )
 }
 
-/** The pet's mood here follows the page, not the clock: it only sleeps on a pause day. */
+/**
+ * The pet's night on the stage, the hours of PET_NIGHT in stage.js, on the phone's own clock. The widget "pet" is older and
+ * lets it sleep an hour longer.
+ */
+val STAGE_SLEEP: LocalTime = LocalTime.of(22, 0)
+val STAGE_WAKE: LocalTime = LocalTime.of(6, 0)
+
+fun stageNight(now: Long, zone: ZoneId): Boolean =
+    Instant.ofEpochMilli(now).atZone(zone).toLocalTime().let { it >= STAGE_SLEEP || it < STAGE_WAKE }
+
+/** When the pet goes to sleep or wakes up next. */
+fun stageChangesAt(now: Long, zone: ZoneId): Long = nextClock(listOf(STAGE_SLEEP, STAGE_WAKE), now, zone)
+
+/** At night it lies under its blanket; on a pause day it sleeps without one, as on the page. */
+fun stageInBed(stage: StageView): Boolean = stage.night && !stage.asleep && stageMood(stage) == PetMood.ASLEEP
+
+/**
+ * The pet's mood here follows the page: it sleeps on a pause day and at night. A lonely or sad one stays awake at night, so
+ * its trouble is seen.
+ */
 fun stageMood(stage: StageView): PetMood = when {
     stage.pet == null -> PetMood.HAPPY   // an egg has no moods
     stage.asleep -> PetMood.ASLEEP
     stage.pet.mood == PET_LONELY -> PetMood.LONELY
     stage.pet.sad -> PetMood.SAD
+    stage.night -> PetMood.ASLEEP
     stage.pet.mood == PET_OVERJOYED -> PetMood.OVERJOYED
     else -> PetMood.HAPPY
 }

@@ -42,13 +42,13 @@ fun petNight(now: Long, zone: ZoneId): Boolean =
     Instant.ofEpochMilli(now).atZone(zone).toLocalTime().let { it >= PET_SLEEP || it < PET_WAKE }
 
 /** When the picture changes by itself next: evening, morning, or the end of being pleased. */
-fun petChangesAt(pleasedUntil: Long, now: Long, zone: ZoneId): Long {
-    val today = Instant.ofEpochMilli(now).atZone(zone)
-    val clock = listOf(PET_SLEEP, PET_WAKE).map { time ->
-        val at = today.with(time)
-        (if (at.toInstant().toEpochMilli() > now) at else at.plusDays(1)).toInstant().toEpochMilli()
-    }
-    return (clock + listOf(pleasedUntil).filter { it > now && it <= now + PET_PLEASED_MS }).min()
+fun petChangesAt(pleasedUntil: Long, now: Long, zone: ZoneId): Long =
+    listOfNotNull(nextClock(listOf(PET_SLEEP, PET_WAKE), now, zone), pleasedUntil.takeIf { it > now && it <= now + PET_PLEASED_MS }).min()
+
+/** When the phone's clock shows one of [times] next. */
+internal fun nextClock(times: List<LocalTime>, now: Long, zone: ZoneId): Long = times.minOf { time ->
+    val at = Instant.ofEpochMilli(now).atZone(zone).with(time)
+    (if (at.toInstant().toEpochMilli() > now) at else at.plusDays(1)).toInstant().toEpochMilli()
 }
 
 /**

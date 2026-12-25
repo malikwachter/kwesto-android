@@ -4,12 +4,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import de.kwesto.ui.theme.ALL_SPRITES
 import de.kwesto.ui.theme.HandheldColors
+import de.kwesto.ui.theme.PET_HIGH_FLAT
+import de.kwesto.ui.theme.PET_SPRITES
+import de.kwesto.ui.theme.PET_WIDE
 import de.kwesto.ui.theme.STAGE_SPRITES
 import de.kwesto.ui.theme.SchemeColors
 import de.kwesto.ui.theme.THOUGHT_LOW
 import de.kwesto.ui.theme.THOUGHT_OVER
+import de.kwesto.ui.theme.bedLift
+import de.kwesto.ui.theme.blanketRows
 import de.kwesto.ui.theme.bowlPixels
 import de.kwesto.ui.theme.framedStage
+import de.kwesto.ui.theme.spriteColors
 import de.kwesto.ui.theme.stagePixels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,6 +23,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 class StageWidgetTest {
     private val hour = 3_600_000L
@@ -168,7 +176,7 @@ class StageWidgetTest {
     }
 
     @Test
-    fun theMoodFollowsThePageNotTheClock() {
+    fun theMoodFollowsThePage() {
         fun mood(pet: HeroPet, asleep: Boolean = false) = stageMood(view.copy(pet = pet, asleep = asleep))
         val pet = view.pet!!
         assertEquals(PetMood.HAPPY, mood(pet))
@@ -176,6 +184,51 @@ class StageWidgetTest {
         assertEquals(PetMood.SAD, mood(pet.copy(sad = true)))
         assertEquals(PetMood.OVERJOYED, mood(pet.copy(mood = PET_OVERJOYED)))
         assertEquals(PetMood.ASLEEP, mood(pet.copy(sad = true, mood = PET_LONELY), asleep = true))
+    }
+
+    /** Every pet sleeps with its face above the blanket, and even a flat widget has room for it. */
+    @Test
+    fun underItsBlanketThePetKeepsItsFace() {
+        val blanket = blanketRows(20)
+        assertEquals(listOf("..777777777777777777..", ".75555555555555555557.", "7555555555555555555557"), blanket.take(3))
+        assertTrue(blanket.all { it.length == 22 })
+        PET_SPRITES.flatMap { listOf(it, it + "_baby", it + "_old") }.filter { it + "_low" in ALL_SPRITES }.also { assertEquals(36, it.size) }.forEach {
+            val rows = ALL_SPRITES.getValue(it + "_low")
+            val lift = bedLift(rows)
+            val belowTheFace = rows.size - 1 - rows.indexOfLast { row -> 'k' in row } + lift
+            assertTrue(it, belowTheFace >= blanket.size)
+            assertTrue(it, lift < blanket.size)   // no gap between them
+            assertTrue(it, rows.size + lift <= PET_HIGH_FLAT)
+            assertTrue(it, rows[0].length + 2 <= PET_WIDE)
+            assertEquals(it, ALL_SPRITES.getValue(it)[0].length, rows[0].length)   // it doesn't jump when it falls asleep
+        }
+        assertEquals(4, "5678".map { spriteColors(emptyList(), name = "blanket").getValue(it) }.distinct().size)
+        assertTrue("5678".map { spriteColors(HandheldColors.pixelTones, name = "blanket").getValue(it) }.all { it in HandheldColors.pixelTones })
+    }
+
+    /** From 22:00 to 6:00 on the phone's clock, as on the page. A pet in trouble stays awake, on a pause day there is no blanket. */
+    @Test
+    fun atNightOnlyThePetSleeps() {
+        val zone = ZoneId.of("Europe/Berlin")
+        fun at(time: String) = LocalDateTime.parse("2026-12-24T$time").atZone(zone).toInstant().toEpochMilli()
+        assertEquals(
+            listOf(false, true, true, true, false), listOf("21:59", "22:00", "00:30", "05:59", "06:00").map { stageNight(at(it), zone) },
+        )
+        assertEquals(at("22:00"), stageChangesAt(at("06:00"), zone))
+        assertEquals(at("06:00") + DAY_MS, stageChangesAt(at("22:00"), zone))
+        assertEquals(at("06:00"), stageChangesAt(at("00:30"), zone))
+
+        assertTrue(stageNow(kept(), 23 * hour, ZoneId.of("UTC"))!!.night)
+        assertFalse(stageNow(kept(), 12 * hour, ZoneId.of("UTC"))!!.night)
+        val night = view.copy(night = true)
+        val pet = view.pet!!
+        fun with(mood: String?, sad: Boolean = false) = night.copy(pet = pet.copy(mood = mood, sad = sad))
+        for (sleeps in listOf(night, with(PET_OVERJOYED))) assertEquals(PetMood.ASLEEP to true, stageMood(sleeps) to stageInBed(sleeps))
+        assertEquals(PetMood.LONELY to false, with(PET_LONELY, sad = true).let { stageMood(it) to stageInBed(it) })
+        assertEquals(PetMood.SAD to false, with(null, sad = true).let { stageMood(it) to stageInBed(it) })
+        assertEquals(PetMood.ASLEEP to false, night.copy(asleep = true).let { stageMood(it) to stageInBed(it) })   // a pause day
+        assertFalse(stageInBed(view))
+        assertFalse(stageInBed(night.copy(pet = null, egg = true)))
     }
 
     /** The same numbers as borderAt() and the sun's place in the server's stage.js. */
