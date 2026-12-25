@@ -1,0 +1,9 @@
+Die Bühne der Quest-Seite auf dem Homescreen und Tiere mit Launen.
+- Widget „Haustier & Boss“
+- Tiere sind einsam oder überglücklich, werden groß, haben Wünsche, schlafen nachts; Erinnerung „Dein Haustier vermisst dich“
+- „Boss & Begegnung“: nach einem Sieg dein Land
+- Tiere und Bosse neu gezeichnet
+- Startbildschirm mit deinem Helden
+- App-Symbol in deinen Farben (Einstellungen)
+- Kalender-Links öffnen deine Kalender-App
+Widget, Symbol, Kalender, Launen, Alter und Wünsche brauchen Server 0.14.
