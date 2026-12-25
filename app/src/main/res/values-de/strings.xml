@@ -390,6 +390,19 @@
     <string name="widget_habits_name">Gewohnheiten</string>
     <string name="widget_habits_description">Gewohnheiten antippen, ohne das Spiel zu öffnen</string>
     <string name="widget_habit_name">Eine Gewohnheit</string>
+    <string name="widget_streak_name">Serie</string>
+    <string name="widget_streak_description">Deine Serie und was heute noch fehlt</string>
+    <plurals name="streak_days">
+        <item quantity="one">Tag</item>
+        <item quantity="other">Tage</item>
+    </plurals>
+    <plurals name="streak_missing">
+        <item quantity="one">heute noch %1$d</item>
+        <item quantity="other">heute noch %1$d</item>
+    </plurals>
+    <string name="streak_counts">heute zählt</string>
+    <string name="streak_paused">Pause</string>
+    <string name="streak_free">heute nichts fällig</string>
     <string name="widget_habit_description">Eine Gewohnheit als großer Knopf</string>
     <string name="habits_week_days">%1$d/%2$d T</string>
     <string name="habits_week_free">%1$d/%2$d frei</string>

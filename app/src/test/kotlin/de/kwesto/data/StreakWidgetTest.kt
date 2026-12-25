@@ -1,0 +1,74 @@
+package de.kwesto.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StreakWidgetTest {
+    private val hour = 3_600_000L
+
+    private fun kept(streak: String?, paused: Boolean = false) = KeptReminders(
+        """{"reminders": [], "today": {"day": "2026-12-26", "until": 7200}, "paused": $paused${streak?.let { """, "streak": $it""" }.orEmpty()}}""",
+        0, emptySet(), null,
+    )
+
+    private fun shown(days: Int, done: Int, needed: Int, met: Boolean = false, counted: Boolean = false, paused: Boolean = false, now: Long = 0) =
+        streakNow(kept("""{"days": $days, "done": $done, "needed": $needed, "met": $met, "counted": $counted}""", paused), now)
+
+    @Test
+    fun todayJoinsTheStreakOnceItCounts() {
+        assertEquals(StreakShown(22, StreakState.OPEN, 1, 3), shown(22, 1, 3))
+        assertEquals(2, shown(22, 1, 3)!!.missing)
+        assertEquals(StreakShown(23, StreakState.COUNTS, 3, 3), shown(22, 3, 3, met = true))
+        // Fought early: the server has counted today already, the app must not do it again.
+        assertEquals(23, shown(23, 3, 3, met = true, counted = true)!!.days)
+    }
+
+    @Test
+    fun nothingToLoseOnAPauseDayOrWithoutQuests() {
+        assertEquals(StreakShown(22, StreakState.PAUSED), shown(22, 0, 3, paused = true))
+        assertEquals(StreakShown(22, StreakState.FREE), shown(22, 0, 0))
+        assertTrue(StreakState.PAUSED.burns && StreakState.FREE.burns)
+        assertFalse(StreakState.OPEN.burns)
+    }
+
+    /** The server says counted: true on these days too, although nothing was added. */
+    @Test
+    fun aDayThatAddsNothingPromisesNothing() {
+        assertEquals(StreakShown(22, StreakState.PAUSED), shown(22, 3, 3, met = true, counted = true, paused = true))
+        assertEquals(StreakShown(0, StreakState.UNKNOWN), shown(0, 3, 3, counted = true))               // died in an early battle
+        assertEquals(StreakShown(0, StreakState.UNKNOWN), shown(0, 3, 3, met = true, counted = true))   // the trial day
+    }
+
+    @Test
+    fun offlineAfterTheDayChangeOnlyTheNumberIsLeft() {
+        assertEquals(StreakShown(23, StreakState.UNKNOWN), shown(22, 3, 3, met = true, now = 3 * hour))
+        assertEquals(StreakShown(22, StreakState.UNKNOWN), shown(22, 0, 3, paused = true, now = 3 * hour))
+    }
+
+    @Test
+    fun olderServers() {
+        assertNull(streakNow(kept(null), 0))
+        assertNull(streakNow(kept("null"), 0))
+        assertEquals("?hero=1&streak=1", widgetQuery(hero = true, streak = true))
+    }
+
+    @Test
+    fun theDayChangeWakesTheTile() {
+        assertEquals(2 * hour, kept("""{"days": 1}""").answer!!.dayChangeWake)
+        assertNull(kept(null).answer!!.dayChangeWake)
+    }
+
+    @Test
+    fun theFlameFlaresOnlyWhenTodayStartsToCount() {
+        val open = shown(22, 2, 3)
+        val counts = shown(22, 3, 3, met = true)
+        assertTrue(streakLit(open, counts))
+        assertFalse(streakLit(counts, counts))
+        assertFalse(streakLit(counts, open))
+        assertFalse(streakLit(null, counts))   // the tile was just placed
+        assertFalse(streakLit(shown(22, 3, 3, met = true, now = 3 * hour), counts))
+    }
+}

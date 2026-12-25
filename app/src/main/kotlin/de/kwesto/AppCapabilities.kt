@@ -22,6 +22,8 @@ import de.kwesto.widget.PetWidget
 import de.kwesto.widget.PetWidgetReceiver
 import de.kwesto.widget.StageWidget
 import de.kwesto.widget.StageWidgetReceiver
+import de.kwesto.widget.StreakWidget
+import de.kwesto.widget.StreakWidgetReceiver
 import de.kwesto.widget.RightNowWidget
 import de.kwesto.widget.RightNowWidgetReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,7 @@ object AppCapabilities {
         "habit" to HabitButtonWidgetReceiver::class.java,
         "pet" to PetWidgetReceiver::class.java,
         "stage" to StageWidgetReceiver::class.java,
+        "streak" to StreakWidgetReceiver::class.java,
     )
 
     private val _widgetsChanged = MutableStateFlow(0L)
@@ -67,6 +70,7 @@ object AppCapabilities {
                 WidgetState("habit", HabitWidgets.placedButton(context), add),
                 WidgetState("pet", PetWidget.placed(context), add),   // a page that doesn't know it leaves it out
                 WidgetState("stage", StageWidget.placed(context), add),   // the same
+                WidgetState("streak", StreakWidget.placed(context), add),   // the same, from 0.15 on
             ),
             backup = Settings(context).active().backupState(),
             lock = AppLockGate.state(context),

@@ -128,6 +128,9 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
 | `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
 | `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
+| `…/data/StreakWidget.kt` | the tile "Streak": reading `streak`, what it shows (`streakNow`), when the flame flares up | from when on it has words (`STREAK_WIDE_MIN_WIDTH`) |
+| `…/widget/StreakWidget.kt` | the tile "Streak" (Glance): drawing, the flare, its receiver | look of the tile |
+| `res/xml/streak_widget.xml` | the tile "Streak"'s size and description for the launcher | first size |
 | `…/data/HabitWidget.kt` | the habit widgets: reading `habits`, the week line, which habits a widget shows, a tap's badge, the waiting taps, a refused tap's note, a replaced game | – |
 | `…/widget/HabitWidget.kt` | the widgets "habits" (list) and "one habit" (one button), Glance: drawing, receivers | look of the widgets |
 | `…/widget/HabitTaps.kt` | what both habit widgets share: one tap and its ↶, the marks kept for a moment, the two button actions | how long ↶ stays (`UNDO_MS`) |
@@ -184,7 +187,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock, icon})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
-| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero`, `boss`, `habits`, `habit`, `pet` or `stage` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero`, `boss`, `habits`, `habit`, `pet`, `stage` or `streak` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `app-lock` | ⚙ "App" → "App lock" (server 0.12+): `on` = true/false, or `after` = seconds (0, 60, 300, 1800) | on: Android's unlock dialog once, only then on (cancelled: stays off); off: at once. Answers with new capabilities |
 | `app-icon` | ⚙ "App" → "Icon in your colors" (server 0.14+): `on` = true/false | keeps it on this phone, answers with new capabilities; the icon changes when the app is left (`AppIcon.kt`) |
@@ -559,6 +562,20 @@ without the moon (decided 2026-12-20); the land behind the boss and after a win:
 
 Tap habits without opening the game (`widget/HabitWidget.kt`, rules in `data/HabitWidget.kt`). Two
 kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot (draft L3).
+
+## Home screen tile "Streak" (needs a server from v0.15)
+
+A flame, the days and one brick for each quest today needs (`widget/StreakWidget.kt`, rules in `data/StreakWidget.kt`;
+draft T3, decided 2026-12-26). From 140 dp on with words. A tap opens the quest page.
+
+- **Its values:** while one is placed, `Reminding` adds `streak=1`; the server adds `streak` (`days`, `done`, `needed`,
+  `met`, `counted`). Shown is `days`, plus 1 if `met` and not `counted`: today joins the streak in the battle.
+  `met` is the server's word, never worked out from `done` and `needed`: a win counts below the share, a death never.
+- **The flame** burns when today counts, on a pause day and when nothing is due; else it is grey. More than 6 quests
+  (`STREAK_BRICKS_MAX`): only the words count them.
+- **After the day change** without an answer only the number is left, grey: what the battle did only the server knows.
+  The new day itself is asked for by the alarm at the day change (`dayChangeWake`).
+- **The flare:** between two answers of the same game today started to count (`streakLit`): three pictures, once.
 
 - **Its values:** while one is placed (`HabitWidgets.placed`), `Reminding` adds `habits=1`; the server
   adds `habits` (`closed`, `items` with `id`, `title`, `bad`, `taps` today, `week`, `goal`). An older

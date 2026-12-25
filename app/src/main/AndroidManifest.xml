@@ -344,7 +344,20 @@
                 android:resource="@xml/habit_button_widget" />
         </receiver>
 
-        <!-- Its settings (widget/HeroWidgetSettings.kt), opened by the launcher when placing or holding
+        <!-- The home screen tile "Streak" (widget/StreakWidget.kt), only to read. Exported like "hero". -->
+        <receiver
+            android:name=".widget.StreakWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_streak_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/streak_widget" />
+        </receiver>
+
+        <!-- The widget "hero"'s settings (widget/HeroWidgetSettings.kt), opened by the launcher when placing or holding
              the widget. Exported: the launcher is another app. It only changes the look of one of our
              own widgets "hero"; any other widget number closes it at once. -->
         <activity

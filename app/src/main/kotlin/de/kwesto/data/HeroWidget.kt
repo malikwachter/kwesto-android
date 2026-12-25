@@ -125,9 +125,13 @@ fun heroCompactOf(text: String?): HeroCompact = HeroCompact.entries.firstOrNull 
 fun barFill(value: Int, max: Int): Float = if (max <= 0) 0f else (value.toFloat() / max).coerceIn(0f, 1f)
 
 /** The part after `/api/widget`: only what a placed widget needs, e.g. `?home=1&hero=1`. */
-fun widgetQuery(home: Boolean, hero: Boolean, boss: Boolean = false, habits: Boolean = false): String =
-    listOfNotNull("home=1".takeIf { home }, "hero=1".takeIf { hero }, "boss=1".takeIf { boss }, "habits=1".takeIf { habits })
-        .joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
+fun widgetQuery(
+    home: Boolean = false, hero: Boolean = false, boss: Boolean = false, habits: Boolean = false, streak: Boolean = false,
+): String =
+    listOfNotNull(
+        "home=1".takeIf { home }, "hero=1".takeIf { hero }, "boss=1".takeIf { boss }, "habits=1".takeIf { habits },
+        "streak=1".takeIf { streak },
+    ).joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
 
 /** Stands for the pet that is still to come (P1, like on the hero page). */
 const val PET_TO_COME = "paw"

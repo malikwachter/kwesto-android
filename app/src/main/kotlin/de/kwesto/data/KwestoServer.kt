@@ -216,10 +216,10 @@ class KwestoServer(private val userAgent: String) {
      */
     suspend fun reminders(
         origin: String, cookie: String, home: Boolean = false, hero: Boolean = false, boss: Boolean = false,
-        habits: Boolean = false,
+        habits: Boolean = false, streak: Boolean = false,
     ): ReminderFetch = withContext(Dispatchers.IO) {
         try {
-            val response = request("$origin/api/widget" + widgetQuery(home, hero, boss, habits), body = null, cookie = cookie, quick = true)
+            val response = request("$origin/api/widget" + widgetQuery(home, hero, boss, habits, streak), body = null, cookie = cookie, quick = true)
             when {
                 response.status == 200 && response.json != null -> ReminderFetch.Ok(response.text, boss)
                 // Only the server's own JSON answer counts: a proxy in front of it may answer 404 or 401

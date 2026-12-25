@@ -182,5 +182,16 @@ val ENC_PEOPLE = setOf(
     "enc_apprentice", "enc_robber", "enc_rival",
 )
 
+/**
+ * The streak's flame (the icon "fire" in sprites.js) with two empty rows above it, and how it flares up
+ * once (widget/StreakWidget.kt): higher, with sparks, and back.
+ */
+val FLAME = listOf(".......", ".......", "...r...", "..rr...", "..ror.r", ".rooorr", "roooyor", "royyyor", ".rrrrr.")
+val FLAME_FLARE = listOf(
+    listOf(".......", "...r...", "..rr..r", "..ror.r", ".rooorr", ".royorr", "rooyyor", "royyyor", ".rrrrr."),
+    listOf("...y..y", "y..r...", "..ror.r", ".rooorr", ".royorr", "rooyyor", "royyyor", "ryywyyr", ".rrrrr."),
+    listOf(".......", "...r...", "..rr..r", "..ror.r", ".rooorr", ".royorr", "rooyyor", "royyyor", ".rrrrr."),
+)
+
 /** Every picture the widgets can draw, by name. */
 val ALL_SPRITES = SPRITES + GAME_SPRITES + CREATURE_SPRITES

@@ -36,6 +36,8 @@ import de.kwesto.data.laterDue
 import de.kwesto.data.nextAlarm
 import de.kwesto.data.parseReminders
 import de.kwesto.data.stickyView
+import de.kwesto.data.streakLit
+import de.kwesto.data.streakNow
 import de.kwesto.data.wishCameTrue
 import de.kwesto.data.xpRose
 import de.kwesto.ui.web.SessionCookie
@@ -45,6 +47,7 @@ import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.PetWidget
 import de.kwesto.widget.StageWidget
+import de.kwesto.widget.StreakWidget
 import de.kwesto.widget.RightNowWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -168,6 +171,7 @@ object Reminding {
         PetWidget.redraw(context)
         StageWidget.redraw(context)
         BossWidget.redraw(context)
+        StreakWidget.redraw(context)
         HabitWidgets.redraw(context, freshList)
     }
 
@@ -284,6 +288,10 @@ object Reminding {
                     goalReached(context, settings, answer)
                     encounterWaits(context, settings, answer)
                     if (kept.answer?.game == answer.game && wishCameTrue(kept.answer?.hero, answer.hero)) petThanks(context)
+                    // The same game, and today counts since the last answer: the streak's flame flares up.
+                    if (kept.answer?.game == answer.game && streakLit(streakNow(kept, now), streakNow(settings.loadReminders(), now))) {
+                        aside.launch { runCatching { StreakWidget.flare(context.applicationContext) } }
+                    }
                 }
                 true
             }
@@ -428,6 +436,7 @@ object Reminding {
                     account.origin, cookie, home = RightNowWidget.placed(context),
                     hero = HeroWidget.placed(context) || PetWidget.placed(context) || StageWidget.placed(context),
                     boss = BossWidget.placed(context) || StageWidget.placed(context), habits = HabitWidgets.placed(context),
+                    streak = StreakWidget.placed(context),
                 )
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end

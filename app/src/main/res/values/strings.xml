@@ -402,6 +402,19 @@
     <string name="widget_habits_name">Habits</string>
     <string name="widget_habits_description">Tap your habits without opening the game</string>
     <string name="widget_habit_name">One habit</string>
+    <string name="widget_streak_name">Streak</string>
+    <string name="widget_streak_description">Your streak, and what today still needs</string>
+    <plurals name="streak_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="streak_missing">
+        <item quantity="one">%1$d more today</item>
+        <item quantity="other">%1$d more today</item>
+    </plurals>
+    <string name="streak_counts">today counts</string>
+    <string name="streak_paused">paused</string>
+    <string name="streak_free">nothing due today</string>
     <string name="widget_habit_description">One habit as one big button</string>
     <string name="habits_week_days">%1$d/%2$d d</string>
     <string name="habits_week_free" tools:ignore="PluralsCandidate">%1$d/%2$d free</string>

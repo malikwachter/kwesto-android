@@ -7,6 +7,7 @@ import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HeroWidgetReceiver
 import de.kwesto.widget.PetWidgetReceiver
 import de.kwesto.widget.StageWidgetReceiver
+import de.kwesto.widget.StreakWidgetReceiver
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +35,20 @@ class WidgetsTest : WidgetHostTest() {
         assertTrue("The app did not ask for the hero", server.requests.any { "/api/widget" in it.line && "hero=1" in it.line })
         tap(gold)
         see(PracticeServer.GAME)
+        see("jump: today")
+    }
+
+    /** Wide enough for words: 22 days, and today's third quest makes it 23. */
+    @Test
+    fun theStreakSaysWhatTodayNeeds() {
+        fun with(done: Int, met: Boolean) = """{"reminders": [], "last_auto_battle": null,
+            "streak": {"days": 22, "done": $done, "needed": 3, "met": $met, "counted": false}}"""
+        val streak = place(StreakWidgetReceiver::class.java, width = 200, height = 90)
+        answer(with(1, false))
+        streak.says("22", context.resources.getQuantityString(R.plurals.streak_missing, 2, 2))
+        assertTrue("The app did not ask for the streak", server.requests.any { "/api/widget" in it.line && "streak=1" in it.line })
+        answer(with(3, true))
+        tap(streak.says("23", text(R.string.streak_counts)))
         see("jump: today")
     }
 
