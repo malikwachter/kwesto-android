@@ -1,0 +1,9 @@
+The quest page's stage on your home screen, and pets with moods.
+- Widget "Pet & boss"
+- Pets get lonely or overjoyed, grow up, make wishes and sleep at night; reminder "Your pet misses you"
+- "Boss & encounter" shows your land after a win
+- Redrawn pets and bosses
+- Start screen with your hero
+- App icon in your colors: a switch in the game's settings
+- Calendar links open in your calendar app
+The new widget, the icon switch, calendar links and the pets' moods, age and wishes need server 0.14.
