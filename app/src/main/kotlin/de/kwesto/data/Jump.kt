@@ -7,7 +7,7 @@ import java.net.URLEncoder
  * The page does the jump itself (`/#go=…`, `jump()` in the server's `app.js`); the app only builds
  * the address part after the `#`, which never travels to the server.
  *
- * `go` is one of [JUMPS]. `title` and `note` only fill in the new quest's form: the player still
+ * `go` is one of [JUMPS]. `title` and `note` only fill in the new quest's (or idea's) form: the player still
  * taps "Create" there, nothing is made by itself.
  */
 data class Jump(val go: String, val title: String = "", val note: String = "") {
@@ -20,7 +20,7 @@ data class Jump(val go: String, val title: String = "", val note: String = "") {
 }
 
 /** The jumps the app knows, in the order of the shortcuts. A server lists its own (`globalThis.kwestoJumps`). */
-val JUMPS = listOf("new", "today", "battle")
+val JUMPS = listOf("new", "idea", "today", "battle")
 
 /** The same limits as the server (`TITLE_MAX`, `NOTE_MAX` in `game.py`); the page cuts again. */
 const val TITLE_MAX = 100
@@ -46,19 +46,19 @@ fun shortcutJump(go: String?, inner: Boolean = false): Jump? =
  * Text shared from another app becomes a new quest. A subject (a browser shares the page's title)
  * is the title and the text (the link) the note. Without a subject the first line is the title and
  * the rest the note; a first line too long for a title stays in the note, nothing is cut away there.
- * Nothing shared at all: null.
+ * Nothing shared at all: null. [go]: "idea" when "Kwesto idea" was picked in the share sheet.
  */
-fun sharedJump(subject: String?, text: String?): Jump? {
+fun sharedJump(subject: String?, text: String?, go: String = "new"): Jump? {
     val head = subject.orEmpty().trim()
     val body = text.orEmpty().trim()
     if (head.isEmpty() && body.isEmpty()) return null
-    if (head.isNotEmpty()) return Jump("new", oneLine(head).take(TITLE_MAX), body.take(NOTE_MAX))
+    if (head.isNotEmpty()) return Jump(go, oneLine(head).take(TITLE_MAX), body.take(NOTE_MAX))
     val first = body.substringBefore('\n').trim()
     val rest = body.substringAfter('\n', "").trim()
     return if (first.length <= TITLE_MAX) {
-        Jump("new", oneLine(first), rest.take(NOTE_MAX))
+        Jump(go, oneLine(first), rest.take(NOTE_MAX))
     } else {
-        Jump("new", "", body.take(NOTE_MAX))
+        Jump(go, "", body.take(NOTE_MAX))
     }
 }
 

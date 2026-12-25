@@ -24,6 +24,7 @@ import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
 import de.kwesto.share.BadgeShare
+import de.kwesto.share.TextShare
 import de.kwesto.ui.lock.AppLockGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -157,6 +158,11 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
         "download" -> runCatching {
             PendingDownload(
                 name = message.optString("name").ifBlank { "kwesto.json" },
+        // "Share" next to a project's text (server 0.15+): Android's share sheet with it.
+        "share-text" -> TextShare.intent(message.optString("title"), message.optString("text"))?.let {
+            AppLockGate.openingOwnScreen()
+            runCatching { context.startActivity(it) }
+        }
                 bytes = Base64.decode(message.optString("data"), Base64.DEFAULT),
             )
         }.getOrNull()?.let(host.onDownload)

@@ -52,6 +52,8 @@ fun pageInfo(version: String, news: List<AppRelease>, all: List<AppRelease>, pro
         .put("promote", promote)
         // "Share" under a badge (server 0.9+): the app draws the picture (share/BadgeShare.kt).
         .put("share_badge", true)
+        // "Share" next to a project's text (server 0.15+, share/TextShare.kt).
+        .put("share_text", true)
         // Ticks without network wait in the app (server 0.10+, data/CheckQueue.kt): the page hands them over.
         .put("offline_queue", true).toString()
 }

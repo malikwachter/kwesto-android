@@ -115,6 +115,8 @@
     <!-- Long press on the app icon (shortcuts) -->
     <string name="shortcut_new">Neue Quest</string>
     <string name="shortcut_today">Heute</string>
+    <string name="shortcut_idea">Neue Idee</string>
+    <string name="share_idea">Kwesto-Idee</string>
     <string name="shortcut_battle">Kampf</string>
 
     <!-- Erinnerungen: Androids Benachrichtigungskanäle, gruppiert wie die Schalter in ⚙ der Seite -->

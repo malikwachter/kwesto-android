@@ -208,6 +208,20 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- "Kwesto idea" next to it: the same text becomes an idea (server 0.15+). -->
+        <activity-alias
+            android:name=".IdeaTarget"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/share_idea"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Quick Settings tile "New quest" (NewQuestTile.kt). Off until the server's page says it
              knows the jump, like the share target (AppShortcuts.update). -->
         <service

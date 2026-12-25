@@ -121,6 +121,8 @@
     <!-- Long press on the app icon (shortcuts) -->
     <string name="shortcut_new">New quest</string>
     <string name="shortcut_today">Today</string>
+    <string name="shortcut_idea">New idea</string>
+    <string name="share_idea">Kwesto idea</string>
     <string name="shortcut_battle">Battle</string>
 
     <!-- Reminders: Android's notification channels, grouped like the switches in the page's settings -->

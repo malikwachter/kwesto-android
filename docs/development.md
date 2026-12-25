@@ -182,7 +182,8 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-news-seen` | the page's "New in …" popup with the app's news was closed | remembers them as seen |
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
 | `keep-awake` | a battle opened or a turn was played (`on: true`), the battle closed (`on: false`) | keeps the screen on for 2 minutes after the last one (`data/KeepAwake.kt`), only while the app is in front |
-| `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
+| `battle` | a fight begins (`on: true`), or is over with its result card closed (`on: false`; server 0.15+), only changes | hides the status and navigation bar meanwhile; a swipe from the edge shows them for a moment. A new page never says that no fight runs, so every page load counts as `on: false`. Not under the app lock or the error card |
+| `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and the share targets "Kwesto" (`new`) and "Kwesto idea" (`idea`, server 0.15+) for those only |
 | `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock, icon})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
@@ -197,6 +198,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`), or ⚙ can go one step back (server 0.13+, `kwestoCanGoBack()`, asked again at the page's event `kwestoback`) | back calls `kwestoBack()` first (closes the topmost, or one step back in ⚙), with nothing open Android's own back with its preview |
 | `shown` | the page has drawn the game for the first time (its frame `#app` starts hidden, in every server version) | the start screen goes (`ui/start/StartHero.kt`) |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
+| `share-text` | "Share" at a project's tasks as text (server 0.15+, only shown with `share_text: true`): `title`, `text` (under 100,000 characters) | opens Android's share sheet with it (`share/TextShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
 page (`addDocumentStartJavaScript`): its version, the release notes not seen on this phone yet
@@ -207,6 +209,7 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 `reminders: true` says the app sends reminders: the page then shows "Advanced" in its ⚙.
 `promote: true` (Android 16+ only) shows the switch "highlight in the status bar" there.
 `share_badge: true` shows "Share" under a badge (server 0.9+).
+`share_text: true` shows "Share" at a project's tasks as text (server 0.15+).
 `offline_queue: true` lets the page hand ticks without network to the app (`queue-check`, server 0.10+).
 
 New app features that show in the page should go the same way: the page asks what the app can do
@@ -257,7 +260,7 @@ Off at first (draft I2 with W3, decided 2026-12-23): the switch "Icon in your co
 ## Shortcuts and sharing (needs a server from v0.8)
 
 The page knows jumps behind the `#` of its address: `/#go=new&title=…&note=…` opens the quest
-form filled in, `/#go=today` the quest list, `/#go=battle` the battle. The `#` part never goes to
+form filled in, `/#go=idea&title=…&note=…` the same for an idea (server 0.15+), `/#go=today` the quest list, `/#go=battle` the battle. The `#` part never goes to
 the server, so shared text isn't in its log. The app:
 
 - makes dynamic shortcuts on the icon (long press) for the jumps the page reported (`jumps`). An
@@ -269,6 +272,8 @@ the server, so shared text isn't in its log. The app:
 - turns text shared from another app (`ACTION_SEND`, `text/plain`) into a new quest: the subject
   is the title and the text the note; without a subject the first line is the title
   (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
+- the same with "Kwesto idea" in the share sheet (`.IdeaTarget`, a second alias, on once the page lists `idea`): the
+  intent keeps the name that was picked (`AppShortcuts.jumpOf`), and the text goes to `#go=idea`.
 - keeps the jump through the login (`AppViewModel.jump`). A running page gets it as a new
   `location.hash` (no reload, nothing typed is lost); `GameActivity` is `singleTask`, so a share
   comes to the running app (`onNewIntent`) instead of starting a second one.
