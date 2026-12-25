@@ -193,5 +193,16 @@ val FLAME_FLARE = listOf(
     listOf(".......", "...r...", "..rr..r", "..ror.r", ".rooorr", ".royorr", "rooyyor", "royyyor", ".rrrrr."),
 )
 
+private val HAMMER = listOf(
+    ".64444442.", "6waaaaaaA2", "4aaaaaaAA2", "4aaaaaaAA2", "2AAAAAAAA2", ".223nN122.", "...3nN1...", "...7yY5...",
+    "...3nN1...", "...3nN1...", "...3nN1...", "....31....",
+)
+
+/** The hammer of a task in progress, upright and struck down (turned a quarter), both 12 × 12 (widget/ProjectWidget.kt). */
+val HAMMER_STRIKE = listOf(
+    HAMMER.map { ".$it." },
+    List(2) { ".".repeat(12) } + HAMMER[0].indices.reversed().map { x -> HAMMER.map { it[x] }.joinToString("") },
+)
+
 /** Every picture the widgets can draw, by name. */
 val ALL_SPRITES = SPRITES + GAME_SPRITES + CREATURE_SPRITES

@@ -6,6 +6,7 @@ import de.kwesto.reminders.Reminding
 import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HeroWidgetReceiver
 import de.kwesto.widget.PetWidgetReceiver
+import de.kwesto.widget.ProjectWidgetReceiver
 import de.kwesto.widget.StageWidgetReceiver
 import de.kwesto.widget.StreakWidgetReceiver
 import kotlinx.coroutines.runBlocking
@@ -50,6 +51,22 @@ class WidgetsTest : WidgetHostTest() {
         answer(with(3, true))
         tap(streak.says("23", text(R.string.streak_counts)))
         see("jump: today")
+    }
+
+    /** The project is chosen in the widget's window; a tap lets the hammer strike and then opens the game. */
+    @Test
+    fun aProjectIsChosenAndOpensTheGame() {
+        val project = place(ProjectWidgetReceiver::class.java, width = 320, height = 150)
+        answer(PROJECTS)
+        tap(project.says(text(R.string.project_none_chosen)))
+        see("Move house").click()
+        seeButton(text(R.string.hero_settings_done)).click()
+        tap(project.says("Pack the kitchen", "Move house", "8/14", text(R.string.project_on_track)))
+        see("jump: today")
+        assertTrue("The app did not ask for the projects", server.requests.any { "projects=1" in it.line })
+
+        answer(PROJECTS.replace("\"id\": 4", "\"id\": 5"))
+        project.says(text(R.string.project_gone))
     }
 
     @Test
@@ -169,6 +186,10 @@ class WidgetsTest : WidgetHostTest() {
     }
 
     private companion object {
+        const val PROJECTS = """{"reminders": [], "last_auto_battle": null, "today": {"day": "2026-12-26", "until": 7200},
+            "projects": [{"id": 4, "title": "Move house", "done": 8, "total": 14, "start": "2026-12-01", "deadline": "2027-01-05",
+            "days_left": 10, "plan": "ok", "behind_days": 0, "asked": 7, "checks": [{"day": "2026-12-30", "result": "open", "need": 10},
+            {"day": "2027-01-05", "result": "open", "need": 14}], "working": {"id": 9, "title": "Pack the kitchen"}}]}"""
         const val HERO = """{"reminders": [], "last_auto_battle": null, "hero": {"level": 12, "xp": 40, "xp_needed": 100,
             "hp": 41, "hp_max": 60, "gold": 321, "pet": {"species": "cat", "name": "Mio", "level": 4, "sad": false}}}"""
         const val STAGE = """{"reminders": [], "last_auto_battle": null, "paused": false,

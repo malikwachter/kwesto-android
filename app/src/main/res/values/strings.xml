@@ -415,6 +415,29 @@
     <string name="streak_counts">today counts</string>
     <string name="streak_paused">paused</string>
     <string name="streak_free">nothing due today</string>
+    <string name="widget_project_name">Project</string>
+    <string name="widget_project_description">One project: its wall, the days left, the task in progress</string>
+    <string name="project_none_chosen">Tap to choose a project</string>
+    <string name="project_gone">This project is finished or gone. Tap to choose another</string>
+    <string name="project_choose">Choose a project</string>
+    <string name="project_choose_unknown">The projects come once the app reaches a server from v0.15. Done places the widget anyway.</string>
+    <string name="project_choose_empty">No open projects. Make one in the game.</string>
+    <string name="project_no_deadline">no deadline</string>
+    <string name="project_due_today">due today</string>
+    <string name="project_on_track">on track</string>
+    <string name="project_done_of">%1$d of %2$d tasks done</string>
+    <plurals name="project_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="project_days_over">
+        <item quantity="one">%1$d day over</item>
+        <item quantity="other">%1$d days over</item>
+    </plurals>
+    <plurals name="project_days_behind">
+        <item quantity="one">%1$d day behind</item>
+        <item quantity="other">%1$d days behind</item>
+    </plurals>
     <string name="widget_habits_name">Habits</string>
     <string name="widget_habits_description">Tap your habits without opening the game</string>
     <string name="widget_habit_name">One habit</string>

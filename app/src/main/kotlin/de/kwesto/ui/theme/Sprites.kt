@@ -65,6 +65,8 @@ val SPRITES = mapOf(
 
 /** What the egg, the bowl and the encounters without people bring along (EGG_COLORS, ITEM_COLORS, EDGE_COLORS in sprites.js). */
 private val EGG_COLORS = letterColors("g: #4cc46a, W: #cfc0b4, w: #f6efe4, 1: k, 2: g, 3: W, 4: w")
+private val HAMMER_COLORS =
+    letterColors("A: #6d758a, a: #a4adbf, N: #6b452a, n: #a06c45, w: #f4f4f8, Y: #c08e2a, 1: N, 2: A, 3: n, 4: a, 5: Y, 6: w, 7: y")
 private val BOWL_COLORS = letterColors("l: #f58a72, n: #b8814f, o: #8a5a34, R: #a8321f, w: #f4f4f8, 1: o, 2: R, 3: n, 4: r, 5: l")
 private val EDGE_COLORS = letterColors("0: r, 1: G, 2: g, 3: b, 4: N, 5: A, 6: n, 7: a, 8: Y, 9: p, v: y, x: s, z: w")
 
@@ -99,6 +101,7 @@ fun spritePalette(name: String): Map<Char, Color> = when (name) {
     "egg" -> SPRITE_COLORS + EGG_COLORS
     "bowl" -> SPRITE_COLORS + BOWL_COLORS
     "blanket" -> BLANKET_COLORS
+    "hammer" -> SPRITE_COLORS + HAMMER_COLORS
     in ENC_PEOPLE -> SPRITE_COLORS + ENC_PEOPLE_COLORS
     in GAME_SPRITES -> SPRITE_COLORS + EDGE_COLORS
     else -> SPRITE_COLORS + creatureColors(name).orEmpty()

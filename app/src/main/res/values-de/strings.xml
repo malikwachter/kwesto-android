@@ -403,6 +403,29 @@
     <string name="streak_counts">heute zählt</string>
     <string name="streak_paused">Pause</string>
     <string name="streak_free">heute nichts fällig</string>
+    <string name="widget_project_name">Projekt</string>
+    <string name="widget_project_description">Ein Projekt: seine Mauer, die Tage bis zur Frist, die Aufgabe in Arbeit</string>
+    <string name="project_none_chosen">Tippen, um ein Projekt zu wählen</string>
+    <string name="project_gone">Dieses Projekt ist fertig oder weg. Tippen, um ein anderes zu wählen</string>
+    <string name="project_choose">Projekt wählen</string>
+    <string name="project_choose_unknown">Die Projekte kommen, sobald die App einen Server ab v0.15 erreicht. Fertig legt das Widget trotzdem ab.</string>
+    <string name="project_choose_empty">Keine offenen Projekte. Leg eins im Spiel an.</string>
+    <string name="project_no_deadline">ohne Frist</string>
+    <string name="project_due_today">heute fällig</string>
+    <string name="project_on_track">im Plan</string>
+    <string name="project_done_of">%1$d von %2$d Aufgaben erledigt</string>
+    <plurals name="project_days_left">
+        <item quantity="one">noch %1$d Tag</item>
+        <item quantity="other">noch %1$d Tage</item>
+    </plurals>
+    <plurals name="project_days_over">
+        <item quantity="one">%1$d Tag drüber</item>
+        <item quantity="other">%1$d Tage drüber</item>
+    </plurals>
+    <plurals name="project_days_behind">
+        <item quantity="one">%1$d Tag zurück</item>
+        <item quantity="other">%1$d Tage zurück</item>
+    </plurals>
     <string name="widget_habits_name">Gewohnheiten</string>
     <string name="widget_habits_description">Gewohnheiten antippen, ohne das Spiel zu öffnen</string>
     <string name="widget_habit_name">Eine Gewohnheit</string>

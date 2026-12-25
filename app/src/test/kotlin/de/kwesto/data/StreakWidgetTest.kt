@@ -52,7 +52,7 @@ class StreakWidgetTest {
     fun olderServers() {
         assertNull(streakNow(kept(null), 0))
         assertNull(streakNow(kept("null"), 0))
-        assertEquals("?hero=1&streak=1", widgetQuery(hero = true, streak = true))
+        assertEquals("?hero=1&streak=1&projects=1", widgetQuery(hero = true, streak = true, projects = true))
     }
 
     @Test

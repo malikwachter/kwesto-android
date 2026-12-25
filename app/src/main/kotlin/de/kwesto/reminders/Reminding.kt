@@ -14,9 +14,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import de.kwesto.BuildConfig
+import de.kwesto.data.AccountSettings
 import de.kwesto.data.CheckOff
 import de.kwesto.data.CheckOffAnswer
-import de.kwesto.data.AccountSettings
 import de.kwesto.data.KeptReminders
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.PET_PLEASED_MS
@@ -46,24 +46,25 @@ import de.kwesto.widget.BossWidget
 import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.PetWidget
+import de.kwesto.widget.ProjectWidget
+import de.kwesto.widget.RightNowWidget
 import de.kwesto.widget.StageWidget
 import de.kwesto.widget.StreakWidget
-import de.kwesto.widget.RightNowWidget
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 
 /**
  * The reminders' moving parts, in one place (the rules of "when" are in data/Reminders.kt):
@@ -172,6 +173,7 @@ object Reminding {
         StageWidget.redraw(context)
         BossWidget.redraw(context)
         StreakWidget.redraw(context)
+        ProjectWidget.redraw(context)
         HabitWidgets.redraw(context, freshList)
     }
 
@@ -319,7 +321,10 @@ object Reminding {
         settings.editQueue { emptyList() }
         settings.editTaps { emptyList() }
         settings.saveTapRefused(null)
-        settings.account?.let { HabitWidgets.forgetChoices(context, it.id) }
+        settings.account?.let {
+            HabitWidgets.forgetChoices(context, it.id)
+            ProjectWidget.forgetChoices(context, it.id)
+        }
     }
 
     /** The alarm went off: what is still true now is shown, then the alarm for the next time. */
@@ -436,7 +441,7 @@ object Reminding {
                     account.origin, cookie, home = RightNowWidget.placed(context),
                     hero = HeroWidget.placed(context) || PetWidget.placed(context) || StageWidget.placed(context),
                     boss = BossWidget.placed(context) || StageWidget.placed(context), habits = HabitWidgets.placed(context),
-                    streak = StreakWidget.placed(context),
+                    streak = StreakWidget.placed(context), projects = ProjectWidget.placed(context),
                 )
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end

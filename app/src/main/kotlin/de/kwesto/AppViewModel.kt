@@ -5,34 +5,35 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.kwesto.backup.FolderBackups
-import de.kwesto.data.AddressProblem
-import de.kwesto.reminders.Reminding
-import de.kwesto.data.AddressResult
-import de.kwesto.data.AppChangelog
 import de.kwesto.data.ACCOUNTS_MAX
 import de.kwesto.data.Account
 import de.kwesto.data.AccountSettings
-import de.kwesto.data.Jump
+import de.kwesto.data.AddressProblem
+import de.kwesto.data.AddressResult
+import de.kwesto.data.AppChangelog
 import de.kwesto.data.AppRelease
 import de.kwesto.data.CheckResult
+import de.kwesto.data.Jump
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.LoginResult
-import de.kwesto.data.ServerInfo
 import de.kwesto.data.PASSWORD_MAX
 import de.kwesto.data.PASSWORD_MIN
+import de.kwesto.data.ServerInfo
 import de.kwesto.data.Settings
 import de.kwesto.data.SignupProblem
 import de.kwesto.data.SignupResult
-import de.kwesto.data.checkSignup
 import de.kwesto.data.Unreachability
+import de.kwesto.data.checkSignup
 import de.kwesto.data.parseServerAddress
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.shortAddress
 import de.kwesto.data.unseen
+import de.kwesto.reminders.Reminding
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.WebProfiles
 import de.kwesto.ui.web.appUserAgent
 import de.kwesto.widget.HabitWidgets
+import de.kwesto.widget.ProjectWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -542,6 +543,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         forget(own)
         WebProfiles.clearAll(account)
         HabitWidgets.forgetChoices(getApplication(), account.id)
+        ProjectWidget.forgetChoices(getApplication(), account.id)
         own.forgetAll()
     }
 
