@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The start up to Android 11: the hero on Glut, at the same place where ui/start/StartHero.kt then lets it hop. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/start_glut" />
+    <item android:drawable="@drawable/ic_start_hero" android:gravity="center" />
+</layer-list>

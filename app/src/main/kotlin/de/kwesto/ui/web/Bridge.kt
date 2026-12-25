@@ -50,6 +50,7 @@ internal class BridgeHost(
     val pickBackupFolder: () -> Unit,
     val onKeepAwake: (Long) -> Unit,
     val onPageOpen: (Boolean) -> Unit,
+    val onPageShown: () -> Unit,
     val onPageColor: (Color) -> Unit,
     val onDownload: (PendingDownload) -> Unit,
 )
@@ -107,6 +108,12 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
             )
             host.tellCapabilities()
         }
+        // ⚙ → App "Icon in your colors" (server 0.14+). The page waits for the answer to flip its
+        // switch, so it always gets one; the icon itself changes when the app is left.
+        "app-icon" -> scope.launch {
+            Settings(context).saveIconFollowsScheme(message.optBoolean("on"))
+            host.tellCapabilities()
+        }
         // Something was saved in the page: a reminder may have a new time.
         "changed" -> Reminding.soon(context)
         // The page's color scheme, e.g. {"type": "scheme", "scheme": "glut"}; an unknown one becomes Glut.
@@ -128,6 +135,7 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
             scope.launch { CheckQueueing.add(context, check.quest, check.day) }
         }
         "open" -> host.onPageOpen(message.optBoolean("open"))
+        "shown" -> host.onPageShown()
         "pull" -> host.pullGate.ok = message.optBoolean("ok", true)
         "theme-color" -> parseColor(message.optString("color"))?.let(host.onPageColor)
         // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.

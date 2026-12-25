@@ -35,6 +35,7 @@ import de.kwesto.data.laterDue
 import de.kwesto.data.nextAlarm
 import de.kwesto.data.parseReminders
 import de.kwesto.data.stickyView
+import de.kwesto.data.wishCameTrue
 import de.kwesto.data.xpRose
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
@@ -42,10 +43,13 @@ import de.kwesto.widget.BossWidget
 import de.kwesto.widget.HabitWidgets
 import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.PetWidget
+import de.kwesto.widget.StageWidget
 import de.kwesto.widget.RightNowWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.time.Instant
@@ -130,6 +134,7 @@ object Reminding {
         if (freshList) RightNowWidget.freshList(context) else RightNowWidget.redraw(context)
         HeroWidget.redraw(context)
         PetWidget.redraw(context)
+        StageWidget.redraw(context)
         BossWidget.redraw(context)
         HabitWidgets.redraw(context, freshList)
     }
@@ -138,6 +143,18 @@ object Reminding {
     private suspend fun petPleased(settings: Settings, last: ReminderAnswer?, answer: ReminderAnswer, now: Long) {
         // Another game or account may have more XP too: nothing was earned there.
         if (last?.game == answer.game && xpRose(last?.hero, answer.hero)) settings.savePetPleased(now + PET_PLEASED_MS)
+    }
+
+    /** For what takes a while and nobody should wait for, e.g. the window "right now" with its badge. */
+    private val aside = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The pet's wish came true: it hops once in every widget with it, as after a tap (M1). */
+    private fun petThanks(context: Context) {
+        val app = context.applicationContext
+        debug("the pet's wish came true: it hops")
+        // A widget taken away meanwhile must not crash the app.
+        aside.launch { runCatching { if (PetWidget.placed(app)) PetWidget.hop(app) } }
+        aside.launch { runCatching { if (StageWidget.placed(app)) StageWidget.hop(app) } }
     }
 
     /** The lasting notification was swiped away: shown again from the kept answer (no server, at once). */
@@ -207,7 +224,7 @@ object Reminding {
     /** The one alarm for the next time: in the kept answer or put off. */
     private suspend fun planAll(context: Context, settings: Settings, now: Long) {
         val kept = settings.loadReminders()
-        plan(context, nextAlarm(kept.answer ?: ReminderAnswer(emptyList(), null), now, kept.later))
+        plan(context, nextAlarm(kept.answer ?: ReminderAnswer(emptyList(), null), now, kept.later, BossWidget.placed(context)))
     }
 
     /** Asks the server. Returns false if there are no reminders to plan (logged out, old server). */
@@ -222,14 +239,15 @@ object Reminding {
                 petPleased(settings, kept.answer, answer, now)
                 dayClock(fetch.text, now)?.let { settings.saveNewestDay(it.day) }   // offline ticks: no earlier day after this
                 settings.saveReminders(
-                    KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer)),
+                    KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer), bossAsked = fetch.bossAsked),
                 )
-                plan(context, nextAlarm(answer, now, kept.later))
+                plan(context, nextAlarm(answer, now, kept.later, BossWidget.placed(context)))
                 Notifications.sticky(context, stickyView(answer, now), now)
                 redrawWidgets(context, freshList = true)   // an encounter answered, a pause day …
                 newBadges(context, answer)
                 goalReached(context, settings, answer)
                 encounterWaits(context, settings, answer)
+                if (kept.answer?.game == answer.game && wishCameTrue(kept.answer?.hero, answer.hero)) petThanks(context)
                 true
             }
             ReminderFetch.LoggedOut, ReminderFetch.Unsupported -> {
@@ -292,7 +310,7 @@ object Reminding {
         val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
         settings.saveReminders(
             if (fetch is ReminderFetch.Ok && fresh != null) {
-                KeptReminders(fetch.text, now, shown, battle ?: kept.seenBattle)
+                KeptReminders(fetch.text, now, shown, battle ?: kept.seenBattle, bossAsked = fetch.bossAsked)
             } else {
                 kept.copy(shown = shown)
             },
@@ -367,8 +385,9 @@ object Reminding {
             val cookie = SessionCookie.header(origin) ?: return ReminderFetch.LoggedOut
             KwestoServer(appUserAgent(context))
                 .reminders(
-                    origin, cookie, home = RightNowWidget.placed(context), hero = HeroWidget.placed(context) || PetWidget.placed(context),
-                    boss = BossWidget.placed(context), habits = HabitWidgets.placed(context),
+                    origin, cookie, home = RightNowWidget.placed(context),
+                    hero = HeroWidget.placed(context) || PetWidget.placed(context) || StageWidget.placed(context),
+                    boss = BossWidget.placed(context) || StageWidget.placed(context), habits = HabitWidgets.placed(context),
                 )
         } catch (e: CancellationException) {
             throw e   // the job was stopped (a newer one replaced it): no error, let it end

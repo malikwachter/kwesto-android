@@ -16,6 +16,8 @@ data class BattleReport(
     /** The new level, if this battle brought one. */
     val level: Int? = null,
     val death: BattleDeath? = null,
+    /** A Lucky Day: nothing done all day, and the pet beat the boss alone (servers from 0.14 on). */
+    val lucky: Boolean = false,
 ) {
     /** The picture beside the text (ui/theme): the boss, or the hero when it fell. */
     val picture: String get() = if (death != null) "hero" else bossSprite(boss)
@@ -40,6 +42,7 @@ fun parseBattleReport(json: JSONObject?): BattleReport? = json?.runCatching {
         xp = optInt("xp"), gold = optInt("gold"), items = optInt("items"),
         level = intOrNull("level"),
         death = optJSONObject("death")?.let { BattleDeath(it.getInt("level_before"), it.getInt("level"), it.optInt("gold_lost")) },
+        lucky = optBoolean("lucky", false),
     )
 }?.getOrNull()
 

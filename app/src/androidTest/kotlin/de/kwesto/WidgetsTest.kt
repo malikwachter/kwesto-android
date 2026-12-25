@@ -1,16 +1,18 @@
 package de.kwesto
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.kwesto.reminders.Notices
 import de.kwesto.reminders.Reminding
 import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HeroWidgetReceiver
 import de.kwesto.widget.PetWidgetReceiver
+import de.kwesto.widget.StageWidgetReceiver
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The widgets that show something: hero, pet and boss. The habit widgets are in HabitWidgetsTest. */
+/** The widgets that show something: hero, pet, boss and the stage with both. The habit widgets are in HabitWidgetsTest. */
 @RunWith(AndroidJUnit4::class)
 class WidgetsTest : WidgetHostTest() {
     private fun answer(json: String) {
@@ -43,6 +45,26 @@ class WidgetsTest : WidgetHostTest() {
         see(PracticeServer.GAME)
     }
 
+    @Test
+    fun thePetTellsWhenItIsLonelyOrOverjoyed() {
+        val pet = place(PetWidgetReceiver::class.java)
+        answer(HERO.replace("\"sad\": false", "\"sad\": true, \"mood\": \"lonely\", \"until\": null"))
+        pet.button("Mio, " + text(R.string.pet_lonely))
+        // More XP than before keeps it awake, so this also holds in the pet's night.
+        answer(HERO.replace("\"xp\": 40", "\"xp\": 60").replace("\"sad\": false", "\"sad\": false, \"mood\": \"overjoyed\", \"until\": \"2099-01-01\""))
+        pet.button("Mio, " + text(R.string.pet_overjoyed))
+    }
+
+    /** "egg": false: the first boss hasn't dropped one yet. */
+    @Test
+    fun beforeTheFirstWinThereIsNoPetAndNoEgg() {
+        val pet = place(PetWidgetReceiver::class.java)
+        answer(HERO.replace(Regex("\"pet\": \\{[^}]*\\}"), "\"pet\": null, \"egg\": false"))
+        pet.says(text(R.string.pet_none))
+        tap(pet.button(text(R.string.pet_none)))
+        see("jump: today")
+    }
+
     /** A newer server's pet: the app has no picture for it, so it is an egg, also for TalkBack. */
     @Test
     fun anUnknownPetIsAnEgg() {
@@ -62,8 +84,82 @@ class WidgetsTest : WidgetHostTest() {
         see("jump: battle")
     }
 
+    /** "boss": null: just beaten. The encounter stays, and there is no battle to open. */
+    @Test
+    fun afterAWinTheEncounterStillWaits() {
+        val boss = place(BossWidgetReceiver::class.java)
+        answer("""{"reminders": [], "last_auto_battle": null, "boss": null, "first_day": false,
+            "encounter": {"id": 7, "key": "robber"}, "encounter_notify": false}""")
+        val waits = Notices.encounterTitle(context, "robber")
+        boss.says(waits)
+        tap(boss.says(text(R.string.stage_won).uppercase()))
+        see("jump: today")
+        tap(boss.button(waits))
+        see("jump: encounter")
+    }
+
+    @Test
+    fun aNewGamesFirstDayHasNoBattle() {
+        val boss = place(BossWidgetReceiver::class.java)
+        answer("""{"reminders": [], "last_auto_battle": null, "boss": null, "first_day": true}""")
+        tap(boss.says(text(R.string.stage_first_day)))
+        see("jump: today")
+    }
+
+    /** The picture itself can't be read, but TalkBack hears it, and each part opens its own page. */
+    @Test
+    fun theStageShowsPetAndBossAndEachPartOpensItsPage() {
+        val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
+        answer(STAGE)
+        val land = stage.button(text(R.string.stage_care, 82))
+        assertTrue("The app did not ask for hero and boss", server.requests.any { "hero=1" in it.line && "boss=1" in it.line })
+        stage.button("Mio, " + text(R.string.pet_happy))
+        val days = context.resources.getQuantityString(R.plurals.stage_days, 4, 4)
+        tap(stage.button(text(R.string.boss_dust_dragon) + ", " + text(R.string.hero_hp) + " 80/120, " + days))
+        see("jump: battle")
+        tap(land)
+        see("jump: today")
+    }
+
+    /** While there is food its bowl stands in both widgets of the pet. A tap feeds nothing yet, it opens the quest page. */
+    @Test
+    fun theBowlOpensTheQuestPage() {
+        fun with(feed: String) = STAGE.replace("\"birthday\": false", "\"birthday\": false, \"food\": 2, \"feed\": \"$feed\"")
+        val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
+        val pet = place(PetWidgetReceiver::class.java)
+        val words = text(R.string.feed_pet, "Mio", 2)
+        answer(with("fed"))
+        stage.button(words + ", " + text(R.string.feed_fed))
+        answer(with("now"))
+        stage.button(words)
+        tap(pet.button(words))
+        see("jump: today")
+    }
+
+    /** "boss": null: just beaten, nothing opens the battle any more. */
+    @Test
+    fun afterAWinTheStageIsAllYours() {
+        val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
+        answer(STAGE.replace(Regex("\"boss\": \\{[^}]*\\}"), "\"boss\": null, \"first_day\": false"))
+        tap(stage.button(text(R.string.stage_won) + ", " + text(R.string.stage_care, 82)))
+        see("jump: today")
+    }
+
+    /** A server before 0.14 sends no days and no care: only the way into the game. */
+    @Test
+    fun theStageNeedsANewerServer() {
+        val stage = place(StageWidgetReceiver::class.java, width = 360, height = 200)
+        answer(STAGE.replace(", \"days_left\": 4", ""))
+        stage.says(text(R.string.now_open_game))
+    }
+
     private companion object {
         const val HERO = """{"reminders": [], "last_auto_battle": null, "hero": {"level": 12, "xp": 40, "xp_needed": 100,
             "hp": 41, "hp_max": 60, "gold": 321, "pet": {"species": "cat", "name": "Mio", "level": 4, "sad": false}}}"""
+        const val STAGE = """{"reminders": [], "last_auto_battle": null, "paused": false,
+            "calendar": {"day": "2026-12-24", "moon": null, "events": [], "season": "winter"},
+            "hero": {"level": 12, "xp": 40, "xp_needed": 100, "hp": 41, "hp_max": 60, "gold": 321, "pet": {"species": "fox",
+            "name": "Mio", "level": 4, "sad": false, "mood": null, "until": null, "care": 82, "birthday": false}},
+            "boss": {"key": "dust_dragon", "hp": 80, "hp_max": 120, "threatened_hits": 0, "battle_until": 7200, "paused": false, "days_left": 4}}"""
     }
 }

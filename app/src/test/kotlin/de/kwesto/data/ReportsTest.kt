@@ -2,6 +2,7 @@ package de.kwesto.data
 
 import de.kwesto.ui.theme.ALL_SPRITES
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,7 +19,7 @@ class ReportsTest {
 
     @Test
     fun everyPictureCanBeDrawn() {
-        listOf("shuffle_slime", "laundry_golem", "dust_dragon", "sock_hydra", "grumble_ghost", "unknown")
+        (BOSS_KEYS + "unknown")
             .forEach { assertTrue(report.copy(boss = it).picture in ALL_SPRITES) }
         assertTrue("hero" in ALL_SPRITES)
     }
@@ -38,6 +39,13 @@ class ReportsTest {
             .replace("\"level\": 13", "\"level\": null")
         assertEquals(BattleDeath(12, 11, 120), battle(death).report!!.death)
         assertNull(battle(death).report!!.level)
+    }
+
+    @Test
+    fun aLuckyDayIsOnlyWhatTheServerCallsOne() {
+        assertTrue(battle(sent.replace("\"death\"", "\"lucky\": true, \"death\"")).report!!.lucky)
+        assertFalse(battle(sent.replace("\"death\"", "\"lucky\": false, \"death\"")).report!!.lucky)
+        assertFalse(battle(sent).report!!.lucky)   // an older server
     }
 
     @Test

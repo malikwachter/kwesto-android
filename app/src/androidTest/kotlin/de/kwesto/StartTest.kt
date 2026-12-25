@@ -1,5 +1,7 @@
 package de.kwesto
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -7,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -134,6 +137,64 @@ class StartTest : DeviceTest() {
 
     private companion object {
         const val ON_SCREEN = "show_ime_with_hard_keyboard"
+    }
+
+    /** One launcher entry is on at any time, and it only changes with the switch, when the app is left. */
+    @Test
+    fun theIconFollowsTheSchemeOnlyWithTheSwitch() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        inPage("document.documentElement.dataset.theme = 'ocean'")
+        waitFor("the app to know the scheme") { runBlocking { settings.loadScheme() }.takeIf { it == "ocean" } }
+        device.pressHome()
+        Thread.sleep(2_000)   // nothing may happen here, so there is nothing to wait for
+        assertEquals(listOf(USUAL_ICON), AppIcon.shown(context))
+
+        openApp()
+        see(PracticeServer.GAME)
+        switchIcon(true)
+        assertEquals(listOf(USUAL_ICON), AppIcon.shown(context))   // not while the game shows
+        device.pressHome()
+        waitFor("the scheme's icon") { AppIcon.shown(context).takeIf { it == listOf("de.kwesto.IconOcean") } }
+
+        openApp()
+        see(PracticeServer.GAME)   // the running game came back, it was not closed
+        assertEquals("\"ocean\"", inPage("document.documentElement.dataset.theme"))
+        switchIcon(false)
+        device.pressHome()
+        waitFor("the usual icon") { AppIcon.shown(context).takeIf { it == listOf(USUAL_ICON) } }
+    }
+
+    private fun switchIcon(on: Boolean) {
+        inPage("tell({type: 'app-icon', on: $on})")
+        waitFor("the switch to be saved") { (runBlocking { settings.iconFollowsScheme() } == on).takeIf { it } }
+    }
+
+    /** The calendar feed's "Open in calendar app". The monitor catches the link, so the test needs no such app. */
+    @Test
+    fun aCalendarLinkLeavesForAnotherApp() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val calendarLink = IntentFilter(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addDataScheme("webcal")
+        }
+        val monitor = instrumentation.addMonitor(calendarLink, null, true)
+        try {
+            logInQuietly()
+            openApp()
+            see(PracticeServer.GAME)
+            inPage("""{
+                const link = document.createElement("a");
+                link.href = location.origin.replace("http", "webcal") + "/api/calendar/key.ics";
+                document.body.append(link);
+                link.click();
+            }""")
+            waitFor("the link to leave the app") { (monitor.hits == 1).takeIf { it } }
+            see(PracticeServer.GAME)   // the page itself stays
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
     }
 
     @Test

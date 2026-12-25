@@ -39,6 +39,8 @@ data class Reminder(
     /** "hp": the hero's HP, and the most there can be. */
     val hp: Int = 0,
     val hpMax: Int = 0,
+    /** "lonely": the pet's name, null if it has none. */
+    val pet: String? = null,
     /** Until when it makes sense (phone's clock): "later" only before it. null: not known, no "later". */
     val until: Long? = null,
     /** The one quest the "done" button may check off (the server decides), or null. */
@@ -65,7 +67,9 @@ data class AutoBattle(
  * [paused]: today is a pause day (data/PauseDay.kt). [phase]: rest or boost time (data/Phase.kt), servers
  * from 0.11 on. [dayChangeWake]: the day change on the phone's clock while one of them shows or the hero
  * widget is placed, so the app asks again then (the hero widget's "PAUSE" goes, the phase's days drop, a
- * phase starting today shows).
+ * phase starting today shows). [firstDay]: a new game's first day, without boss and battle; null: a server
+ * before 0.14, which doesn't say.
+ * [nextBossWake]: the day change while there is no boss, it brings the next one.
  */
 data class ReminderAnswer(
     val reminders: List<Reminder>,
@@ -83,11 +87,13 @@ data class ReminderAnswer(
     val dayChangeWake: Long? = null,
     val habits: Habits? = null,
     val game: String? = null,
+    val firstDay: Boolean? = null,
+    val nextBossWake: Long? = null,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
 val REMINDER_KINDS = listOf(
-    "daily", "evening", "battle", "result", "hp", "due", "milestone", "overdue", "week_goal", "morning", "review",
+    "daily", "evening", "battle", "result", "hp", "lonely", "due", "milestone", "overdue", "week_goal", "morning", "review",
 )
 
 /** An alarm may go off a few minutes late. Older than this: the moment is gone, nothing is shown. */
@@ -114,6 +120,7 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
             streak = info.optInt("streak", 0),
             hp = info.optInt("hp", 0),
             hpMax = info.optInt("hp_max", 0),
+            pet = if (info.isNull("name")) null else info.optString("name").ifEmpty { null },
             deadlines = info.optInt("deadlines", 0),
             battle = info.optBoolean("battle", false),
             rate = if (info.has("rate") && !info.isNull("rate")) info.getInt("rate") else null,
@@ -148,7 +155,9 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val dayChangeWake = if (paused || phase != null || hero != null || habits != null) clock?.until else null
     // The game's id (servers from 0.12 on): new after an import or a new game, see [gameReplaced].
     val game = gameOf(json)
-    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits, game)
+    val firstDay = if (json.has("first_day")) json.optBoolean("first_day") else null
+    ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits, game,
+        firstDay = firstDay, nextBossWake = if (boss == null && firstDay != null) clock?.until else null)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */
@@ -162,11 +171,12 @@ internal fun JSONObject.intOrNull(key: String): Int? = if (has(key) && !isNull(k
  * [later]: the reminders the player put off, they need the same alarm. The day change too, if the
  * lasting notification is on: its count must be the new day's (the alarm asks the server again).
  * The same for the home screen widget's list, if there is one, the boss widget's countdown and the
- * end of a pause day (the hero widget's tag).
+ * end of a pause day (the hero widget's tag). [countdown]: is there a boss widget? The widget "Pet & boss" asks for
+ * the boss too, but has no countdown the phone would have to wake up for.
  */
-fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList()): Long? =
+fun nextAlarm(answer: ReminderAnswer, now: Long, later: List<Reminder> = emptyList(), countdown: Boolean = true): Long? =
     ((answer.reminders + later).map { it.time } + stickyWakeUps(answer.sticky) + stickyWakeUps(answer.home) +
-        bossWakeUps(answer.boss) + listOfNotNull(answer.dayChangeWake))
+        bossWakeUps(answer.boss.takeIf { countdown }) + listOfNotNull(answer.dayChangeWake, answer.nextBossWake.takeIf { countdown }))
         .filter { it > now }.minOrNull()
 
 /** Kinds that only tell something: nothing to do later. */
@@ -198,6 +208,7 @@ fun laterDue(later: List<Reminder>, now: Long): Pair<List<Reminder>, List<Remind
 fun reminderToJson(r: Reminder): String = JSONObject()
     .put("kind", r.kind).put("day", r.day).put("at", r.at).put("time", r.time).put("count", r.count)
     .put("titles", org.json.JSONArray(r.titles)).put("streak", r.streak).put("hp", r.hp).put("hp_max", r.hpMax)
+    .put("pet", r.pet ?: JSONObject.NULL)
     .put("until", r.until ?: JSONObject.NULL).put("check", r.check ?: JSONObject.NULL).put("later", r.later)
     .put("deadlines", r.deadlines).put("battle", r.battle).put("rate", r.rate ?: JSONObject.NULL)
     .put("boss_hp", r.bossHp).put("boss_hp_max", r.bossHpMax)
@@ -210,6 +221,7 @@ fun reminderFromJson(text: String): Reminder? = runCatching {
         kind = e.getString("kind"), day = e.getString("day"), at = e.getString("at"), time = e.getLong("time"),
         count = e.getInt("count"), titles = List(titles.length()) { titles.getString(it) },
         streak = e.optInt("streak"), hp = e.optInt("hp"), hpMax = e.optInt("hp_max"),
+        pet = if (e.isNull("pet")) null else e.getString("pet"),
         until = if (e.isNull("until")) null else e.getLong("until"),
         check = if (e.isNull("check")) null else e.getLong("check"),
         later = e.optBoolean("later"),

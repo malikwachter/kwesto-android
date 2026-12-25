@@ -131,6 +131,21 @@ class RemindersTest {
     }
 
     @Test
+    fun theLonelyPetComesWithItsNameAlsoWhenPutOff() {
+        fun lonely(name: String) = read(
+            """{"reminders": [{"kind": "lonely", "day": "2026-12-07", "at": "a", "in": 0, "until": 72000, "count": 1, "titles": [],
+                "info": {"name": $name, "species": "fox"}}], "last_auto_battle": null}""",
+        ).reminders.single()
+        val r = lonely("\"Pip\"")
+        assertEquals("Pip", r.pet)
+        assertEquals("Pip", reminderFromJson(reminderToJson(putOff(r, now = 0, minutes = 60)))!!.pet)
+        assertNull(lonely("null").pet)
+        assertNull(reminderFromJson(reminderToJson(lonely("null")))!!.pet)
+        // Done something since the last answer: the server no longer lists it, so it isn't shown.
+        assertTrue(dueNow(read(answer(listOf("lonely", "a", 0, 1))), read(answer()), 0, emptySet(), null).isEmpty())
+    }
+
+    @Test
     fun laterOnlyBeforeTheEnd() {
         val battle = withButtons("battle", until = "7200", check = "null")   // the deadline in 2 hours
         assertEquals(listOf(15, 60), laterChoices(battle, now = 1_000))   // 3 hours would be after it

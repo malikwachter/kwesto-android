@@ -44,6 +44,7 @@ import de.kwesto.ui.theme.SchemeShape
 import de.kwesto.ui.theme.pixelBitmap
 import de.kwesto.ui.theme.spriteColors
 import de.kwesto.ui.web.SessionCookie
+import kotlin.math.roundToInt
 
 /*
  * The look the home screen widgets share ("right now", "hero", "Boss & Begegnung"): the window in the
@@ -139,6 +140,13 @@ private fun frameWidth(c: KwestoColors): Dp = when (c.shape) {
     else -> 2.dp
 }
 
+/** The frame from outside to inside: each line's color and thickness in dp. Siegel has a second line inside, like style.css's outline with a gap. */
+internal fun frameRings(c: KwestoColors): List<Pair<Color, Int>> {
+    val edge = if (c.shape in setOf(SchemeShape.KOHLE, SchemeShape.ARCADE, SchemeShape.VERLIES)) c.frame else c.border
+    val line = edge to frameWidth(c).value.toInt()
+    return if (c.shape == SchemeShape.SIEGEL) listOf(line, c.panel to 2, c.border to 1) else listOf(line)
+}
+
 /** From the widget's edge to its content: far enough in to stay clear of the corners' steps. */
 internal fun framePadding(c: KwestoColors): Dp = frameWidth(c) + if (c.shape == SchemeShape.SIEGEL) 10.dp else 8.dp
 
@@ -150,17 +158,13 @@ internal fun framePadding(c: KwestoColors): Dp = frameWidth(c) + if (c.shape == 
  */
 @Composable
 internal fun Frame(c: KwestoColors, modifier: GlanceModifier = GlanceModifier, content: @Composable ColumnScope.() -> Unit) {
-    val edge = if (c.shape in setOf(SchemeShape.KOHLE, SchemeShape.ARCADE, SchemeShape.VERLIES)) c.frame else c.border
-    val width = frameWidth(c)
+    val rings = frameRings(c)
     Box(GlanceModifier.fillMaxSize().then(modifier)) {
         // Each layer in a box of its own: Glance allows at most 10 children in one.
-        Box(GlanceModifier.fillMaxSize()) { SteppedArea(edge, 0.dp) }
-        Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, width) }
-        if (c.shape == SchemeShape.SIEGEL) {
-            // Siegel: a second line inside, like style.css's outline with a gap
-            Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.border, width + 2.dp) }
-            Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, width + 3.dp) }
+        rings.forEachIndexed { i, (color, _) ->
+            Box(GlanceModifier.fillMaxSize()) { SteppedArea(color, rings.take(i).sumOf { it.second }.dp) }
         }
+        Box(GlanceModifier.fillMaxSize()) { SteppedArea(c.panel, rings.sumOf { it.second }.dp) }
         Column(GlanceModifier.fillMaxSize().padding(framePadding(c))) { content() }
     }
 }
@@ -189,16 +193,19 @@ internal fun Bar(label: String?, value: Int, max: Int, color: Color, c: KwestoCo
 
 /**
  * A pixel picture from sprites.js. Glance can't draw by itself (no Canvas in a widget), so the app
- * paints the picture into a small bitmap first: exactly [dot] dp per pixel on this screen, so the
- * launcher never has to stretch it (stretching would blur the hard pixel edges).
+ * paints the picture into a small bitmap first: about [dot] dp per pixel, but whole pixels of this screen, so
+ * the launcher never has to stretch it (stretching would blur the hard pixel edges).
  */
 @Composable
-internal fun Sprite(name: String, dot: Int, c: KwestoColors, dim: Boolean = false, say: String? = null) {
+internal fun Sprite(name: String, dot: Float, c: KwestoColors, dim: Boolean = false, say: String? = null) {
     val rows = ALL_SPRITES.getValue(name)
     val density = LocalContext.current.resources.displayMetrics.density
-    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim, name), maxOf(1, (dot * density).toInt()))
+    val bitmap = pixelBitmap(rows, spriteColors(c.pixelTones, dim, name), maxOf(1, (dot * density).roundToInt()))
     Image(
         ImageProvider(bitmap), contentDescription = say,   // null: only decoration, the words are beside it
-        modifier = GlanceModifier.size((rows[0].length * dot).dp, (rows.size * dot).dp),
+        modifier = GlanceModifier.size((bitmap.width / density).dp, (bitmap.height / density).dp),
     )
 }
+
+/** At most [dot] dp, but a whole number of this screen's pixels: for a picture that must fit into its place. */
+internal fun wholePixels(dot: Float, density: Float): Float = maxOf(1, (dot * density).toInt()) / density

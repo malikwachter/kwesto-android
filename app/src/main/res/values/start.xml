@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/icon.py, change it there. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The start screen's background per color scheme: "night" in ui/theme/Theme.kt. -->
+    <color name="start_glut">#1C0A0E</color>
+    <color name="start_dark">#1B1F3A</color>
+    <color name="start_light">#EFE2BF</color>
+    <color name="start_contrast">#000000</color>
+    <color name="start_forest">#16261C</color>
+    <color name="start_ocean">#0F2433</color>
+    <color name="start_rubin">#170B11</color>
+    <color name="start_verlies">#13060A</color>
+    <color name="start_arcade">#050507</color>
+    <color name="start_handheld">#F3D6C1</color>
+    <color name="start_siegel">#EFE1C6</color>
+    <color name="start_kohle">#000000</color>
+
+    <!-- Only for the start screen (ui/start/StartHero.kt, useStartScheme): the app itself keeps Theme.Kwesto. -->
+    <style name="Theme.Kwesto.Start" />
+    <style name="Theme.Kwesto.Start.Glut">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_glut</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Dark">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Light">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Contrast">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_contrast</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Forest">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_forest</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Ocean">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_ocean</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Rubin">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_rubin</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Verlies">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_verlies</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Arcade">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_arcade</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Handheld">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_handheld</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero_handheld</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Siegel">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_siegel</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+    </style>
+    <style name="Theme.Kwesto.Start.Kohle">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/start_kohle</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_start_hero</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+    </style>
+</resources>

@@ -41,6 +41,8 @@ data class KwestoColors(
     // line color some shapes need (style.css --frame, Kohle's --line).
     val shape: SchemeShape = SchemeShape.STANDARD,
     val frame: Color = border,
+    // The boss's bar on the stage (style.css .stage-bars .his: --boss, else a darkened --purple). White stands on it.
+    val bossBar: Color = Color(0xFF6F5D89),
 )
 
 /**
@@ -69,6 +71,7 @@ val ParchmentColors = KwestoColors(
     border = Color(0xFF1B1F3A), text = Color(0xFF1B1F3A), muted = Color(0xFF6A5636),
     green = Color(0xFF1A7A46), gold = Color(0xFF8F6100), red = Color(0xFFC0331B),
     ink = Color(0xFFFBF3DC), isDark = false,
+    bossBar = Color(0xFF462F6B),
 )
 
 // The other schemes: the same values as style.css (html[data-theme=…]). Glut is the server's default.
@@ -77,42 +80,49 @@ val GlutColors = KwestoColors(
     border = Color(0xFF0A0305), text = Color(0xFFF6E7E2), muted = Color(0xFFC99A98),
     green = Color(0xFF3FCFAE), gold = Color(0xFFFFC53D), red = Color(0xFFFF4130),
     ink = Color(0xFF0A1F1A), isDark = true,
+    bossBar = Color(0xFFFF4130),
 )
 val ContrastColors = KwestoColors(
     night = Color(0xFF000000), panel = Color(0xFF000000), panelLight = Color(0xFF2A2A2A),
     border = Color(0xFFFFFFFF), text = Color(0xFFFFFFFF), muted = Color(0xFFD8D8D8),
     green = Color(0xFF3DFF8F), gold = Color(0xFFFFE000), red = Color(0xFFFF5A3C),
     ink = Color(0xFF000000), isDark = true,
+    bossBar = Color(0xFF807098),
 )
 val ForestColors = KwestoColors(
     night = Color(0xFF16261C), panel = Color(0xFF1F3527), panelLight = Color(0xFF2A4633),
     border = Color(0xFF0A140E), text = Color(0xFFE6EEDC), muted = Color(0xFF9DB59F),
     green = Color(0xFF6FD36A), gold = Color(0xFFE8B64A), red = Color(0xFFE05A3A),
     ink = Color(0xFF0A140E), isDark = true,
+    bossBar = Color(0xFF745F82),
 )
 val OceanColors = KwestoColors(
     night = Color(0xFF0F2433), panel = Color(0xFF163447), panelLight = Color(0xFF1F455C),
     border = Color(0xFF06121B), text = Color(0xFFE3F1F5), muted = Color(0xFF8FB3C2),
     green = Color(0xFF2FD1B0), gold = Color(0xFFF5C542), red = Color(0xFFEF5B4C),
     ink = Color(0xFF06121B), isDark = true,
+    bossBar = Color(0xFF6B5F8E),
 )
 val RubinColors = KwestoColors(
     night = Color(0xFF170B11), panel = Color(0xFF25111C), panelLight = Color(0xFF3A1A2B),
     border = Color(0xFF07030A), text = Color(0xFFF8EAF0), muted = Color(0xFFBF95A8),
     green = Color(0xFFD61F5B), gold = Color(0xFFFFCD3C), red = Color(0xFFFF5A2E),
     ink = Color(0xFFFFFFFF), isDark = true, shape = SchemeShape.RUBIN,
+    bossBar = Color(0xFFFF5A2E),
 )
 val VerliesColors = KwestoColors(
     night = Color(0xFF13060A), panel = Color(0xFF2C0A13), panelLight = Color(0xFF5A1424),
     border = Color(0xFF050103), text = Color(0xFFFFF5EA), muted = Color(0xFFD9AAA2),
     green = Color(0xFFFFD34D), gold = Color(0xFFFFD34D), red = Color(0xFFFF5747),
     ink = Color(0xFF13060A), isDark = true, shape = SchemeShape.VERLIES, frame = Color(0xFFF3E3D3),
+    bossBar = Color(0xFF6F5D98),
 )
 val ArcadeColors = KwestoColors(
     night = Color(0xFF050507), panel = Color(0xFF0D0A10), panelLight = Color(0xFF1A1220),
     border = Color(0xFF000000), text = Color(0xFFFBE9EF), muted = Color(0xFF9A8A96),
     green = Color(0xFFFF2D55), gold = Color(0xFFFFE600), red = Color(0xFFFF3B3B),
     ink = Color(0xFF050507), isDark = true, shape = SchemeShape.ARCADE, frame = Color(0xFFFF2D55),
+    bossBar = Color(0xFF6B3E98),
 )
 // Handheld: only four tones (the page draws its pictures in them too), so text on gold is the light tone.
 val HandheldColors = KwestoColors(
@@ -122,18 +132,21 @@ val HandheldColors = KwestoColors(
     ink = Color(0xFFF3D6C1), isDark = false,
     pixelTones = listOf(Color(0xFF2A0E10), Color(0xFF6E1F25), Color(0xFFC4503F), Color(0xFFF3D6C1)),
     shape = SchemeShape.HANDHELD,
+    bossBar = Color(0xFF6E1F25),
 )
 val SiegelColors = KwestoColors(
     night = Color(0xFFEFE1C6), panel = Color(0xFFFAF1DE), panelLight = Color(0xFFE6D3AD),
     border = Color(0xFF3B1E15), text = Color(0xFF2A1610), muted = Color(0xFF7A5A44),
     green = Color(0xFF9E1B2A), gold = Color(0xFFA46B08), red = Color(0xFFE0321E),
     ink = Color(0xFFFFFFFF), isDark = false, shape = SchemeShape.SIEGEL,
+    bossBar = Color(0xFF462F6B),
 )
 val KohleColors = KwestoColors(
     night = Color(0xFF000000), panel = Color(0xFF000000), panelLight = Color(0xFF1A0B0E),
     border = Color(0xFF000000), text = Color(0xFFE6D8D4), muted = Color(0xFF9A7F7B),
     green = Color(0xFF35C4A2), gold = Color(0xFFF2B632), red = Color(0xFFFF4130),
     ink = Color(0xFF00120D), isDark = true, shape = SchemeShape.KOHLE, frame = Color(0xFF3A1A20),
+    bossBar = Color(0xFFFF4130),
 )
 
 /** Every scheme by the server's id (data-theme). The keys are the list in data/Scheme.kt. */

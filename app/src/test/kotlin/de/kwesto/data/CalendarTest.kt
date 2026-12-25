@@ -11,9 +11,10 @@ class CalendarTest {
     @Test
     fun readsTheServersCalendar() {
         val calendar = answer("""{"day": "2026-12-20", "moon": "full", "events": ["market"], "season": "winter"}""").calendar
-        assertEquals(CalendarDay("2026-12-20", "full", listOf("market")), calendar)
+        assertEquals(CalendarDay("2026-12-20", "full", listOf("market"), Season.WINTER), calendar)
+        assertEquals(listOf("moon_full", "market"), calendarLine(calendar, "2026-12-20"))   // the season is not news
         assertEquals(CalendarDay("2026-12-21", null, emptyList()),
-            answer("""{"day": "2026-12-21", "moon": null, "events": [], "season": "winter"}""").calendar)
+            answer("""{"day": "2026-12-21", "moon": null, "events": [], "season": "from_a_newer_server"}""").calendar)
     }
 
     @Test

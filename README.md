@@ -14,13 +14,14 @@ Log in to your own Kwesto server once, natively, and play the game as if it were
 - Import and export of your game work like in the browser
 - Battles vibrate (boss hit, critical hit, level-up, new badge; switch in ⚙) and keep the screen on, with a server from v0.7
 - Long press on the icon: "New quest", "Today", "Battle"; share text or a link to Kwesto to fill in a new quest (you confirm it), with a server from v0.8
+- The app icon in your color scheme's color, if you switch it on (switch needs a server from v0.14)
 - Quick Settings tile "New quest"
 - Rest time and boost time in the hero widget and the lasting notification
 - Links in quest notes open in your browser, the back button works in the page and closes its popups first
 - Reminders as notifications, without Google push: evening, morning summary (with today's calendar), dailies, deadlines, the battle and its result; "Done" and "Later" right in the notification; each kind can be switched off in ⚙
 - A lasting notification "right now" with what's next today, if you want it
 - More notifications: a new badge (shared as a pixel picture), enough gold for your savings goal, a random encounter waiting
-- Home screen widgets: "Right now" (check quests off), "Hero" (level, HP, gold, pet), "Pet" (your pet on its meadow, tap it), "Boss & encounter" (today's boss, threatened hits, time to the battle, the waiting encounter) and "Habits" (tap habits from the home screen, also offline)
+- Home screen widgets: "Right now" (check quests off), "Hero" (level, HP, gold, pet), "Pet" (your pet on its meadow, tap it), "Pet & boss" (the quest page's stage, with a server from v0.14), "Boss & encounter" (today's boss, threatened hits, time to the battle, the waiting encounter) and "Habits" (tap habits from the home screen, also offline)
 - Daily backup into a folder you pick (e.g. one Syncthing shares), the last 7 days stay. The file is not encrypted and holds your whole game (with the mood logbook if you use it): a folder that another app syncs takes it off the phone
 - Offline: ticks wait without a network and are sent later for their own day; pull down to refresh, a slim bar while the server can't be reached
 - Optional app lock: fingerprint, face or the phone's PIN when opening the game, with a server from v0.12

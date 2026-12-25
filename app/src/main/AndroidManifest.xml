@@ -43,16 +43,156 @@
              singleTask: a shortcut or a share comes to the one running Kwesto (onNewIntent), with
              its page and anything typed there, instead of starting a second one. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".GameActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- The launcher's entries, one per icon, exactly one is on (AppIcon.kt). The usual one keeps the name
+             the entry always had, so an update leaves the icon on the home screen alone. Never rename or remove one: who has it
+             switched on would be left without any icon. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:exported="true"
+            android:targetActivity=".GameActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGlut"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_glut"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dark"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_light"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconContrast"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_contrast"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconForest"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_forest"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconOcean"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_ocean"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconRubin"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rubin"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconVerlies"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_verlies"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconArcade"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_arcade"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconHandheld"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_handheld"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSiegel"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_siegel"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconKohle"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_kohle"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- "Share to Kwesto": text becomes a new quest, filled in, the player confirms.
              Off until the server's page says it can do that (AppShortcuts.update). -->
@@ -60,7 +200,7 @@
             android:name=".ShareTarget"
             android:enabled="false"
             android:exported="true"
-            android:targetActivity=".MainActivity">
+            android:targetActivity=".GameActivity">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -74,7 +214,7 @@
             android:name=".NewQuestTile"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_monochrome"
+            android:icon="@drawable/ic_new_quest"
             android:label="@string/shortcut_new"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -151,6 +291,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/pet_widget" />
+        </receiver>
+
+        <!-- The home screen widget "Pet & boss" (widget/StageWidget.kt). Exported like "hero". -->
+        <receiver
+            android:name=".widget.StageWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_stage_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/stage_widget" />
         </receiver>
 
         <!-- The home screen widget "Boss & Begegnung" (widget/BossWidget.kt), only to read. Exported like "hero". -->

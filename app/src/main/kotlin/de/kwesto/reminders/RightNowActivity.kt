@@ -78,7 +78,9 @@ import de.kwesto.data.windowOpens
 import de.kwesto.ui.theme.Hero
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.KwestoTheme
+import de.kwesto.ui.theme.PAW
 import de.kwesto.ui.theme.Pixel
+import de.kwesto.ui.theme.PixelArt
 import de.kwesto.ui.theme.PixelButton
 import de.kwesto.ui.theme.PixelLink
 import de.kwesto.ui.theme.SchemeShape
@@ -296,11 +298,12 @@ private fun QuestRow(item: StickyItem, now: Long, checked: Boolean, xp: Int?, bu
     val c = Kwesto.colors
     val stripe = rowStripe(item)
     val checkLabel = stringResource(R.string.now_check)
+    val wishLabel = if (item.wish && !checked) stringResource(R.string.now_wish) else null   // the pet's
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 44.dp)   // easy to hit with a thumb (draft "tap areas" V1b)
             .clickable(enabled = !busy && !checked, role = Role.Button, onClick = onTap)
-            .semantics { if (item.check != null) contentDescription = "$checkLabel: ${item.title}" }
+            .semantics { if (item.check != null) contentDescription = listOfNotNull("$checkLabel: ${item.title}", wishLabel).joinToString(", ") }
             .stripe(stripe)
             .padding(start = if (stripe == RowStripe.NONE) 8.dp else 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -311,6 +314,7 @@ private fun QuestRow(item: StickyItem, now: Long, checked: Boolean, xp: Int?, bu
             item.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium, color = if (checked || busy) c.muted else c.text,
         )
+        if (wishLabel != null) PixelArt(PAW, c.gold, Modifier.size(18.dp, 15.dp))
         if (checked) Badge(xp ?: 0) else rowTime(item, now)?.let { TimeText(it) }
     }
 }

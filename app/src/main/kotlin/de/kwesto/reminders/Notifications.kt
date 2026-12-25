@@ -52,6 +52,7 @@ object Notifications {
         "battle" to Kind("battle", R.string.channel_battle),
         "result" to Kind("battle", R.string.channel_result),
         "hp" to Kind("battle", R.string.channel_hp),
+        "lonely" to Kind("battle", R.string.channel_lonely),
         BADGE to Kind("battle", R.string.channel_badge),
         ENCOUNTER to Kind("battle", R.string.channel_encounter),
         "due" to Kind("deadlines", R.string.channel_due),
@@ -163,7 +164,7 @@ object Notifications {
             context, STICKY.hashCode(), tapIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         fun base(title: String) = NotificationCompat.Builder(context, channel(STICKY))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentIntent(tap)
             .setOngoing(true)
@@ -213,7 +214,7 @@ object Notifications {
 
     private fun builder(context: Context, reminder: Reminder, title: String, text: String, tap: PendingIntent) =
         NotificationCompat.Builder(context, channel(reminder.kind))
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(tap)

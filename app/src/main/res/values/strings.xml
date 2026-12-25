@@ -133,6 +133,7 @@
     <string name="channel_result">Battle result</string>
     <string name="channel_badge">New badge</string>
     <string name="channel_hp">HP low</string>
+    <string name="channel_lonely">Your pet misses you</string>
     <string name="channel_due">Deadlines</string>
     <string name="channel_milestone">Milestones</string>
     <string name="channel_overdue">Project overdue</string>
@@ -165,6 +166,7 @@
     <string name="encounter_robber">Robber</string>
     <string name="encounter_rival">Challenger</string>
     <string name="encounter_goblin">Dice goblin</string>
+    <string name="encounter_friend">Animal friend</string>
     <string name="channel_group_review">Review and display</string>
     <string name="channel_morning">Morning overview</string>
     <string name="channel_review">Week review</string>
@@ -195,6 +197,8 @@
     <string name="remind_result_normal">The day is fought. %1$d of %2$d HP left.</string>
     <string name="remind_result_death">Your hero has fallen.</string>
     <string name="remind_hp_text">Only %1$d of %2$d HP left.</string>
+    <string name="remind_lonely_text">A day that counts for your streak wakes it up.</string>
+    <string name="remind_lonely_name">%1$s is lonely. %2$s</string>
     <!-- Morning overview: "Today: 5 quests, 1 deadline, Battle waiting" (%s = the parts there are) -->
     <string name="remind_morning_text">Today: %s</string>
     <string name="cal_moon_full">Full moon</string>
@@ -225,6 +229,8 @@
     <!-- Battle report (servers from 0.13 on): title, then one line each, only those there are -->
     <string name="report_defeated">%1$s defeated!</string>
     <string name="report_holds_out">%1$s holds out</string>
+    <string name="report_lucky">Lucky Day!</string>
+    <string name="report_lucky_pet">Your pet beat the boss while you slept.</string>
     <string name="report_damage">Dealt %1$d · taken %2$d</string>
     <string name="report_hp">HP %1$d/%2$d</string>
     <string name="report_loot">Loot: %1$s</string>
@@ -343,6 +349,7 @@
     </plurals>
     <string name="now_check">Check off</string>
     <string name="now_xp">+%d XP</string>
+    <string name="now_wish">your pet\'s wish</string>
     <string name="now_failed">Could not check it off. Try it in the game.</string>
     <!-- Checked off without network: it waits in the app and counts for today once sent. -->
     <string name="now_queued">Saved. It counts once the server is back.</string>
@@ -364,11 +371,32 @@
     <string name="widget_hero_description">Level, HP, XP, gold and your pet</string>
     <string name="widget_pet_name">Pet</string>
     <string name="widget_pet_description">Your pet on its meadow. Tap it!</string>
+    <string name="widget_stage_name">Pet &amp; boss</string>
+    <string name="widget_stage_description">Your land and the boss\'s night, with your pet at the border</string>
+    <string name="stage_care">Care %1$d %%</string>
+    <string name="stage_last_day">last day</string>
+    <string name="stage_pause">Pause</string>
+    <string name="stage_won">All yours!</string>
+    <string name="stage_first_day">No battle today. A boss comes tomorrow.</string>
+    <string name="stage_first_day_short">Boss tomorrow</string>
+    <string name="feed_pet">Feed %1$s (food: %2$d)</string>
+    <string name="feed_now">Feed</string>
+    <string name="feed_fed">full</string>
+    <string name="feed_lonely">lonely</string>
+    <string name="pet_yours">your pet</string>
+    <string name="pet_wish">%1$s wishes for this today: %2$s</string>
+    <plurals name="stage_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
     <string name="pet_egg">Egg</string>
+    <string name="pet_none">No pet yet</string>
     <string name="pet_happy">happy</string>
     <string name="pet_pleased">pleased</string>
     <string name="pet_asleep">asleep</string>
     <string name="pet_sad">sad</string>
+    <string name="pet_lonely">lonely</string>
+    <string name="pet_overjoyed">overjoyed</string>
     <string name="widget_boss_name">Boss &amp; encounter</string>
     <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
     <string name="widget_habits_name">Habits</string>
@@ -416,6 +444,15 @@
     <string name="boss_laundry_golem">Laundry Golem</string>
     <string name="boss_dust_dragon">Dust Dragon</string>
     <string name="boss_sock_hydra">Sock Hydra</string>
+    <string name="boss_dish_kraken">Dish Kraken</string>
+    <string name="boss_snooze_clock">Snooze Clock</string>
+    <string name="boss_cable_spider">Cable Spider</string>
+    <string name="boss_bin_troll">Bin Troll</string>
+    <string name="boss_couch_ogre">Couch Ogre</string>
+    <string name="boss_mail_mimic">Mail Mimic</string>
+    <string name="boss_crumb_king">Crumb King</string>
+    <string name="boss_doomscroll_eye">Doomscroll Eye</string>
+    <string name="boss_thirsty_plant">Thirsty Plant</string>
     <string name="boss_grumble_ghost">Grumble Ghost</string>
     <string name="hero_widget_title">HERO · LV %1$d</string>
     <string name="hero_level">LV %1$d</string>
@@ -484,6 +521,7 @@
     <string name="badge_travellers" tools:ignore="PluralsCandidate">Travellers (%d met)</string>
     <string name="badge_wheel_of_year">Wheel of the year</string>
     <string name="badge_good_intentions">Good intentions</string>
+    <string name="badge_lucky_day">Lucky day</string>
     <string name="lock_prompt_title">Unlock Kwesto</string>
     <string name="lock_locked">Locked</string>
     <string name="lock_unlock">Unlock</string>

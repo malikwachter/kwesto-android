@@ -31,6 +31,14 @@ class CapabilitiesTest {
     }
 
     @Test
+    fun theIconSwitchGoesAlong() {
+        // A page from server 0.14 shows its switch only if this is there.
+        val json = JSONObject(Capabilities(notify = true, exact = null, widgets = emptyList(), icon = true).json())
+        assertTrue(json.getJSONObject("icon").getBoolean("on"))
+        assertFalse(JSONObject(Capabilities(notify = true, exact = null, widgets = emptyList()).json()).has("icon"))
+    }
+
+    @Test
     fun belowAndroid12ExactIsNull() {
         // The page shows a line only for a boolean: null hides "Alarms & reminders".
         val json = JSONObject(Capabilities(notify = true, exact = null, widgets = emptyList()).json())

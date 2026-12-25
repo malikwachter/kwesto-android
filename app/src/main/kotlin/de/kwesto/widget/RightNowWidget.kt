@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -32,6 +34,7 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.ColumnScope
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.RowScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
@@ -61,12 +64,15 @@ import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.widgetLines
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.theme.KwestoColors
+import de.kwesto.ui.theme.PAW
 import de.kwesto.ui.theme.SchemeColors
 import de.kwesto.ui.theme.SchemeShape
+import de.kwesto.ui.theme.pixelBitmap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.Date
+import kotlin.math.roundToInt
 
 /**
  * What the widget remembers for a moment, only while the app's process lives: the rows being
@@ -324,6 +330,7 @@ private fun QuestRow(item: StickyItem, day: String?, now: Long, c: KwestoColors,
     // TalkBack reads the row as one: "Check off: Water plants, 18:00" (the box and ▶ say nothing aloud).
     val words = listOfNotNull(
         if (item.check != null && !checked) context.getString(R.string.now_check) + ": " + item.title else item.title,
+        if (item.wish && !checked) context.getString(R.string.now_wish) else null,
         time, xp?.takeIf { it > 0 }?.let { context.getString(R.string.now_xp, it) },
     ).joinToString(", ")
     Row(GlanceModifier.fillMaxWidth().height(ROW).then(tap).say(words), verticalAlignment = Alignment.CenterVertically) {
@@ -334,6 +341,8 @@ private fun QuestRow(item: StickyItem, day: String?, now: Long, c: KwestoColors,
                 item.title, GlanceModifier.defaultWeight().padding(start = 7.dp, end = 4.dp), maxLines = 1,
                 style = text(if (checked || busy) c.muted else c.text),
             )
+            // The pet's wish (P1): a paw at the same place as on the quest page, until it is done.
+            if (item.wish && !checked) Paw(c)
             when {
                 xp == null -> rowTime(item, now, countdown = false)?.let { TimeText(it, c) }
                 xp > 0 -> Text(   // no XP known (done before): no number, like the window
@@ -342,6 +351,16 @@ private fun QuestRow(item: StickyItem, day: String?, now: Long, c: KwestoColors,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun Paw(c: KwestoColors) {
+    val density = LocalContext.current.resources.displayMetrics.density
+    val dot = wholePixels(1.5f, density)
+    val picture = pixelBitmap(PAW, mapOf('o' to c.gold), (dot * density).roundToInt())
+    Box(GlanceModifier.padding(end = 5.dp)) {
+        Image(ImageProvider(picture), null, GlanceModifier.size((PAW[0].length * dot).dp, (PAW.size * dot).dp), contentScale = ContentScale.FillBounds)
     }
 }
 

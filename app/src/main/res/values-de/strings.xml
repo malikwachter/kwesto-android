@@ -127,6 +127,7 @@
     <string name="channel_result">Kampf-Ergebnis</string>
     <string name="channel_badge">Neues Abzeichen</string>
     <string name="channel_hp">HP niedrig</string>
+    <string name="channel_lonely">Dein Haustier vermisst dich</string>
     <string name="channel_due">Fristen</string>
     <string name="channel_milestone">Zwischenziele</string>
     <string name="channel_overdue">Projekt überfällig</string>
@@ -159,6 +160,7 @@
     <string name="encounter_robber">Räuber</string>
     <string name="encounter_rival">Herausforderer</string>
     <string name="encounter_goblin">Würfel-Goblin</string>
+    <string name="encounter_friend">Tierfreund</string>
     <string name="channel_group_review">Rückblick und Anzeige</string>
     <string name="channel_morning">Morgen-Übersicht</string>
     <string name="channel_review">Wochenrückblick</string>
@@ -189,6 +191,8 @@
     <string name="remind_result_normal">Der Tag ist gekämpft. Noch %1$d von %2$d HP.</string>
     <string name="remind_result_death">Dein Held ist gefallen.</string>
     <string name="remind_hp_text">Nur noch %1$d von %2$d HP.</string>
+    <string name="remind_lonely_text">Ein Tag, der für deine Serie zählt, weckt es auf.</string>
+    <string name="remind_lonely_name">%1$s ist einsam. %2$s</string>
     <string name="remind_morning_text">Heute: %s</string>
     <string name="cal_moon_full">Vollmond</string>
     <string name="cal_moon_new">Neumond</string>
@@ -217,6 +221,8 @@
     <!-- Battle report (servers from 0.13 on): title, then one line each, only those there are -->
     <string name="report_defeated">%1$s besiegt!</string>
     <string name="report_holds_out">%1$s hält stand</string>
+    <string name="report_lucky">Glückstag!</string>
+    <string name="report_lucky_pet">Dein Haustier hat den Boss besiegt, während du geschlafen hast.</string>
     <string name="report_damage">Ausgeteilt %1$d · eingesteckt %2$d</string>
     <string name="report_hp">HP %1$d/%2$d</string>
     <string name="report_loot">Beute: %1$s</string>
@@ -331,6 +337,7 @@
     </plurals>
     <string name="now_check">Abhaken</string>
     <string name="now_xp">+%d XP</string>
+    <string name="now_wish">Wunsch deines Haustiers</string>
     <string name="now_failed">Abhaken ging nicht. Versuch es im Spiel.</string>
     <!-- Checked off without network: it waits in the app and counts for today once sent. -->
     <string name="now_queued">Gemerkt. Zählt, sobald der Server wieder da ist.</string>
@@ -352,11 +359,32 @@
     <string name="widget_hero_description">Level, HP, XP, Gold und dein Haustier</string>
     <string name="widget_pet_name">Haustier</string>
     <string name="widget_pet_description">Dein Haustier auf seiner Wiese. Tipp es an!</string>
+    <string name="widget_stage_name">Haustier &amp; Boss</string>
+    <string name="widget_stage_description">Dein Land und die Nacht des Bosses, an der Grenze dein Haustier</string>
+    <string name="stage_care">Pflege %1$d %%</string>
+    <string name="stage_last_day">letzter Tag</string>
+    <string name="stage_pause">Pause</string>
+    <string name="stage_won">Alles deins!</string>
+    <string name="stage_first_day">Heute kein Kampf. Morgen kommt ein Boss.</string>
+    <string name="stage_first_day_short">Boss morgen</string>
+    <string name="feed_pet">%1$s füttern (Futter: %2$d)</string>
+    <string name="feed_now">Füttern</string>
+    <string name="feed_fed">satt</string>
+    <string name="feed_lonely">einsam</string>
+    <string name="pet_yours">Dein Haustier</string>
+    <string name="pet_wish">%1$s wünscht sich das heute: %2$s</string>
+    <plurals name="stage_days">
+        <item quantity="one">%d Tag</item>
+        <item quantity="other">%d Tage</item>
+    </plurals>
     <string name="pet_egg">Ei</string>
+    <string name="pet_none">Noch kein Tier</string>
     <string name="pet_happy">froh</string>
     <string name="pet_pleased">freut sich</string>
     <string name="pet_asleep">schläft</string>
     <string name="pet_sad">traurig</string>
+    <string name="pet_lonely">einsam</string>
+    <string name="pet_overjoyed">überglücklich</string>
     <string name="widget_boss_name">Boss &amp; Begegnung</string>
     <string name="widget_boss_description">Boss von heute, drohende Treffer und wer wartet</string>
     <string name="widget_habits_name">Gewohnheiten</string>
@@ -404,6 +432,15 @@
     <string name="boss_laundry_golem">Wäschegolem</string>
     <string name="boss_dust_dragon">Staubdrache</string>
     <string name="boss_sock_hydra">Sockenhydra</string>
+    <string name="boss_dish_kraken">Geschirrkrake</string>
+    <string name="boss_snooze_clock">Schlummerwecker</string>
+    <string name="boss_cable_spider">Kabelspinne</string>
+    <string name="boss_bin_troll">Tonnentroll</string>
+    <string name="boss_couch_ogre">Sofa-Oger</string>
+    <string name="boss_mail_mimic">Briefkasten-Mimik</string>
+    <string name="boss_crumb_king">Krümelkönig</string>
+    <string name="boss_doomscroll_eye">Doomscroll-Auge</string>
+    <string name="boss_thirsty_plant">Durstpflanze</string>
     <string name="boss_grumble_ghost">Grummelgeist</string>
     <string name="hero_widget_title">HELD · LV %1$d</string>
     <string name="hero_level">LV %1$d</string>
@@ -471,6 +508,7 @@
     <string name="badge_travellers">Weitgereist (%d Begegnungen)</string>
     <string name="badge_wheel_of_year">Jahresrad</string>
     <string name="badge_good_intentions">Gute Vorsätze</string>
+    <string name="badge_lucky_day">Glückstag</string>
     <string name="lock_prompt_title">Kwesto entsperren</string>
     <string name="lock_locked">Gesperrt</string>
     <string name="lock_unlock">Entsperren</string>

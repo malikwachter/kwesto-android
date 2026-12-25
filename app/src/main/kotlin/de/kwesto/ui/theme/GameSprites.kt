@@ -3,52 +3,20 @@ package de.kwesto.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * The bosses and the random encounters, copied from the server's app/static/sprites.js (server v0.10),
- * for the widget "Boss & Begegnung" (widget/BossWidget.kt). A new boss or encounter on the server: copy
- * its grid here too; until then the widget shows a known one (data/BossWidget.kt).
+ * The random encounters, copied from the server's app/static/sprites.js (server v0.14), for the widget
+ * "Boss & Begegnung" (widget/BossWidget.kt). A new one on the server: copy its grid here too; until then the
+ * widget shows only its text (data/BossWidget.kt).
  */
 val GAME_SPRITES = mapOf(
-    "slime" to listOf(
-        "................", "......kkkk......", "....kkggggkk....", "...kggggggggk...",
-        "..kggwkggwkggk..", "..kggwkggwkggk..", "..kggggggggggk..", ".kggggkkkkggggk.",
-        ".kgggkrrrrkgggk.", ".kggggggggggggk.", "kGgggggggggggGGk", "kGGGGGGGGGGGGGGk",
-        ".kkkkkkkkkkkkkk.",
-    ),
-    "golem" to listOf(
-        "....kkkkkkkk....", "...kaaaaaaaak...", "...kayaaaayak...", "...kaaaaaaaak...",
-        "...kaAkkkkAak...", ".kkkaaaaaaaakkk.", "kaaakaabbaakaaak", "kaaakabbbbakaaak",
-        "kaaakaabbaakaaak", "kAAkkaaaaaakkAAk", "....kaaaaaak....", "....kaak.kaak...",
-        "...kAAAk.kAAAk..", "...kkkkk.kkkkk..",
-    ),
-    "dragon" to listOf(
-        "..k.........k...", "..kk.......kk...", "..krk.....krk...", "...krrrrrrrrk...",
-        "...kryrrrryrk...", "...krrrrrrrrk...", "....krrrrrrk....", "..kkkrrrrrrkkk..",
-        ".krrkrryyrrkrrk.", "krrrkryyyyrkrrrk", "kRRkkryyyyrkkRRk", "....krryyrrk....",
-        "....krrrrrrkk...", "...krrk..krrk.kk", "...kkk....kkk...",
-    ),
-    "hydra" to listOf(
-        ".kk....kk....kk.", "kppk..kppk..kppk", "kpyk..kpyk..kpyk", ".kpk...kpk..kpk.",
-        "..kpk..kpk.kpk..", "...kpkkkpkkpk...", "....kppppppk....", "...kppwpwpppk...",
-        "..kpwpwpwpwppk..", "..kppppppppppk..", "..kPPPPPPPPPPk..", "...kPPk..kPPk...",
-        "...kkkk..kkkk...",
-    ),
-    "ghost" to listOf(
-        ".....kkkkkk.....", "....kwwwwwwk....", "...kwwwwwwwwk...", "..kwwkkwwkkwwk..",
-        "..kwwkkwwkkwwk..", "..kwwwwwwwwwwk..", "..kwwwwkkwwwwk..", "..kwwwkwwkwwwk..",
-        "..kwwwwwwwwwwk..", "..kwwwwwwwwwwk..", "..kwwwwwwwwwwk..", "..kwwkwwwkwwwk..",
-        "..kk.kk.kk.kkk..",
-    ),
     "enc_fairy" to listOf(
-        "......kkkk......", ".kk..kyyyyk..kk.", "kppkkyyyyyykkppk", "kpwpksksskskpwpk",
-        "kpppkssrrsskpppk", ".kppkksssskkppk.", "..kkkwwwwwwkkk..", "....kwpwwpwk....",
-        "...kswwwwwwsk...", "..ykkwwwwwwkk...", "..n.kwwwwwwwwk..", ".n..kppppppppk..",
-        "....kkkkkkkkkk..", "......ks..sk....", "......kk..kk....",
+        "......vvvv......", ".99..vyyyyv..99.", "9pp9vyyyyyyv9pp9", "9pwpksksskskpwp9", "9pppkssrrsskppp9", ".9ppkksssskkpp9.",
+        "..99zwwwwwwz99..", "....zwpwwpwz....", "...xswwwwwwsx...", "..yvzwwwwwwkz...", "..n.zwwwwwwwwz..", ".n..9pppppppp9..",
+        "....9999999999..", "......xs..sx....", "......xx..xx....",
     ),
     "enc_spring" to listOf(
-        "......kk.......", ".....kbbk......", "....kbwbbk.....", "..w..kbbk..w...",
-        ".wbw.kbbk.wbw..", "..w.kkbbkk..w..", ".kkkbbbbbbkkk..", "kaabbwbbbbwbaak",
-        "kaAbbbbwbbbbAak", "kaaAbbbbbbbAaak", "kAaaaaaaaaaaaAk", "kaAaaAaaaAaaAak",
-        ".kAAAAAAAAAAAk.", "..kkkkkkkkkkk..",
+        "......33.......", ".....3bb3......", "....3bwbb3.....", "..w..3bb3..w...", ".wbw.3bb3.wbw..", "..w.33bb33..w..",
+        ".77kbbbbbbkk7..", "7aabbwbbbbwbaa7", "7aAbbbbwbbbbAa7", "7aaAbbbbbbbAaa7", "5AaaaaaaaaaaaA5", "7aAaaAaaaAaaAa7",
+        ".5AAAAAAAAAAA5.", "..55555555555..",
     ),
     "enc_witch" to listOf(
         "............00....", ".........00PP0....", ".......0PPPP0.....", ".....0PPPPPPP0....",
@@ -76,10 +44,9 @@ val GAME_SPRITES = mapOf(
         "...7AAkkAA7...", "..4FFFkkFFF4..", "..4444444444..",
     ),
     "enc_kobold" to listOf(
-        "....k........", "...krk.......", "..krrrk......", ".krrrrrk.....",
-        "krrrrrrrk....", "kkkkkkkkk....", "ksksssksk....", "ksssosssk....",
-        "kwwwwwwwk....", ".kwwwwwk..kk.", "kgkwwwkgkkyyk", "kggkwkggskyyk",
-        "kgggggggk.kk.", ".kggggggk....", ".kNNkkNNk....", "kkkk..kkkk...",
+        "....0........", "...0r0.......", "..0rrr0......", ".0rrrrr0.....", "0rrrrrrr0....", "0kkkkkkk0....", "xsksssksx....",
+        "xsssosssx....", "zwwwwwwwz....", ".zwwwwwz..vv.", "2gkwwwkg2vyyv", "2ggkwkggsvyyv", "2ggggggg2.vv.", ".2gggggg2....",
+        ".4NN22NN4....", "4444..4444...",
     ),
     "enc_librarian" to listOf(
         "......22......", ".....2NN2.....", "...22kkkk22...", "..2NNNNNNNN2..",
@@ -91,16 +58,14 @@ val GAME_SPRITES = mapOf(
         "..4444444444..",
     ),
     "enc_playmate" to listOf(
-        "..kk.....kk.....", ".kwwk...kwwk....", ".kwpk...kwpk....", ".kwpk...kwpk....",
-        ".kwwkkkkkwwk....", "kwwwwwwwwwwwk...", "kwwkwwwwkwwwk...", "kwwwwppwwwwwk..k",
-        "kwwwwwwwwwwwk.kw", ".kwwwwwwwwwwkkwk", ".kwwwwwwwwwwwwk.", ".kwwwkwwwwkwwk..",
-        ".kkkk.kkkk.kkk..",
+        "..zz.....zz.....", ".zwwz...zwwz....", ".zwp9...zwp9....", ".zwp9...zwp9....", ".zwwzzzzzwwz....", "zwwwwwwwwwwwz...",
+        "zwwkwwwwkwwwz...", "zwwwwppwwwwwz..z", "zwwwwwwwwwwwz.zw", ".zwwwwwwwwwwzzwz", ".zwwwwwwwwwwwwz.", ".zwwwzwwwwzwwz..",
+        ".zzzz.zzzz.zzz..",
     ),
     "enc_dig" to listOf(
-        "..w..........w..", ".....kkkkk......", "....kyyyyyk.....", "....kyYyyyk.....",
-        "....kyYyyyk..w..", ".....kkkkk......", "................", "......kkkk......",
-        "....kkNNNNkk....", "...kNNnNNnNNk...", "..kNNNNNNNNNNk..", ".kNnNNNNNnNNNNk.",
-        "kNNNNNNnNNNNNNNk", "kkkkkkkkkkkkkkkk",
+        "..w..........w..", ".....vvvvv......", "....vyyyyyv.....", "....vyYyyyv.....", "....vyYyyyv..w..", ".....v8vvv......",
+        "................", "......4444......", "....44NNNN44....", "...4NNnNNnNN4...", "..4NNNNNNNNNN4..", ".4NnNNNNNnNNNN4.",
+        "4NNNNNNnNNNNNNN4", "4444444444444444",
     ),
     "enc_healer" to listOf(
         "...8888888888....", "..8wwwwwwwwww8...", ".8wwwwwwwwwwww8..", "8wkwawwwwwwawkw8.",
@@ -137,16 +102,14 @@ val GAME_SPRITES = mapOf(
         "...3LLkkLL3.....", "..4FFFkkFFF4....", "..4444444444....",
     ),
     "enc_map" to listOf(
-        "kkkkkkkkkkkkkk", "ksssssssssssNk", "ksYYsssssssssk", "kssYssssrsrssk",
-        "ksssYssssrsssk", "kssssYssrsrssk", "ksssssYssssssk", "kssssYsssssssk",
-        "ksssYssssssssk", "kssYsssssgsgsk", "ksYsssssgGgGsk", "ksssssssssssNk",
-        "kkkkkkkkkkkkkk",
+        "xxxxxxxxxxxx44", "xsssssssssssN4", "xsYYsssssssssx", "xssYssssrsrssx", "xsssYssssrsssx", "xssssYssrsrssx",
+        "xsssssYssssssx", "xssssYsssssssx", "xsssYssssssssx", "xssYsssssgsgsx", "xsYsssssgGgGsx", "xsssssssssssN4",
+        "xxxxxxxxxxxx44",
     ),
     "enc_bounty" to listOf(
-        "kkkkkkkkkkkk", "kssssssssssk", "ksYYYYYYYYsk", "kssssssssssk",
-        "kssskkkksssk", "ksskNNNNkssk", "ksskNkkNkssk", "ksskNNNNkssk",
-        "kssskkkksssk", "kssssssssssk", "kssyyyyyyssk", "kssssssssssk",
-        "kkkkknnkkkkk", "....knnk....", "....knnk....", "...kkkkkk...",
+        "xxxxxxxxxxxx", "xssssssssssx", "xsYYYYYYYYsx", "xssssssssssx", "xssskkkksssx", "xsskNNNNkssx", "xsskNkkNkssx",
+        "xsskNNNNkssx", "xssskkkksssx", "xssssssssssx", "xssyyyyyyssx", "xssssssssssx", "xxxxxnnxxxxx", "....6nn6....",
+        "....6nn6....", "...666666...",
     ),
     "enc_bard" to listOf(
         "............8w8", "...........8ww8", "..00000000.8w8.", ".0PPPPPPPP0....",
@@ -158,14 +121,12 @@ val GAME_SPRITES = mapOf(
         "..4FFFkkFFF4...", "..4444444444...",
     ),
     "enc_star" to listOf(
-        ".........k...", "........kyk..", "......kkyyykk", "......kyyyyyk",
-        ".......kyyyk.", ".......kykyk.", ".....Y.kk.kk.", "....YY.......",
-        "...Yo........", "..Yo.........", ".Yo..........", "Y............",
+        ".........v...", "........vyv..", "......vvyyyvv", "......vyyyyyv", ".......vyyyv.", ".......vyvyv.", ".....Y.vv.vv.",
+        "....YY.......", "...Yo........", "..Yo.........", ".Yo..........", "Y............",
     ),
     "enc_letter" to listOf(
-        "kkkkkkkkkkkkkk", "kaawwwwwwwwaak", "kwwaawwwwaawwk", "kwwwwakkawwwwk",
-        "kwwwwkrrkwwwwk", "kwwwkrRrrkwwwk", "kwwwwkrrkwwwwk", "kwwwwwkkwwwwwk",
-        "kwwwwwwwwwwwwk", "kAAAAAAAAAAAAk", "kkkkkkkkkkkkkk",
+        "777zzzzzzzz777", "7aawwwwwwwwaa7", "zwwaawwwwaawwz", "zwwwwakkawwwwz", "zwwwwkrrkwwwwz", "zwwwkrRrrkwwwz",
+        "zwwwwkrrkwwwwz", "zwwwwwkkwwwwwz", "zwwwwwwwwwwwwz", "5AAAAAAAAAAAA5", "55555555555555",
     ),
     "enc_robber" to listOf(
         "...2222222222....", "..2NNNNNNNNNN2...", ".2NNNNNNNNNNNN2..", "2NkNNNNNNNNNNkN2.",
@@ -184,18 +145,23 @@ val GAME_SPRITES = mapOf(
         "......3LLkkLL3....", ".....4FFFkkFFF4...", ".....4444444444...",
     ),
     "enc_cauldron" to listOf(
-        "....p...p.......", ".....p.p..p.....", "...p..p..p......", "..kkkkkkkkkkkk..",
-        ".kAggGggggGggAk.", "kkkkkkkkkkkkkkkk", ".kAAAAAAAAAAAAk.", "kAAaAAAAAAAAAAAk",
-        "kAaAAAAAAAAAAAAk", "kAAAAAAAAAAAAAAk", ".kAAAAAAAAAAAAk.", "..kkkkkkkkkkkk..",
+        "....p...p.......", ".....p.p..p.....", "...p..p..p......", "..522122221225..", ".5AggGggggGggA5.", "55kkkkkkkkkkkk55",
+        ".5AAAAAAAAAAAA5.", "5AAaAAAAAAAAAAA5", "5AaAAAAAAAAAAAA5", "5AAAAAAAAAAAAAA5", ".5AAAAAAAAAAAA5.", "..55kkkkkkkk55..",
         "...r.ro..or.r...", "..orrrorrorrro..",
     ),
     "enc_goblin" to listOf(
-        ".....kkkkkk......", "k..kkggggggkk..k.", "kgkggggggggggkgk.", ".kggkykggkykggk..",
-        "..kggggGGggggk...", "..kggwkwwkwggk...", "...kkggggggkk....", "....kNNNNNNk.....",
-        "...kgkNNNNkgkkkkk", "..kgk.kNNk.kkwwk.", "..kk..kNNk.kwkwk.", "....kNNkkNNkwwkk.",
-        "....kNk..kNkkkkk.", "...kkk....kkk....",
+        ".....222222......", "2..22gggggg22..2.", "2g2gggggggggg2g2.", ".2ggkykggkykgg2..", "..2ggggGGgggg2...",
+        "..2ggwkwwkwgg2...", "...22gggggg22....", "....2NNNNNN2.....", "...2gkNNNNkg2zzzz", "..2gk.kNNk.kkwwz.",
+        "..22..kNNk.kwkwz.", "....4NN44NNkwwkz.", "....4N4..4Nkzzzz.", "...444....44z....",
     ),
+    // The hero's body with a straw hat, in green ([FRIEND_COLORS])
+    "enc_friend" to listOf(
+        "......YYYYYYYY......", ".....YyyyyyyyyY.....", ".....YrrrrrrrrY.....", "..YYYyyyyyyyyyyYYY..",
+    ) + SPRITES.getValue("hero").drop(4),
 )
+
+/** The animal friend's clothes; the rest is colored like the hero (SPRITE_COLORS in sprites.js). */
+val FRIEND_COLORS = mapOf('c' to Color(0xFF2FBF71), 'C' to Color(0xFF1E8A50), 'd' to Color(0xFF1A693E), 'D' to Color(0xFF114C2C))
 
 /**
  * Visiting people (ENC_PEOPLE_COLORS in sprites.js): their outline is a darker tone of the part next to
@@ -217,4 +183,4 @@ val ENC_PEOPLE = setOf(
 )
 
 /** Every picture the widgets can draw, by name. */
-val ALL_SPRITES = SPRITES + GAME_SPRITES
+val ALL_SPRITES = SPRITES + GAME_SPRITES + CREATURE_SPRITES

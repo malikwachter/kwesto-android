@@ -55,6 +55,16 @@ class NotificationsTest : DeviceTest() {
     }
 
     @Test
+    fun theLonelyPetHidesItsNameOnTheLockScreen() {
+        remind("""{"last_auto_battle": null, "reminders": [{"kind": "lonely", "day": "2026-12-23", "at": "08:00", "in": 30,
+            "until": 36000, "count": 1, "titles": [], "info": {"name": "Pip", "species": "fox"}}]}""")
+        val lonely = shown("lonely")
+        assertEquals(text(R.string.channel_lonely), lonely.title)
+        assertSays(lonely.words, "Pip", text(R.string.remind_lonely_text))
+        assertEquals(text(R.string.remind_lonely_text), lonely.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+    }
+
+    @Test
     fun theBattleReportTellsWhatHappened() {
         remind(
             plan = """{"last_auto_battle": {"event": 1, "day": "2026-12-21", "result": "normal", "hp": 50, "hp_max": 60},
@@ -70,6 +80,23 @@ class NotificationsTest : DeviceTest() {
             text(R.string.report_xp, 85), text(R.string.report_gold, 23), text(R.string.report_level_up, 12),
         )
         assertNotNull("The boss's picture is missing", report.getLargeIcon())
+    }
+
+    @Test
+    fun aLuckyDaySaysThatThePetWon() {
+        remind(
+            plan = """{"last_auto_battle": {"event": 1, "day": "2026-12-21", "result": "normal", "hp": 50, "hp_max": 60},
+                "reminders": [{"kind": "result", "day": "2026-12-22", "at": "08:00", "in": 30}]}""",
+            then = """{"reminders": [], "last_auto_battle": {"event": 2, "day": "2026-12-22", "result": "victory", "hp": 41, "hp_max": 60,
+                "report": {"boss": "laundry_golem", "defeated": true, "boss_hp": 0, "boss_hp_max": 120, "dealt": 6, "taken": 9,
+                "hp": 41, "xp": 85, "gold": 23, "items": 0, "level": null, "death": null, "lucky": true}}}""",
+        )
+        val report = shown("result")
+        assertEquals(text(R.string.report_lucky), report.title)
+        assertSays(
+            report.words, text(R.string.report_lucky_pet), text(R.string.report_defeated, text(R.string.boss_laundry_golem)),
+            text(R.string.report_damage, 6, 9), text(R.string.report_xp, 85),
+        )
     }
 
     @Test

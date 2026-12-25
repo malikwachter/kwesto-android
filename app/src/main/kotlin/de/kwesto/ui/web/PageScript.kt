@@ -23,6 +23,8 @@ package de.kwesto.ui.web
  * - "pull": at each touch, whether pulling down there may reload the page (`ok`): not in an open
  *   popup or menu, the battle, or a box that is scrolled. Only changes.
  *
+ * - "shown": the game has been drawn for the first time (the page's frame `#app` starts hidden). The app's
+ *   start screen goes then (ui/start/StartHero.kt).
  * - "open": something the page closes on back is open or not (a popup, the ☰ menu, the battle), or its
  *   settings can go one step back (server 0.13+, `globalThis.kwestoCanGoBack`);
  *   only with a server that has `globalThis.kwestoBack` (0.10+). Only changes.
@@ -47,6 +49,18 @@ internal const val PAGE_SCRIPT = """
     const check = () => { if (!login.hidden) send({ type: "logged-out" }); };
     new MutationObserver(check).observe(login, { attributes: true, attributeFilter: ["hidden"] });
     check();
+  }
+
+  // Told after the next drawn picture, so no blank page shows in between; a page nobody sees draws none.
+  const game = document.getElementById("app");
+  const tellShown = () => {
+    const tell = () => send({ type: "shown" });
+    if (document.hidden) tell(); else requestAnimationFrame(() => requestAnimationFrame(tell));
+  };
+  if (!game?.hidden) tellShown();
+  else {
+    const watch = new MutationObserver(() => { if (!game.hidden) { watch.disconnect(); tellShown(); } });
+    watch.observe(game, { attributes: true, attributeFilter: ["hidden"] });
   }
 
   const meta = document.querySelector('meta[name="theme-color"]');

@@ -51,6 +51,16 @@ class StickyTest {
         assertNull(withInfo("daily", "{}", sticky = """{"count": 3, "until": 600}""").sticky!!.day)   // older server
     }
 
+    /** The pet's wish: a paw on its row (servers from 0.14 on). */
+    @Test
+    fun readsWhatThePetWishesFor() {
+        val s = withInfo("daily", "{}", sticky = """{"count": 2, "until": 600, "items": [
+            {"id": 5, "title": "Laundry", "group": "due", "reason": null, "in": null, "days": null, "check": 5, "wish": true},
+            {"id": 6, "title": "Walk", "group": "anytime", "reason": null, "in": null, "days": null, "check": 6}]}""").sticky!!
+        assertEquals(listOf(true, false), s.items.map { it.wish })
+        assertTrue(rightNow.sticky!!.items.none { it.wish })
+    }
+
     @Test
     fun countsDownWithinTheHourAndTheBattleGoesAtItsDeadline() {
         val view = stickyView(rightNow, now = 0)!!

@@ -30,7 +30,7 @@ use the computer's address. Release builds only accept HTTPS.
 ## How it fits together
 
 ```
-MainActivity ──► AppViewModel ──► Screen.Login ──► LoginScreen (Compose)
+GameActivity ──► AppViewModel ──► Screen.Login ──► LoginScreen (Compose)
                      │                              │ KwestoServer: /api/logged-in, /api/login
                      │                              ▼
                      └──────────► Screen.Game ──► GameScreen (WebView with the server's page)
@@ -48,7 +48,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 
 | File | What's inside | Change it for … |
 |---|---|---|
-| `app/src/main/kotlin/de/kwesto/MainActivity.kt` | the one activity, picks the screen | – |
+| `app/src/main/kotlin/de/kwesto/GameActivity.kt` | the one activity, picks the screen | – |
 | `…/AppViewModel.kt` | state of the app: starting, login (two steps), game; logging in and out | login flow |
 | `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
 | `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up, reminders | new native calls |
@@ -56,6 +56,8 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`), each with its shape (`SchemeShape`: standard, Rubin, Verlies, Arcade, Handheld, Siegel, Kohle) and fonts | look |
 | `…/data/Scheme.kt` | the scheme ids and the fallback (Glut) | look |
 | `…/ui/theme/Pixel.kt` | pixel parts: card (`pixelFrame`) and button drawn in the scheme's shape like the page's `html[data-theme]` rules, link, hero, eye; pixel art in four tones for Handheld (`toTones`, like `sprites.js`) | new pixel parts |
+| `…/ui/start/StartHero.kt`, `…/data/StartScreen.kt` | the start screen: the hopping hero, the start theme per scheme; its steps and times | how it hops |
+| `res/values/start.xml`, `res/drawable/ic_start_hero*.xml`, `start_window.xml` | Android's own part of the start: colors, themes, the hero standing still; the first two made by `tools/icon.py` | – |
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
 | `…/data/AppLock.kt` | app lock rules: the "lock again after" choices, when it locks again, what the page gets | the choices, default time |
 | `…/ui/lock/AppLockGate.kt` | app lock while the app runs: locked or not, the page's switch, Android's unlock dialog (`Unlocker`) | – |
@@ -81,6 +83,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/AppCapabilities.kt` | reads the permissions and placed widgets, asks the launcher to pin a widget | a new widget |
 | `…/AppShortcuts.kt` | the icon's shortcuts, the share target and the tile on/off, which intent asks for which jump | new shortcuts |
 | `…/NewQuestTile.kt` | the Quick Settings tile "New quest" | – |
+| `…/AppIcon.kt` | the app icon in the scheme's color: one launcher entry per icon, which one is on | a new scheme |
 | `…/data/Signup.kt` | the server's rules for a new account | if the server's rules change |
 | `…/ui/web/SessionCookie.kt` | the login cookie in the WebView's store, the User-Agent | – |
 | `…/data/Reminders.kt` | reminders: reading the server's answer, the next alarm, what to show when it goes off, "later" | when a reminder shows |
@@ -103,12 +106,19 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/widget/HeroWidget.kt` | the widget "hero" (Glance): its three looks, pixel pictures as bitmaps, its receiver | look of the widget |
 | `…/widget/HeroWidgetSettings.kt` | the widget "hero"'s settings when placing or holding it: pet or hero | – |
 | `res/xml/hero_widget.xml` | the widget "hero"'s size, settings window and description for the launcher | first size |
-| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, pets, egg), colors of a sad pet | a new pet |
-| `…/ui/theme/GameSprites.kt` | the bosses and the encounters, copied from `sprites.js`, with the visiting people's colors | a new boss or encounter |
+| `…/ui/theme/Sprites.kt` | pixel pictures copied from the server's `sprites.js` (hero, egg, bowl, items), which picture has which colors (`spritePalette`), colors of a sad pet | – |
+| `…/ui/theme/Creatures.kt` | the pets (awake, lonely `_low`, overjoyed `_joy`, closed eyes; each also as a baby and as an old master) and the bosses (with what they leave lying around), each with its own colors, copied from the server's `creatures.js` | a new pet or boss |
+| `…/ui/theme/GameSprites.kt` | the encounters, copied from `sprites.js`, with the visiting people's colors | a new encounter |
 | `…/data/PetWidget.kt` | the widget "pet": its mood by the clock and the XP, when it changes, how it moves (`petMotion`) | sleeping hours, how long it is pleased |
-| `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, closed eyes, hearts, "z z" | a new pet: its closed eyes |
+| `…/ui/theme/PetScene.kt` | the widget "pet"'s pictures: meadow, hearts, "z z", rain cloud | how much room is around the pet (`PET_*`) |
 | `…/widget/PetWidget.kt` | the widget "pet" (Glance): drawing, the hop, its receiver, the redraw by the clock | look of the widget |
 | `res/xml/pet_widget.xml`, `res/layout/pet_*.xml` | the widget "pet"'s size and description; the ViewFlipper with its moving picture | first size |
+| `…/data/StageWidget.kt` | the widget "Pet & boss": what the stage shows (`stageNow`), where the border, the pet and the sun stand, its sizes | measures (`STAGE_*`) |
+| `…/ui/theme/StageScene.kt` | the stage as a picture, like `stage.js` on the server: colors by care and season, plants, special days, the writing | a change of the page's stage |
+| `…/ui/theme/ArenaScene.kt` | the box in the widget "Boss & Begegnung", from the stage's parts: the boss's night, your land, the waving flag | look of that box |
+| `…/ui/theme/StageSprites.kt` | the stage's pixel pictures, copied from `sprites.js` (`st_…`) | – |
+| `…/widget/StageWidget.kt` | the widget "Pet & boss" (Glance): the picture, the moving pet on it, the three places to tap, its receiver | – |
+| `res/xml/stage_widget.xml` | the widget "Pet & boss"'s size and description for the launcher | first size |
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
 | `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
 | `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
@@ -131,7 +141,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `app/src/androidTest/` | device tests: `DeviceTest.kt` (what all of them need), `WidgetHostTest.kt` (the same for widgets), `PracticeServer.kt` (the stand-in server), one file per topic | a screen, notification or widget changes |
-| `tools/icon.py` | makes the launcher icon (vector) from the pixel hero | change the icon |
+| `tools/icon.py` | makes from the pixel hero: the launcher icon (usual and one per scheme), the small symbols (notifications, the tile "New quest"), the start screen's hero and its themes (colors read from `Theme.kt`) | change one of them, or a scheme's background |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
 | `.github/workflows/` | tests on every push, release on every version tag or by hand | CI and releases |
 
@@ -165,15 +175,17 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
 | `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
-| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
+| `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock, icon})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
 | `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero`, `boss`, `habits`, `habit` or `pet` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `app-lock` | ⚙ "App" → "App lock" (server 0.12+): `on` = true/false, or `after` = seconds (0, 60, 300, 1800) | on: Android's unlock dialog once, only then on (cancelled: stays off); off: at once. Answers with new capabilities |
+| `app-icon` | ⚙ "App" → "Icon in your colors" (server 0.14+): `on` = true/false | keeps it on this phone, answers with new capabilities; the icon changes when the app is left (`AppIcon.kt`) |
 | `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
 | `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and not before the newest game day seen (the server's, a waiting tick's, or one the app counted on to itself at an alarm, a page load or a tick: `Settings.countDayNow`; a guard against a clock set back by mistake, the server takes late ticks up to 3 days) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
 | `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`), or ⚙ can go one step back (server 0.13+, `kwestoCanGoBack()`, asked again at the page's event `kwestoback`) | back calls `kwestoBack()` first (closes the topmost, or one step back in ⚙), with nothing open Android's own back with its preview |
+| `shown` | the page has drawn the game for the first time (its frame `#app` starts hidden, in every server version) | the start screen goes (`ui/start/StartHero.kt`) |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
@@ -190,6 +202,37 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
 
+## Start screen
+
+One picture in two parts (draft S1, decided 2026-12-23), so nothing jumps between them:
+
+- **Android's part**, before the app runs: the hero standing still, 6 dp per pixel, in the middle. From
+  Android 12 on it is the system's start screen on the scheme's background: the app hands over a theme of
+  `res/values/start.xml` (`useStartScheme`), Android remembers it for the next start. Up to Android 11 it is
+  the window's background (`start_window.xml`), always Glut: there is no way to change it before the app runs.
+  It stays until the saved scheme has been read (`GameActivity.waitForScheme`), some milliseconds.
+- **The app's part** (`StartHero`) draws the same at the same place and lets the hero hop after 0.4 s, until
+  the page says `shown`, the server can't be reached or the page didn't load. It never makes the start longer.
+  A page that loads but never says `shown` gets 5 s. With Android's animations off the hero stands still.
+  Under the app lock the lock screen shows instead.
+
+After a change of a scheme's `night` or of the hero: `python3 tools/icon.py` (`StartHeroTest` notices a
+forgotten color).
+
+## App icon in the scheme's color (switch needs a server from v0.14)
+
+Off at first (draft I2 with W3, decided 2026-12-23): the switch "Icon in your colors" in the page's ⚙ → App sends `app-icon`.
+
+- **How:** an icon can't be repainted. The manifest has 13 launcher entries (`activity-alias` of `GameActivity`),
+  the usual one and one per scheme, and exactly one is on (`AppIcon.show`). It is switched when the app is
+  left, not under the player's fingers, and `DONT_KILL_APP` keeps the running game.
+- **Names are forever:** the usual entry is called `.MainActivity`, as before v0.8, so an update leaves the
+  icon on the home screen alone. An entry renamed or removed would leave whoever has it switched on without any icon.
+- **Launchers** may drop or move the icon when it changes, that is why there is a switch.
+- **Shortcuts** hang on the entry: they are made anew after a change, with the new icon.
+- Its colors are the scheme's `panelLight`, for Handheld `night`: `python3 tools/icon.py` after a change
+  (`AppIconTest` notices a forgotten one). A new scheme needs its entry in the manifest and in `SCHEME_ICONS`.
+
 ## Shortcuts and sharing (needs a server from v0.8)
 
 The page knows jumps behind the `#` of its address: `/#go=new&title=…&note=…` opens the quest
@@ -198,15 +241,15 @@ the server, so shared text isn't in its log. The app:
 
 - makes dynamic shortcuts on the icon (long press) for the jumps the page reported (`jumps`). An
   older server reports none: no shortcuts, and the share target (`.ShareTarget`, an
-  `activity-alias` of `MainActivity`, off in the manifest) stays off.
+  `activity-alias` of `GameActivity`, off in the manifest) stays off.
 - offers a Quick Settings tile "New quest" (`NewQuestTile.kt`, a `TileService`, off in the manifest
   like the share target and switched with it): a tap opens `/#go=new`, on the lock screen only after
-  unlocking. Android 14+ needs a `PendingIntent` for that. Its icon is the themed (monochrome) app icon.
+  unlocking. Android 14+ needs a `PendingIntent` for that. Its icon is a scroll with a plus (`ic_new_quest`).
 - turns text shared from another app (`ACTION_SEND`, `text/plain`) into a new quest: the subject
   is the title and the text the note; without a subject the first line is the title
   (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
 - keeps the jump through the login (`AppViewModel.jump`). A running page gets it as a new
-  `location.hash` (no reload, nothing typed is lost); `MainActivity` is `singleTask`, so a share
+  `location.hash` (no reload, nothing typed is lost); `GameActivity` is `singleTask`, so a share
   comes to the running app (`onNewIntent`) instead of starting a second one.
 
 ## Reminders (needs a server from v0.8)
@@ -234,6 +277,9 @@ the switches per kind in its ⚙); the app knows no game rule.
   newest event id; the first answer ever only remembers it).
   With `last_auto_battle.report` (`data/Reports.kt`) it tells damage, loot, level-up or what a
   death cost, with the boss or the fallen hero as its picture; without one (older server) one line.
+  With `report.lucky` (servers from 0.14 on) the title is "Lucky Day!" and the first line says that the
+  pet won: nothing was done that day, and it beat the boss alone. The pet's name stays out, the text is
+  on the lock screen too.
 - **Restart and update:** Android forgets alarms; `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED` set it
   again from the kept answer and ask once soon. So does allowing exact alarms
   (`SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`).
@@ -256,7 +302,10 @@ the switches per kind in its ⚙); the app knows no game rule.
 - **Logged out (401 `error.login_required`)** or a server without reminders (404 `error.not_found`): nothing kept,
   no alarm, no asking until the next login. Only the server's own JSON counts: a 404 or 401 from a proxy
   in front of it (while the server restarts) is "failed", the plan stays and is tried again later.
-- Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `due`, `milestone`, `overdue`,
+- **"Your pet misses you"** (`lonely`, servers from 0.14 on, channel in the group "Battle"): the server sends it on
+  the morning after the pet got lonely and once more 10 days later. The name (`info.name`, null = none) only
+  shows unlocked: it is the player's own word.
+- Shown in this version: `daily`, `evening`, `battle`, `result`, `hp`, `lonely`, `due`, `milestone`, `overdue`,
   `week_goal`, `morning` (quests, deadlines, battle waiting: only the parts there are), `review`
   (the finished week: done %, quests, bosses, streak, the week before; from an older server the
   running week: done %, streak, boss HP; no "later", it is news).
@@ -331,6 +380,8 @@ Written with Jetpack Glance (`widget/RightNowWidget.kt`, rules in `data/HomeWidg
   `STICKY_HOME_MAX`) and whatever the notification's switch says. A bigger widget shows more, the
   list scrolls. Older servers send no `home`: the widget only offers "Open the game"
   (`WidgetMood.OPEN_GAME`, also logged out and after the day change until the new list came).
+  The one quest with `wish: true` (servers from 0.14 on) has a gold paw before its time, here and in the window: the
+  pet wishes for it (draft P1, decided 2026-12-24).
   Placing the first widget asks the server soon (`RightNowWidgetReceiver.onEnabled`).
 - **Redrawing:** inside `provideContent` the widget collects `Settings.remindersFlow()` and
   `schemeFlow()`, so a new answer or another scheme redraws it. Times passing (a quest turning
@@ -363,9 +414,12 @@ Level, HP, XP, gold and the pet, only to read (`widget/HeroWidget.kt`, rules in 
   widgets may differ. Backing out keeps the pet. The activity is exported (the launcher starts it) but
   only works for our own widgets "hero".
 - **Pixel pictures:** a widget can't draw on a Canvas, so `pixelBitmap` paints the grid from
-  `ui/theme/Sprites.kt` (copied from `sprites.js`) into a bitmap, exactly *dot* dp per pixel on this
-  screen, so the launcher never stretches (blurs) it. A pet the app doesn't know yet shows the egg.
-  Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`).
+  `ui/theme/Sprites.kt` and `Creatures.kt` into a bitmap, whole screen pixels per pixel, as near to *dot* dp
+  as that allows, so the launcher never stretches (blurs) it. Pets are drawn finer than the hero (1.8 dp to his 3),
+  about as in the page's battle. A pet the app doesn't know yet shows the egg, before the first win a pale paw (see the widget "pet").
+  Sad pet: grey like the page's `.sad-image`, in Handheld one tone darker (`toTones(…, darker)`). Lonely or
+  overjoyed (`pet.mood`, servers from 0.14 on): a picture of its own in full color (`petLook`), without the
+  cloud and the hearts, like the page's pet card.
 
 ## Home screen widget "pet" (needs a server from v0.9)
 
@@ -373,29 +427,99 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
 `ui/theme/PetScene.kt`). Look: draft P3 with M1 and T2, decided 2026-12-22.
 
 - **Its values** are the hero's: while one is placed, `Reminding` asks with `hero=1`.
-- **Mood** (`petMood`), the first that fits: sad (the server's `sad`), pleased for 30 minutes after the
-  hero gained XP, asleep from 22:00 to 7:00 on the phone's clock, else happy. XP gained = more than in the
+- **Age** (`pet.age`, `PetAge`; servers from 0.14 on): baby, grown or old, a picture of its own for each. Never worked out
+  from the level: the pet grows in a short scene on the quest page, and the server changes `age` only then. Without the
+  value, or with one the app doesn't know, it is grown. A baby is drawn with the same pixels, so it is smaller.
+- **Mood** (`petMood`), the first that fits: asleep on a pause day, all day and without a blanket (as on the page and in
+  "Pet & boss", decided 2026-12-25), lonely (the server's `mood`), sad (its `sad`, which is true for a
+  lonely pet too), pleased for 30 minutes after the hero gained XP, asleep from 22:00 to 6:00 on the phone's
+  clock under a blanket (as in "Pet & boss", see there), overjoyed (`mood`), else happy. Overjoyed ends after its last day (`until`) also offline (`heroNow`);
+  lonely has no end the app could know. Looks like on the page's stage: closed eyes under a rain cloud on the
+  grey meadow, beaming with two hearts. A server before 0.14 sends no `mood`: as before. XP gained = more than in the
   last answer (`xpRose`, `Settings.savePetPleased`): a finished quest, wherever it was ticked, but also a boss
-  beaten by the auto battle; the app can't tell them apart. Without a pet, or with one the app
-  doesn't know yet: the egg, no moods.
+  beaten by the auto battle; the app can't tell them apart. With a pet the app
+  doesn't know yet, or while the egg waits to be opened (`pet` null, `egg` true): the egg, no moods. Before the first
+  boss dropped it (`egg` false, servers from 0.14 on): a pale paw and "No pet yet", like on the hero page (draft P1,
+  decided 2026-12-24). An older server sends no `egg`: the egg from the start.
+- **Food** (`pet.food` = how many, `pet.feed` = can it eat now; servers from 0.14 on): while there is some, a small bowl
+  stands beside the pet (`petBowl`, draft N1, decided 2026-12-24), grey while it can't eat, not on a pause day. A tap
+  opens the quest page, where it is fed (draft A): food is rare, a tap by mistake must not use it up. Offline over the
+  day change a full pet is hungry again (`heroNow`), if its care allows it (`pet.feed_care`, the percent it eats from; 75 if the server doesn't say).
+- **Wish** (`pet.wish` = `id`, `title`, `done`, or null; servers from 0.14 on): about twice a week the pet wishes for one of
+  the day's quests. While it is open, a thought bubble with a paw stands at its ear (`petThinks`, `petThought`, draft W1,
+  decided 2026-12-24), not while it sleeps, is lonely or on a pause day. Without the quest's title, which others could read
+  on the home screen; TalkBack says it. A tap opens the quest page. When the next answer says `done` for the same quest
+  (`wishCameTrue`), the pet hops once with hearts in this widget and in "Pet & boss" (`Reminding.petThanks`, M1). The
+  widgets show no hearts or friendship level: decided against, they change too rarely.
 - **Redrawing:** with every new answer, and when the mood changes by the clock: `PetMoodWorker`
   (WorkManager, asks no server, may be some minutes late), not the one exact alarm.
 - **Moving:** Glance has no animation, but a widget may hold a `ViewFlipper` (`res/layout/pet_flipper.xml`,
   through `AndroidRemoteViews`): the launcher turns the pictures of `petMotion` over by itself, only
-  while the home screen shows, without the app running. A launcher that doesn't: the pet stands still.
-- **Taps:** the pet hops with hearts (a sad one only stirs, the egg wobbles), its name opens the game.
+  while the home screen shows, without the app running. A launcher that doesn't: the pet stands still. With
+  Android's animations off (`calm`) the app sends only one picture; a tap then shows just the hearts.
+- **Taps:** the pet hops with hearts (a sad or lonely one only stirs, the egg wobbles), its name opens the game.
   Hearts only come with a tap; being pleased shows no standing ones, it only keeps the pet awake at night.
+  Only an overjoyed pet has two standing ones, and doesn't blink: its happy eyes are closed.
 - **⚙ "App" in the page** gets it as `pet`; a page that doesn't know the key leaves it out.
+
+## Home screen widget "Pet & boss" (needs a server from v0.14)
+
+The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in `data/StageWidget.kt`, picture in
+`ui/theme/StageScene.kt`). Look: drafts G1, F1, T2 and M2, decided 2026-12-24.
+
+- **What it means:** the border is the boss's HP, the sky the pet's care, the ground the season; special days
+  decorate the land. The pet stands at the flag, with its thought bubble above it while it has a wish (`stageThoughtAt`,
+  see the widget "pet"); in a low widget the bubble touches its ears.
+- **Its values:** while one is placed, `Reminding` asks with `hero=1&boss=1`: `boss.hp`, `hp_max`, `days_left`,
+  `hero.pet` with `care` and `birthday`, `calendar.season` and `events`, `paused`. Without `days_left` or `care`
+  (a server before 0.14), logged out: "Open the game". `hero.egg`: the first boss's egg lies
+  where he stood, a tap opens the game; `pet` null without it: nobody. `boss` null, although the app asked for it
+  (`KeptReminders.bossGone`, `landIsYours`): just beaten, or a new game's first day (`first_day`, with words of its
+  own). All the land is yours until the next boss comes, at the latest at the day change: then the app has to ask
+  first. Not asked, `boss` is null as well, so the app keeps whether it did. Offline over the day change the days
+  count down and the decorations go; the care stays, only the server knows it.
+- **No alarm of its own:** the boss's countdown wakes the phone only for the widget "Boss & Begegnung"
+  (`nextAlarm(…, countdown)`).
+- **At night** (22:00 to 6:00 as `PET_NIGHT` on the page, but on the phone's own clock) the pet sleeps under a blanket
+  (`petNight`, `stageInBed`, `blanketRows`), an overjoyed one too, without its hearts. A lonely or sad one stays awake, so its trouble is
+  seen, and the boss never sleeps then. `bedLift` lays it so high that the blanket ends below its face. `StageNightWorker`
+  (WorkManager, asks no server, may be some minutes late) draws again at both times. It doesn't breathe as on the page:
+  that would turn pictures over all night.
+- **The picture** is painted small first, one pixel per page pixel (`stagePixels`, plain numbers without Android, so
+  the unit tests look at real pixels), then enlarged with hard edges to the screen; only the writing is drawn at
+  full size. Its corners are see-through, so it needs 4 bytes per pixel: it is kept below a third of the
+  screen's pixels, because Android limits what a widget may send, and Glance sends it for upright and sideways.
+- **Sizes** (`stageLayout`): the card keeps the page's size, a higher widget gets more sky. Too low for the
+  page's picture (106) above the numbers: flat, without them; the sign then hangs beside the boss, without his name. Narrower than land and night need: everything shrinks.
+- **Left out:** snow, leaves and rain (a widget only turns over finished pictures), the pet's bubble, the border's
+  jump after a battle.
+- **Taps:** the pet hops (asleep it wakes up for it), the boss's night opens the battle, the land the quest page. TalkBack
+  reads each of the three.
+- **⚙ "App" in the page** gets it as `stage`; a page that doesn't know the key leaves it out.
+- **The pet's bowl** (`stageBowlAt`, `bowlBitmap`) is a picture of its own in front of the pet, like the page's button:
+  "Feed", or grey with the reason ("full", the care it needs like "75 %", "lonely"). A tap opens the quest page, as in the widget "pet".
+- **When the page's stage changes** (`stage.js`, `.stage…` in `style.css`, `st_…` in `sprites.js`), change it here too.
+- **When a pet or boss is new or redrawn** (`creatures.js`): `ui/theme/Creatures.kt`; the closed eyes (`blink`, `babyBlink`) are
+  drawn here, the page works out its own (`closeEyes()`). A boss also needs `BOSS_IMAGES`, `BOSS_NAMES` and its name in both `strings.xml`.
 
 ## Home screen widget "Boss & Begegnung" (needs a server from v0.10)
 
 Today's boss, the hits tonight's battle would bring, the time to it and the waiting encounter, only to
 read (`widget/BossWidget.kt`, rules in `data/BossWidget.kt`). Look: draft B1 "Arena",
-without the moon (decided 2026-12-20).
+without the moon (decided 2026-12-20); the land behind the boss and after a win: drafts V2, E2, T1 and M2 (decided
+2026-12-24).
 
 - **Its values:** while one is placed (`BossWidget.placed`), `Reminding` adds `boss=1` (`widgetQuery`);
   the server adds `boss` (`key`, `hp`, `hp_max`, `threatened_hits`, `battle_until`). The encounter is the
-  answer's `encounter` (always sent). Older servers, logged out, before the first boss: "Open the game".
+  answer's `encounter` (always sent). Older servers without a boss, logged out: "Open the game",
+  with the encounter if one waits.
+- **Whose land** (`ui/theme/ArenaScene.kt`, places in `data/BossWidget.kt`): behind the boss his night from the quest
+  page, with what he leaves lying around. While there is no boss (`landIsYours`, servers from 0.14 on) your land in its
+  season, with your flag and "All yours!", on a new game's first day "No battle today. A boss comes tomorrow." A waiting
+  encounter then stands on the land. The flag waves three times every 4 seconds (a `ViewFlipper` like the pet's), not
+  with Android's animations off. The box's height is an estimate: the picture stands on its lower edge, above it is
+  more sky.
+- **The day change** wakes the app while there is no boss (`nextBossWake`): it brings the next one.
 - **Its looks** use the sizes of the widget "hero" (`heroLayout`): tall = the boss's name with ↻, the
   boss on a stage, HP, "3 hits threaten" (red) or "No hits" (green) with "in 4 h" on the right, and the
   waiting encounter as a strip below ("Robber is waiting", "2 more days"); low = one line with the
@@ -407,8 +531,8 @@ without the moon (decided 2026-12-20).
   redraw from the kept answer; the widget redraws with every new answer (background check, alarms, ↻)
   and at its own wake-ups (`bossWakeUps`, part of `nextAlarm`): every whole hour before the battle, half
   an hour before and at it. Without them "in 4 h" stayed up to 3 hours (the background check) too long.
-- **Taps:** the widget opens the battle (`#go=battle`), the encounter part its card (`#go=encounter`).
-- **Pictures:** `ui/theme/GameSprites.kt`. A boss the app doesn't know yet gets the slime and the name
+- **Taps:** the widget opens the battle (`#go=battle`), without a boss the quest page (`#go=today`), the encounter part its card (`#go=encounter`).
+- **Pictures:** `ui/theme/Creatures.kt` and `GameSprites.kt`. A boss the app doesn't know yet gets the slime and the name
   "Boss"; an unknown encounter shows only "Someone is waiting".
 - **⚙ "App" in the page** lists it as `boss` (`Capabilities.widgets`); a page that doesn't know the key
   leaves it out.
@@ -594,7 +718,7 @@ A server without two-factor login never answers `error.code_required`, so nothin
 
 No crash reporting service, nothing is sent. A crash stays on the phone:
 
-- `CrashCatcher` becomes Android's handler for uncaught exceptions (first thing in `MainActivity`),
+- `CrashCatcher` becomes Android's handler for uncaught exceptions (first thing in `GameActivity`),
   writes the report to `noBackupFilesDir/crash-report.txt` and hands the crash on, so the app
   closes as before. Only the last report is kept, at most 20 000 characters.
 - The report has the app version, the phone (maker, model, Android, WebView version) and the
@@ -639,7 +763,8 @@ shows none of it (the notes are still on F-Droid and GitHub). A fresh install sh
 ## Security
 
 - Release builds talk HTTPS only (`res/xml/network_security_config.xml`); the debug build also allows HTTP. Trusted are the system's CAs and the ones the owner installed (a home server with its own CA), like in the browser.
-- Links leave the app only for `https`, `http`, `mailto` and `otpauth` (`openOutside`), and only to apps that open links (`CATEGORY_BROWSABLE`).
+- Links leave the app only for `https`, `http`, `mailto`, `otpauth` and `webcal`/`webcals` (`openOutside`), and only to apps that open links (`CATEGORY_BROWSABLE`).
+  The last two are the calendar feed's "Open in calendar app" (servers from 0.14 on). Its address holds a key, so opened links are never logged; crash reports leave out every message for the same reason.
 - The WebView's Safe Browsing and usage statistics are off (manifest): it only shows the own server, and both would report to the WebView's maker.
 - Answers to the app's own calls are read up to 100 000 characters, so another service at the address can't fill the memory.
 - The password goes to the server once and is not stored. The cookie isn't in any backup
