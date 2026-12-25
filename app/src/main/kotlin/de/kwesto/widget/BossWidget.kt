@@ -315,7 +315,7 @@ private fun LandArena(answer: ReminderAnswer, width: Int, height: Int, small: Bo
         if (visitor != null && places.visitorAt != null) {
             Box(GlanceModifier.fillMaxSize().padding(start = places.visitorAt.dp, bottom = turf), contentAlignment = Alignment.BottomStart) {
                 Box(GlanceModifier.clickable(openGame(context, "encounter")).say(encounterWaits(context, visitor.key))) {
-                    Sprite("enc_${visitor.key}", places.visitorDot.toFloat(), c)
+                    encounterSprite(visitor.key, ALL_SPRITES.keys)?.let { Sprite(it, places.visitorDot.toFloat(), c) }
                 }
             }
         }

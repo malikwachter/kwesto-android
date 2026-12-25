@@ -12,7 +12,7 @@
 <li>The game is always the version your server runs</li>
 <li>Import and export of your game, links open in your browser</li>
 <li>Reminders as notifications without Google push, with "Done" and "Later"; a new badge, your savings goal, a random encounter</li>
-<li>Home screen widgets: "Right now", "Hero", "Habits", "Pet" and "Boss &amp; encounter"</li>
+<li>Home screen widgets: "Right now", "Hero", "Habits", "Pet", "Pet &amp; boss" and "Boss &amp; encounter"</li>
 <li>Offline: ticks wait and are sent later; pull down to refresh</li>
 <li>Follows the server's color schemes, dark and light</li>
 <li>German and English</li>
