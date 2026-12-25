@@ -530,4 +530,23 @@
     <string name="habits_undo">Undo: %s</string>
     <string name="habits_kind_good">Good habit</string>
     <string name="habits_kind_bad">Bad habit</string>
+
+    <!-- Several accounts on this phone (ui/accounts/AccountSwitcher.kt). -->
+    <string name="accounts_title">Accounts</string>
+    <string name="accounts_logged_out">Logged out</string>
+    <string name="accounts_playing">Playing</string>
+    <string name="accounts_add">+ Add account</string>
+    <string name="accounts_log_in_again">Log in again</string>
+    <plurals name="accounts_waiting">
+        <item quantity="one">%1$d tick waiting</item>
+        <item quantity="other">%1$d ticks waiting</item>
+    </plurals>
+    <string name="accounts_remove">Remove from this phone</string>
+    <string name="accounts_remove_hint">Its login, waiting ticks and settings on this phone go. The game on the server stays.</string>
+    <string name="accounts_remove_go">Remove</string>
+    <!-- Below the login; %1$d = how many. -->
+    <string name="accounts_others">Other accounts (%1$d)</string>
+    <string name="accounts_full">No more room, the limit is %1$d. Remove an account first (long press in the list).</string>
+    <string name="accounts_unsupported">This phone\'s WebView can\'t keep several accounts apart. An update of it may help.</string>
+    <string name="backup_folder_taken">Another account already saves to this folder.</string>
 </resources>

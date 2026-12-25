@@ -3,6 +3,7 @@ package de.kwesto.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import de.kwesto.data.FIRST_ACCOUNT
 import de.kwesto.data.reminderFromJson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ class ReminderReceiver : BroadcastReceiver() {
         if (action != ACTION_ALARM && action != ACTION_DONE && action != ACTION_STICKY_GONE && action !in REPLAN) return
         val app = context.applicationContext
         val done = intent.getStringExtra(Notifications.EXTRA_REMINDER)?.let(::reminderFromJson)
+        val account = intent.getIntExtra(Notifications.EXTRA_ACCOUNT, FIRST_ACCOUNT)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -27,7 +29,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 withTimeoutOrNull(LIMIT) {
                     when (action) {
                         ACTION_ALARM -> Reminding.alarm(app)
-                        ACTION_DONE -> done?.let { Reminding.checkOff(app, it) }
+                        ACTION_DONE -> done?.let { Reminding.checkOff(app, account, it) }
                         ACTION_STICKY_GONE -> Reminding.stickyAgain(app)
                         else -> Reminding.replan(app)
                     }

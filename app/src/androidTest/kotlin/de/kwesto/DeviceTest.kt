@@ -18,7 +18,8 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import androidx.work.WorkManager
-import de.kwesto.data.KeptReminders
+import de.kwesto.data.Account
+import de.kwesto.data.AccountList
 import de.kwesto.data.Settings
 import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Reminding
@@ -46,6 +47,9 @@ abstract class DeviceTest {
     protected val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     protected val device: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     protected val settings = Settings(context)
+
+    /** The active account's things on the phone. */
+    protected fun own() = runBlocking { settings.active() }
     protected lateinit var server: PracticeServer
 
     @Before
@@ -71,21 +75,22 @@ abstract class DeviceTest {
     private fun grant(permission: String) =
         InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, permission)
 
-    /** Logged out, no reminders, no notifications, no app lock: like freshly installed, but the server's address stays. */
+    /** Logged out, no reminders, no notifications, no app lock: no accounts, but the server's address stays. */
     private fun cleanApp() = runBlocking {
         withContext(Dispatchers.Main) { CookieManager.getInstance().removeAllCookies(null) }
-        Reminding.stop(context)
+        settings.accounts().list.forEach { account ->
+            val own = settings.of(account)
+            Reminding.stop(context, own)
+            SessionCookie.clear(account)
+            HabitWidgets.forgetChoices(context, account.id)
+            own.forgetAll()
+        }
+        settings.editAccounts { AccountList(nextId = it.nextId) }
         // Only the app's own question to the server: the widgets' drawing runs in WorkManager too.
         WorkManager.getInstance(context).cancelUniqueWork(Reminding.WORK_SOON)
         WorkManager.getInstance(context).cancelUniqueWork(CheckQueueing.WORK)
-        settings.saveReminders(KeptReminders(null, 0, emptySet(), null))
         settings.saveExactAsked()   // the app's own question about exact alarms
         settings.saveNotifyAsked()
-        settings.editQueue { emptyList() }
-        settings.editTaps { emptyList() }
-        settings.saveTapRefused(null)
-        settings.forgetNewestDay()
-        HabitWidgets.forgetChoices(context)
         settings.saveIconFollowsScheme(false)
         AppIcon.show(context, USUAL_ICON)
         settings.saveLockOn(false)
@@ -108,8 +113,18 @@ abstract class DeviceTest {
 
     /** Logged in at the practice server without typing, for tests that are about something else. */
     protected fun logInQuietly() = runBlocking {
-        settings.saveServer(server.origin)
-        withContext(Dispatchers.Main) { SessionCookie.store(server.origin, "${PracticeServer.COOKIE}; Path=/; Max-Age=86400") }
+        val account = settings.editAccounts { it.loggedIn(server.origin, PracticeServer.NAME) }!!.current!!
+        SessionCookie.store(account, "${PracticeServer.COOKIE}; Path=/; Max-Age=86400")
+        Unit
+    }
+
+    /** The second practice account beside the first one, which stays the active one. */
+    protected fun addSecondQuietly(): Account = runBlocking {
+        val first = settings.accounts().active
+        val second = settings.editAccounts { it.loggedIn(server.origin, PracticeServer.SECOND) }!!.current!!
+        SessionCookie.store(second, "${PracticeServer.SECOND_COOKIE}; Path=/; Max-Age=86400")
+        settings.editAccounts { it.copy(active = first) }
+        second
     }
 
     /** Like a tap on the app's icon. */

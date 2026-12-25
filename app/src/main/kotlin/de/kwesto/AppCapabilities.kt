@@ -10,6 +10,7 @@ import de.kwesto.data.WidgetState
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.lock.AppLockGate
+import de.kwesto.ui.web.WebProfiles
 import de.kwesto.widget.BossWidget
 import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HabitButtonWidgetReceiver
@@ -67,9 +68,10 @@ object AppCapabilities {
                 WidgetState("pet", PetWidget.placed(context), add),   // a page that doesn't know it leaves it out
                 WidgetState("stage", StageWidget.placed(context), add),   // the same
             ),
-            backup = Settings(context).backupState(),
+            backup = Settings(context).active().backupState(),
             lock = AppLockGate.state(context),
             icon = Settings(context).iconFollowsScheme(),
+            accounts = if (WebProfiles.supported) Settings(context).accounts().list.size else null,
         )
     }
 

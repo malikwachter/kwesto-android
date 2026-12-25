@@ -39,6 +39,9 @@ class PracticeServer : AutoCloseable {
     /** Every request so far, e.g. "GET /api/widget?hero=1", and what was sent with it. */
     val requests = CopyOnWriteArrayList<Request>()
 
+    /** Who asked for what, e.g. "tester /api/widget". */
+    val players = CopyOnWriteArrayList<String>()
+
     data class Request(val line: String, val body: String)
 
     private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -71,16 +74,24 @@ class PracticeServer : AutoCloseable {
         val (method, path) = first
         requests += Request("$method $path", body)
 
-        val loggedIn = COOKIE in headers["cookie"].orEmpty()
+        val cookies = headers["cookie"].orEmpty()
+        val who = when {
+            COOKIE in cookies -> NAME
+            SECOND_COOKIE in cookies -> SECOND
+            else -> null
+        }
+        val loggedIn = who != null
+        if (who != null) players += "$who ${path.substringBefore("?")}"
         val route = "$method ${path.substringBefore("?")}"
         when {
-            route == "GET /" -> send(client, 200, PAGE, type = "text/html; charset=utf-8")
+            route == "GET /" -> send(client, 200, PAGE.replace(WHO, "playing: ${who ?: "nobody"}"), type = "text/html; charset=utf-8")
             route == "GET /api/logged-in" ->
                 send(client, 200, """{"logged_in": $loggedIn, "version": "0.13.0", "legal": [], "signup": false}""")
             route == "POST /api/login" -> {
                 val sent = JSONObject(body)
-                if (sent.optString("name") == NAME && sent.optString("password") == PASSWORD) {
-                    send(client, 200, """{"ok": true}""", cookie = "$COOKIE; Path=/; Max-Age=86400; HttpOnly")
+                val cookie = mapOf(NAME to COOKIE, SECOND to SECOND_COOKIE)[sent.optString("name")]
+                if (cookie != null && sent.optString("password") == PASSWORD) {
+                    send(client, 200, """{"ok": true}""", cookie = "$cookie; Path=/; Max-Age=86400; HttpOnly")
                 } else {
                     send(client, 401, """{"error": "error.wrong_password"}""")
                 }
@@ -150,6 +161,11 @@ class PracticeServer : AutoCloseable {
         const val PASSWORD = "practice-only"
 
         const val COOKIE = "kw_session=practice"
+
+        /** A second practice account on the same server, with the same password. */
+        const val SECOND = "second"
+        const val SECOND_COOKIE = "kw_session=other"
+        private const val WHO = "@WHO@"
         const val NOTHING = """{"reminders": [], "last_auto_battle": null}"""
         private val CHECK = Regex("POST /api/quests/\\d+/check")
         private val TAP = Regex("POST /api/quests/\\d+/tap")
@@ -173,6 +189,7 @@ class PracticeServer : AutoCloseable {
         // Buttons that ask the app for something, like the real page does.
         const val PICK_FOLDER = "Pick folder"
         const val SHOW_ABOUT = "Show about"
+        const val SHOW_ACCOUNTS = "Show accounts"
         const val BATTLE_ON = "Battle starts"
         const val BATTLE_OFF = "Battle ends"
         const val STORE = "Store answers"
@@ -194,10 +211,12 @@ class PracticeServer : AutoCloseable {
               <form id="login" hidden></form>
               <h1>$GAME</h1>
               <p id="where">jump: none</p>
+              <p>$WHO</p>
               <button onclick="document.getElementById('box').showModal()">$OPEN_POPUP</button>
               <button onclick="topic(true)">$OPEN_TOPIC</button>
               <button onclick="tell({type: 'app-backup', do: 'folder'})">$PICK_FOLDER</button>
               <button onclick="tell({type: 'app-about'})">$SHOW_ABOUT</button>
+              <button onclick="tell({type: 'app-accounts'})">$SHOW_ACCOUNTS</button>
               <button onclick="tell({type: 'keep-awake', on: true})">$BATTLE_ON</button>
               <button onclick="tell({type: 'keep-awake', on: false})">$BATTLE_OFF</button>
               <button onclick="openForm()">$OPEN_FORM</button>

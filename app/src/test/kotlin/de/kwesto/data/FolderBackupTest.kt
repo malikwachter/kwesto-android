@@ -118,14 +118,6 @@ class FolderBackupTest {
     }
 
     @Test
-    fun anAccountIsServerAndName() {
-        val mine = accountId("https://kwesto.example.org", "hero")
-        assertEquals(mine, accountId("https://kwesto.example.org", "hero"))
-        assertFalse(mine == accountId("https://kwesto.example.org", "other"))
-        assertFalse(mine == accountId("https://other.example.org", "hero"))
-    }
-
-    @Test
     fun theGameAndTheClockComeAlong() {
         val file = JSONObject().put("day", "2026-12-20").put("account", JSONObject().put("time_offset", 1440)).toString()
         val ahead = parseExport(JSONObject().put("text", file).put("name", "kwesto-2026-12-20-all.json").put("game", "g1").toString())!!

@@ -517,4 +517,23 @@
     <string name="habits_undo">Zurücknehmen: %s</string>
     <string name="habits_kind_good">Gute Gewohnheit</string>
     <string name="habits_kind_bad">Schlechte Gewohnheit</string>
+
+    <!-- Several accounts on this phone (ui/accounts/AccountSwitcher.kt). -->
+    <string name="accounts_title">Konten</string>
+    <string name="accounts_logged_out">Abgemeldet</string>
+    <string name="accounts_playing">Spielt</string>
+    <string name="accounts_add">+ Konto hinzufügen</string>
+    <string name="accounts_log_in_again">Neu anmelden</string>
+    <plurals name="accounts_waiting">
+        <item quantity="one">%1$d Häkchen wartet</item>
+        <item quantity="other">%1$d Häkchen warten</item>
+    </plurals>
+    <string name="accounts_remove">Von diesem Handy entfernen</string>
+    <string name="accounts_remove_hint">Anmeldung, wartende Häkchen und Einstellungen auf diesem Handy gehen verloren. Das Spiel auf dem Server bleibt.</string>
+    <string name="accounts_remove_go">Entfernen</string>
+    <!-- Below the login; %1$d = how many. -->
+    <string name="accounts_others">Andere Konten (%1$d)</string>
+    <string name="accounts_full">Kein Platz mehr, höchstens %1$d. Entferne zuerst ein Konto (in der Liste lange drücken).</string>
+    <string name="accounts_unsupported">Die WebView dieses Handys kann mehrere Konten nicht trennen. Ein Update davon kann helfen.</string>
+    <string name="backup_folder_taken">Ein anderes Konto sichert schon in diesen Ordner.</string>
 </resources>

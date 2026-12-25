@@ -75,6 +75,7 @@ import de.kwesto.data.Jump
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.START_MAX_AFTER_LOAD_MS
+import de.kwesto.data.Account
 import de.kwesto.data.Settings
 import de.kwesto.data.keepAwakeLeft
 import de.kwesto.data.pageInfo
@@ -112,7 +113,7 @@ internal class PendingDownload(val name: String, val bytes: ByteArray)
  */
 @Composable
 fun GameScreen(
-    origin: String,
+    account: Account,
     news: AppNews,
     onLoggedOut: () -> Unit,
     onNewsSeen: () -> Unit,
@@ -120,12 +121,17 @@ fun GameScreen(
     jump: Jump?,
     onJumpDone: () -> Unit,
     onShown: () -> Unit,
+    onAccounts: () -> Unit,
     covered: Boolean = false,
     locked: Boolean = false,
     freshLogin: Boolean = false,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
+    val origin = account.origin
+    // This account's things on the phone, for as long as its page is open (GameActivity makes a new screen for another one).
+    val own = remember { Settings(context).of(account) }
+    val currentOnAccounts by rememberUpdatedState(onAccounts)
     val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
     val currentOnNewsSeen by rememberUpdatedState(onNewsSeen)
     val currentOnScheme by rememberUpdatedState(onScheme)
@@ -152,7 +158,7 @@ fun GameScreen(
     var pageShown by remember { mutableStateOf(false) }
     // A pause day: the gold bar shows (data/PauseDay.kt), from the kept /api/widget answer. It goes at
     // the day change by itself (pauseTick), even before the next answer comes.
-    val kept by remember { Settings(context).remindersFlow() }.collectAsState(initial = null)
+    val kept by remember { own.remindersFlow() }.collectAsState(initial = null)
     var pauseTick by remember { mutableLongStateOf(0L) }
     val paused = kept?.let { pausedNow(it, maxOf(pauseTick, System.currentTimeMillis())) } ?: false
     LaunchedEffect(kept) {
@@ -211,7 +217,7 @@ fun GameScreen(
     // ⚙ → App "Backup to folder" (server 0.11+): Android's folder picker, then the first backup at once.
     val pickBackupFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) scope.launch {
-            FolderBackups.choose(context, uri)
+            if (!FolderBackups.choose(context, own, uri)) toast(context, R.string.backup_folder_taken)
             tellCapabilities()
         }
     }
@@ -234,11 +240,13 @@ fun GameScreen(
         context = context,
         activity = activity,
         scope = scope,
+        settings = own,
         connection = connection,
         pullGate = pullGate,
         onLoggedOut = { currentOnLoggedOut() },
         onNewsSeen = { currentOnNewsSeen() },
         onAbout = { about = true },
+        onAccounts = { currentOnAccounts() },
         onScheme = { currentOnScheme(it) },
         tellCapabilities = ::tellCapabilities,
         // Only called inside Bridge.kt's SDK check; lint wants the check right around the permission.
@@ -261,7 +269,7 @@ fun GameScreen(
     val webView = remember(origin, generation) {
         createWebView(
             context = context,
-            origin = origin,
+            account = account,
             onMessage = { message ->
                 handleBridgeMessage(message, host)
             },
@@ -275,10 +283,9 @@ fun GameScreen(
             // a reload): the page keeps those marks only in memory.
             onGamePage = { view ->
                 scope.launch {
-                    val settings = Settings(context)
-                    val kept = settings.loadReminders()
-                    val today = settings.countDayNow(kept, System.currentTimeMillis())   // also kept as the newest day seen
-                    queueWaitingScript(settings.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
+                    val kept = own.loadReminders()
+                    val today = own.countDayNow(kept, System.currentTimeMillis())   // also kept as the newest day seen
+                    queueWaitingScript(own.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
                 }
             },
             onLoadFailed = {
@@ -454,7 +461,7 @@ fun GameScreen(
     }
 
     // Pull to refresh, and finding the server again while offline (Reconnect.kt).
-    val pull = rememberPullRefresh(origin, webView, connection, pullGate) { rendererStopped }
+    val pull = rememberPullRefresh(origin, own, webView, connection, pullGate) { rendererStopped }
     refreshDone.call = { pull.view.isRefreshing = false }
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
@@ -510,7 +517,7 @@ private fun LoadError(modifier: Modifier, onLogOut: () -> Unit, onRetry: () -> U
 @SuppressLint("SetJavaScriptEnabled")
 private fun createWebView(
     context: Context,
-    origin: String,
+    account: Account,
     onMessage: (JSONObject) -> Unit,
     onHistoryChange: (Boolean) -> Unit,
     onPageStarting: () -> Unit,
@@ -520,6 +527,8 @@ private fun createWebView(
     onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
 ): WebView = WebView(context).apply {
+    WebProfiles.use(this, account)   // first of all, see there
+    val origin = account.origin
     // Without this, Compose gives the WebView WRAP_CONTENT, and the page sees a viewport of almost
     // no height: 100vh, dvh and the "100%" of fixed popups shrink to nearly nothing, so every
     // <dialog> (sort menu, questions, quest form) is cut down to a thin strip.

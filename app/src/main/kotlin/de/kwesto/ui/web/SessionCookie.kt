@@ -2,38 +2,49 @@ package de.kwesto.ui.web
 
 import android.content.Context
 import android.os.Build
-import android.webkit.CookieManager
 import android.webkit.WebSettings
 import de.kwesto.BuildConfig
 import de.kwesto.data.SESSION_COOKIE
 import de.kwesto.data.appAgentMark
+import de.kwesto.data.Account
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 /**
  * The login lives in one place only: the WebView's cookie store, as the server's own cookie
  * (HttpOnly, Secure). The native login puts it there; the page uses it like in a browser.
- * The app never keeps the password.
+ * The app never keeps the password. Each account has its own store (WebProfiles.kt), so two accounts on
+ * one server don't share a login. The main thread: Android wants it for a profile's store.
  */
 object SessionCookie {
-    private val cookies: CookieManager get() = CookieManager.getInstance()
+    suspend fun exists(account: Account): Boolean = header(account) != null
 
-    fun exists(origin: String): Boolean =
-        cookies.getCookie(origin).orEmpty().split(";").any {
-            val (name, value) = it.split("=", limit = 2).let { p -> p[0].trim() to p.getOrElse(1) { "" }.trim() }
-            name == SESSION_COOKIE && value.isNotEmpty()
-        }
+    private fun hasSession(cookies: String): Boolean = cookies.split(";").any {
+        val (name, value) = it.split("=", limit = 2).let { p -> p[0].trim() to p.getOrElse(1) { "" }.trim() }
+        name == SESSION_COOKIE && value.isNotEmpty()
+    }
 
-    /** [setCookie] is the server's whole Set-Cookie header (with Path, Max-Age, Secure, HttpOnly). */
-    suspend fun store(origin: String, setCookie: String) {
-        suspendCancellableCoroutine { done -> cookies.setCookie(origin, setCookie) { done.resume(Unit) } }
+    /**
+     * [setCookie] is the server's whole Set-Cookie header (with Path, Max-Age, Secure, HttpOnly).
+     * False: this WebView can't open the account's store (any more), nothing was stored.
+     */
+    suspend fun store(account: Account, setCookie: String): Boolean = withContext(Dispatchers.Main) {
+        val cookies = WebProfiles.cookies(account) ?: return@withContext false
+        suspendCancellableCoroutine { done -> cookies.setCookie(account.origin, setCookie) { done.resume(Unit) } }
         cookies.flush()   // written to disk now, not some time later: survives the app being closed
+        true
     }
 
     /** The cookies as a browser sends them ("name=value; …"), for the app's own calls as the player. Logged out: null. */
-    fun header(origin: String): String? = if (exists(origin)) cookies.getCookie(origin) else null
+    suspend fun header(account: Account): String? = withContext(Dispatchers.Main) {
+        WebProfiles.cookies(account)?.getCookie(account.origin)?.takeIf(::hasSession)
+    }
 
-    suspend fun clear(origin: String) = store(origin, "$SESSION_COOKIE=; Path=/; Max-Age=0")
+    suspend fun clear(account: Account) {
+        store(account, "$SESSION_COOKIE=; Path=/; Max-Age=0")
+    }
 }
 
 /**

@@ -39,7 +39,8 @@ GameActivity ──► AppViewModel ──► Screen.Login ──► LoginScreen
 
 The login is the server's own cookie (`kw_session`, HttpOnly, Secure). The native login gets it
 with `POST /api/login` and puts it into the WebView's cookie store; from then on the page uses it
-like in a browser. The app stores the server's address and the name, never the password.
+like in a browser. The app stores the server's address and the name, never the password. Several
+accounts: see "Several accounts" below.
 
 Native login and WebView send the same User-Agent (the WebView's, plus `KwestoAndroid/<version> (<model>)`, built by `appAgentMark()` in `data/KwestoServer.kt`),
 so the server lists them as one device in ⚙, named after the model ("Kwesto App · Pixel 8"; older servers: "Kwesto App · Android").
@@ -52,7 +53,12 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/AppViewModel.kt` | state of the app: starting, login (two steps), game; logging in and out | login flow |
 | `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
 | `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up, reminders | new native calls |
-| `…/data/Settings.kt` | what the app remembers (server, name), in DataStore | new settings |
+| `…/data/Settings.kt` | what the app remembers for this phone, whoever plays (list of accounts, app lock, icon), in DataStore; the active account's `AccountSettings` | new settings of the phone |
+| `…/data/AccountSettings.kt` | what it remembers for one account, one file each (reminders, waiting ticks and taps, backup folder, scheme) | new things that belong to an account |
+| `…/data/Accounts.kt`, `TakeOver.kt` | the list of accounts and its rules; the one account of an app before v0.9 moves into its own file | – |
+| `…/data/AccountPicture.kt` | the page's account picture, worked out from the name like its `account.js` | the server changes its pictures |
+| `…/ui/accounts/` | the account switcher, the picture and the animation while switching | – |
+| `…/ui/web/WebProfiles.kt` | each account's own storage in the WebView | – |
 | `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`), each with its shape (`SchemeShape`: standard, Rubin, Verlies, Arcade, Handheld, Siegel, Kohle) and fonts | look |
 | `…/data/Scheme.kt` | the scheme ids and the fallback (Glut) | look |
 | `…/ui/theme/Pixel.kt` | pixel parts: card (`pixelFrame`) and button drawn in the scheme's shape like the page's `html[data-theme]` rules, link, hero, eye; pixel art in four tones for Handheld (`toTones`, like `sprites.js`) | new pixel parts |
@@ -165,7 +171,8 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 
 | Message | When | The app … |
 |---|---|---|
-| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, forgets the account's things on the phone (reminders, waiting ticks, newest game day, the page's stored state), shows the native login. A login with another account (`accountId`: server and name) than the last one forgets them too, for a cookie that simply ran out before the start |
+| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, forgets the account's things on the phone (reminders, waiting ticks, newest game day, the page's stored state), shows the native login. The account stays in the switcher, which opens if there are others. Another name typed at that login takes its place |
+| `app-accounts` | ⚙ "App" → "Accounts" (server 0.15+) | opens the app's account switcher |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
 | `scheme` | the page shows or changes its color scheme (`html[data-theme]`, e.g. `glut`; also on older servers, nothing without the attribute) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
 | `download` | the page saves a file (the game export) | asks where to save it |
@@ -201,6 +208,17 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
+
+## Several accounts
+
+Up to 6 accounts (`ACCOUNTS_MAX`) on any mix of servers, also several on one server. One is active: the game, widgets, reminders, offline ticks and the backup are its. The others wait with everything they have; a waiting tick is sent when its account plays again (the server takes it up to 3 days later).
+
+- **On the phone:** `settings` holds what belongs to the phone and the list (`accounts`), `account-<id>` what belongs to one account. Ids are never given out twice. Whoever starts something for an account gets its `AccountSettings` once (`Settings.active()`) and keeps it to the end, so a job that is overtaken by a switch still writes to the right file. What it wants to show goes through `Reminding.ifActive`, which takes turns with `Reminding.switchTo`. Rows of the widgets and buttons of the notifications carry their account's id; a tap that comes after the switch does nothing.
+- **In the WebView:** a profile per account (`WebProfiles.kt`, androidx.webkit `MULTI_PROFILE`): own cookies, own page storage, own offline copy. Nothing is swapped or cleared when switching. The first account uses the default profile. A WebView without profiles: no `accounts` in the capabilities, so no row in ⚙, and there is one account as before. Profiles of removed accounts are emptied at once and deleted at the next start (one in use can't be deleted).
+- **The way there:** the app sends `"accounts": {"count", "max"}` in the capabilities; the page shows a row and sends `app-accounts`. The page never gets the other accounts' names or servers.
+- **Logging out** keeps the account in the list ("Log in again"), its waiting ticks go. Removing (long press) deletes everything of it on this phone; its login stays in the server's device list until it runs out.
+- **Update from before v0.9:** `takeOver()` copies the old values into `account-1`, writes the list last and deletes the old values at the next start. Interrupted, it starts again.
+- The app lock also covers the login as soon as there are other accounts behind it.
 
 ## Start screen
 
@@ -665,7 +683,7 @@ Once a day the app saves the game with its settings (`POST /api/export` with `"s
 - What the page gets in `capabilities`: `backup: {folder, last, problem}`. `folder` null = off, `last` = the game day of the newest file written.
 - A new game (dev-mode reset, an import: the server's `game` in the export answer changes, servers from v0.11) must not push the old game's backups out: before its first backup, the old auto files are renamed to `kwesto-<day>-earlier-game.json` (a second one that day `-earlier-game-2.json`), which the cleanup never touches. A folder app that can't rename: nothing is written, `problem: "failed"`. The last backup's `game` is kept in the settings with its folder (also after "off"): a folder whose game the app doesn't know but which already holds auto files counts as a new game too (`isNewGame`). No `game` (older server): as before.
 - A game whose clock runs ahead (`account.time_offset` ≠ 0 in the file, dev mode time travel) gets no backup, `problem: "test_time"`: its future days in the names would count as the newest and push the real ones out.
-- The folder belongs to the server and account name that chose it (`accountId`). A log out or a login that ran out only pauses it (no cookie, nothing happens); the same account's next login carries on, another account's login turns it off (`FolderBackups.onLogin`, before the cookie is stored). The files stay.
+- The folder belongs to the account that chose it. A log out or a login that ran out only pauses it (no cookie, nothing happens), the next login carries on. Only the active account is backed up; coming back to one makes today's backup if it is missing (`FolderBackups.onSwitch`). Another account can't choose the same folder: both would write the same file names. Removing the account turns it off, the files stay.
 - The export can be large: its own limit `EXPORT_MAX` (10 million characters: the server takes up to 5 MB on import, and in the JSON answer every quote of the file is escaped) instead of the 100 000 of all other answers. The answer is read into a text that grows as it comes and parsed only where it is used. The daily work waits 24 hours before its first run: choosing a folder makes the first backup itself.
 
 ## App lock (switch needs a server from v0.12)

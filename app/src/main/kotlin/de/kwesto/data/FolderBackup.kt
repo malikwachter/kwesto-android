@@ -15,8 +15,8 @@ import org.json.JSONObject
  *   `kwesto-<day>-earlier-game.json`, which the cleanup never touches. The game is known per folder: a
  *   folder whose last game the app doesn't know (newly chosen, or chosen again after "off") but which
  *   already holds auto files counts as another game too, so foreign backups are never pushed out.
- * - The folder belongs to the account that chose it (data/Settings.kt accountId). A login that ran out (or a log
- *   out) only pauses it; the same account logging in again carries on, another one switches it off.
+ * - The folder belongs to the account that chose it (data/AccountSettings.kt). A login that ran out (or a log
+ *   out) only pauses it until the next login; another account on this phone needs a folder of its own.
  * - A game whose clock runs ahead (dev mode time travel) gets no backup: its future days in the names
  *   would count as the newest and push the real ones out.
  */

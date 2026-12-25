@@ -101,8 +101,8 @@ object Notifications {
         )
     }
 
-    /** [calendar]: today's calendar, for the morning's calendar line (data/Calendar.kt). */
-    fun show(context: Context, reminder: Reminder, battle: AutoBattle?, calendar: CalendarDay? = null) {
+    /** [account]: whose reminder it is, for its buttons. [calendar]: today's calendar, for the morning's calendar line (data/Calendar.kt). */
+    fun show(context: Context, account: Int, reminder: Reminder, battle: AutoBattle?, calendar: CalendarDay? = null) {
         val kind = KINDS[reminder.kind] ?: return
         if (!allowed(context)) return
         createChannels(context)
@@ -113,7 +113,7 @@ object Notifications {
             .setStyle(NotificationCompat.BigTextStyle().bigText(texts.private))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(build(texts.public).build())   // locked: no quest titles, only numbers
-            .apply { buttons(context, reminder, tap).forEach(::addAction) }
+            .apply { buttons(context, account, reminder, tap).forEach(::addAction) }
             .apply { battle?.report?.takeIf { reminder.kind == "result" }?.let { setLargeIcon(reportPicture(context, it.picture)) } }
             .build()
         post(context, reminder, notification)
@@ -138,6 +138,9 @@ object Notifications {
     }
 
     fun cancel(context: Context, reminder: Reminder) = NotificationManagerCompat.from(context).cancel(reminder.key, 1)
+
+    /** Another account plays now: nothing of the last one stays in the status bar. */
+    fun cancelAll(context: Context) = NotificationManagerCompat.from(context).cancelAll()
 
     /** Android 16+ can highlight an ongoing notification in the status bar ("live update"). */
     val canPromote: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
@@ -226,7 +229,7 @@ object Notifications {
      * "Fight" or "Open" (both like tapping), and "Later" while it still makes sense (laterChoices).
      * "Done" asks to unlock the phone first: nobody else checks quests off on a locked phone.
      */
-    private fun buttons(context: Context, reminder: Reminder, tap: PendingIntent): List<NotificationCompat.Action> {
+    private fun buttons(context: Context, account: Int, reminder: Reminder, tap: PendingIntent): List<NotificationCompat.Action> {
         val code = reminder.key.hashCode()
         val main = when (reminderButton(reminder)) {
             ReminderButton.DONE -> NotificationCompat.Action.Builder(
@@ -234,7 +237,7 @@ object Notifications {
                 PendingIntent.getBroadcast(
                     context, code,
                     Intent(context, ReminderReceiver::class.java).setAction(ReminderReceiver.ACTION_DONE)
-                        .putExtra(EXTRA_REMINDER, reminderToJson(reminder)),
+                        .putExtra(EXTRA_REMINDER, reminderToJson(reminder)).putExtra(EXTRA_ACCOUNT, account),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             ).setAuthenticationRequired(true).build()
@@ -244,7 +247,7 @@ object Notifications {
         if (laterChoices(reminder, System.currentTimeMillis()).isEmpty()) return listOf(main)
         val later = PendingIntent.getActivity(
             context, code,
-            Intent(context, LaterActivity::class.java).putExtra(EXTRA_REMINDER, reminderToJson(reminder))
+            Intent(context, LaterActivity::class.java).putExtra(EXTRA_REMINDER, reminderToJson(reminder)).putExtra(EXTRA_ACCOUNT, account)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -265,4 +268,7 @@ object Notifications {
 
     /** The reminder a button is about, as text (data/Reminders.kt reminderToJson). */
     const val EXTRA_REMINDER = "de.kwesto.extra.REMINDER"
+
+    /** Whose reminder that is (an account's id). Missing: shown before the update to v0.9, so the first account's. */
+    const val EXTRA_ACCOUNT = "de.kwesto.extra.ACCOUNT"
 }

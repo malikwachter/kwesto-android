@@ -19,6 +19,8 @@ import androidx.lifecycle.lifecycleScope
 import de.kwesto.R
 import de.kwesto.data.Reminder
 import de.kwesto.data.laterChoices
+import de.kwesto.data.AccountSettings
+import de.kwesto.data.FIRST_ACCOUNT
 import de.kwesto.data.Settings
 import de.kwesto.data.reminderFromJson
 import de.kwesto.data.schemeOrDefault
@@ -44,17 +46,20 @@ class LaterActivity : ComponentActivity() {
         // The account's scheme, as the page last said it (like the sign-in); read first, so the
         // window doesn't flash in another look.
         lifecycleScope.launch {
+            val settings = Settings(applicationContext).active()
+            // The notification of an account that no longer plays (tapped right while switching).
+            if (settings.account?.id != intent.getIntExtra(Notifications.EXTRA_ACCOUNT, FIRST_ACCOUNT)) return@launch finish()
             val scheme = Settings(applicationContext).loadScheme()?.let(::schemeOrDefault)
             setContent {
                 KwestoTheme(scheme = scheme) {
-                    LaterDialog(choices, onPick = { minutes -> pick(reminder, minutes) }, onCancel = ::finish)
+                    LaterDialog(choices, onPick = { minutes -> pick(settings, reminder, minutes) }, onCancel = ::finish)
                 }
             }
         }
     }
 
-    private suspend fun pick(reminder: Reminder, minutes: Int) {
-        Reminding.putOff(applicationContext, reminder, minutes)
+    private suspend fun pick(settings: AccountSettings, reminder: Reminder, minutes: Int) {
+        Reminding.putOff(applicationContext, settings, reminder, minutes)
         Notifications.cancel(applicationContext, reminder)
         finish()
     }
