@@ -28,7 +28,7 @@ Log in to your own Kwesto server once, natively, and play the game as if it were
 - Logging out in ⚙ (or a login that ran out) brings you back to the native login
 - German and English; follows your game's colour scheme (the phone's dark or light mode before the first login)
 - Servers in your home network work too (Android 17 asks for the local network permission)
-- Small: one APK of about 1.5 MB, no trackers, no Google services, ready for F-Droid
+- Small: one APK of about 3 MB, no trackers, no Google services, ready for F-Droid
 
 ## Install
 
