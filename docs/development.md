@@ -444,7 +444,7 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
 - **Food** (`pet.food` = how many, `pet.feed` = can it eat now; servers from 0.14 on): while there is some, a small bowl
   stands beside the pet (`petBowl`, draft N1, decided 2026-12-24), grey while it can't eat, not on a pause day. A tap
   opens the quest page, where it is fed (draft A): food is rare, a tap by mistake must not use it up. Offline over the
-  day change a full pet is hungry again (`heroNow`), if its care allows it.
+  day change a full pet is hungry again (`heroNow`), if its care allows it (`pet.feed_care`, the percent it eats from; 75 if the server doesn't say).
 - **Wish** (`pet.wish` = `id`, `title`, `done`, or null; servers from 0.14 on): about twice a week the pet wishes for one of
   the day's quests. While it is open, a thought bubble with a paw stands at its ear (`petThinks`, `petThought`, draft W1,
   decided 2026-12-24), not while it sleeps, is lonely or on a pause day. Without the quest's title, which others could read
@@ -497,7 +497,7 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
   reads each of the three.
 - **⚙ "App" in the page** gets it as `stage`; a page that doesn't know the key leaves it out.
 - **The pet's bowl** (`stageBowlAt`, `bowlBitmap`) is a picture of its own in front of the pet, like the page's button:
-  "Feed", or grey with the reason ("full", "75 %", "lonely"). A tap opens the quest page, as in the widget "pet".
+  "Feed", or grey with the reason ("full", the care it needs like "75 %", "lonely"). A tap opens the quest page, as in the widget "pet".
 - **When the page's stage changes** (`stage.js`, `.stage…` in `style.css`, `st_…` in `sprites.js`), change it here too.
 - **When a pet or boss is new or redrawn** (`creatures.js`): `ui/theme/Creatures.kt`; the closed eyes (`blink`, `babyBlink`) are
   drawn here, the page works out its own (`closeEyes()`). A boss also needs `BOSS_IMAGES`, `BOSS_NAMES` and its name in both `strings.xml`.

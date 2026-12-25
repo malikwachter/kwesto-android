@@ -124,6 +124,10 @@ class StageWidgetTest {
         assertEquals(FEED_NOW, stageNow(kept(pet = fed(1, "fed")), 13 * hour)!!.pet?.feed)
         assertEquals(FEED_CARE, stageNow(kept(pet = fed(1, "fed", care = 60)), 13 * hour)!!.pet?.feed)
         assertEquals(FEED_LONELY, stageNow(kept(pet = fed(1, "lonely")), 13 * hour)!!.pet?.feed)
+        // The server says from which care on it eats (from 0.14 on), before that it is 75.
+        assertEquals(75, stage.pet?.feedCare)
+        val lower = stageNow(kept(pet = fed(1, "fed", care = 60).replace("\"food\"", "\"feed_care\": 50, \"food\"")), 13 * hour)!!.pet
+        assertEquals(50 to FEED_NOW, lower?.feedCare to lower?.feed)
         val with = draw(stage)
         val without = draw(stage.copy(pet = stage.pet!!.copy(food = 0)))
         assertTrue((4 until 32).any { x -> with[x, 140] != without[x, 140] })                      // the fir is gone

@@ -17,7 +17,11 @@ enum class PetMood(
 /** How long the pet stays pleased after the hero gained XP, mostly by a finished quest. */
 const val PET_PLEASED_MS = 30 * MINUTE_MS
 
-/** The pet's night, here and in the widget "Pet & boss": the hours of PET_NIGHT in the page's stage.js, on the phone's own clock. */
+/**
+ * The pet's night, here and in the widget "Pet & boss": the hours of PET_NIGHT in the page's stage.js. On the phone's own clock, so it
+ * needs no server for it. The page goes by the account's clock: while travelling, or without a time zone in the account, the
+ * two can fall asleep at different times. Only pictures, so left like that (decided 2026-12-25).
+ */
 val PET_SLEEP: LocalTime = LocalTime.of(22, 0)
 val PET_WAKE: LocalTime = LocalTime.of(6, 0)
 

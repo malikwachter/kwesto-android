@@ -13,13 +13,13 @@ import org.json.JSONObject
  * 0.14 on): [PET_LONELY], [PET_OVERJOYED] or null; [until] = the last game day of the joy. A lonely pet is
  * [sad] too, for apps that know only that. [care] (0 to 100) and [birthday], also from 0.14 on, are for the
  * widget "Pet & boss" (data/StageWidget.kt). [food]: bowls in the bag, [feed]: can it eat one now ([FEED_NOW]) or
- * what is in the way; also from 0.14 on, null before. [age]: what you have seen it as, never worked out from [level].
- * [wish]: the quest it wishes for today, null on most days.
+ * what is in the way; also from 0.14 on, null before. [feedCare]: the care it eats from. [age]: what you have seen it
+ * as, never worked out from [level]. [wish]: the quest it wishes for today, null on most days.
  */
 data class HeroPet(
     val species: String, val name: String?, val level: Int, val sad: Boolean, val mood: String? = null, val until: String? = null,
     val care: Int? = null, val birthday: Boolean = false, val food: Int = 0, val feed: String? = null,
-    val age: PetAge = PetAge.GROWN, val wish: PetWish? = null,
+    val feedCare: Int = FEED_FROM_CARE, val age: PetAge = PetAge.GROWN, val wish: PetWish? = null,
 )
 
 /** One of today's quests, picked by the server on some mornings; [done] = it came true. */
@@ -37,7 +37,7 @@ const val FEED_FED = "fed"
 const val FEED_CARE = "care"
 const val FEED_LONELY = "lonely"
 
-/** From this much care (percent) on the pet eats (FEED_CARE in the server's knobs.py). */
+/** From this much care (percent) on the pet eats, if the server doesn't say it itself (`feed_care`, from 0.14 on). */
 const val FEED_FROM_CARE = 75
 
 /**
@@ -75,6 +75,7 @@ internal fun parseHero(h: JSONObject): HeroCard = HeroCard(
             birthday = it.optBoolean("birthday", false),
             food = it.optInt("food", 0),
             feed = if (it.isNull("feed")) null else it.optString("feed").ifEmpty { null },
+            feedCare = it.optInt("feed_care", FEED_FROM_CARE),
             age = PetAge.entries.firstOrNull { age -> age.name.equals(it.optString("age"), ignoreCase = true) } ?: PetAge.GROWN,
             wish = it.optJSONObject("wish")?.let { w -> PetWish(w.optLong("id"), w.optString("title"), w.optBoolean("done")) },
         )
@@ -94,7 +95,7 @@ fun heroNow(kept: KeptReminders, now: Long): HeroCard? {
     val today = gameDayAt(clock, now) ?: return hero
     if (pet.until?.let { today > it } == true) pet = pet.copy(mood = null, until = null)   // ISO dates sort like days
     if (today != clock?.day) pet = pet.copy(wish = null)
-    if (pet.feed == FEED_FED && today != clock?.day) pet = pet.copy(feed = if ((pet.care ?: 0) >= FEED_FROM_CARE) FEED_NOW else FEED_CARE)
+    if (pet.feed == FEED_FED && today != clock?.day) pet = pet.copy(feed = if ((pet.care ?: 0) >= pet.feedCare) FEED_NOW else FEED_CARE)
     return hero.copy(pet = pet)
 }
 

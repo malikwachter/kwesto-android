@@ -40,7 +40,6 @@ import de.kwesto.AppCapabilities
 import de.kwesto.R
 import de.kwesto.data.FEED_CARE
 import de.kwesto.data.FEED_FED
-import de.kwesto.data.FEED_FROM_CARE
 import de.kwesto.data.FEED_LONELY
 import de.kwesto.data.FEED_NOW
 import de.kwesto.data.HeroPet
@@ -214,7 +213,7 @@ private fun feedLabel(context: Context, pet: HeroPet): String = when (pet.feed) 
     FEED_NOW -> context.getString(R.string.feed_now)
     FEED_FED -> context.getString(R.string.feed_fed)
     FEED_LONELY -> context.getString(R.string.feed_lonely)
-    FEED_CARE -> "$FEED_FROM_CARE %"
+    FEED_CARE -> "${pet.feedCare} %"
     else -> "…"   // a newer server's reason
 }
 
