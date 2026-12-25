@@ -212,11 +212,11 @@ class StageWidgetTest {
         val zone = ZoneId.of("Europe/Berlin")
         fun at(time: String) = LocalDateTime.parse("2026-12-24T$time").atZone(zone).toInstant().toEpochMilli()
         assertEquals(
-            listOf(false, true, true, true, false), listOf("21:59", "22:00", "00:30", "05:59", "06:00").map { stageNight(at(it), zone) },
+            listOf(false, true, true, true, false), listOf("21:59", "22:00", "00:30", "05:59", "06:00").map { petNight(at(it), zone) },
         )
-        assertEquals(at("22:00"), stageChangesAt(at("06:00"), zone))
-        assertEquals(at("06:00") + DAY_MS, stageChangesAt(at("22:00"), zone))
-        assertEquals(at("06:00"), stageChangesAt(at("00:30"), zone))
+        assertEquals(at("22:00"), petSleepChangesAt(at("06:00"), zone))
+        assertEquals(at("06:00") + DAY_MS, petSleepChangesAt(at("22:00"), zone))
+        assertEquals(at("06:00"), petSleepChangesAt(at("00:30"), zone))
 
         assertTrue(stageNow(kept(), 23 * hour, ZoneId.of("UTC"))!!.night)
         assertFalse(stageNow(kept(), 12 * hour, ZoneId.of("UTC"))!!.night)

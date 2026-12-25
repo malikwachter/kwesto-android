@@ -26,10 +26,10 @@ class PetWidgetTest {
 
     @Test
     fun theMoodFollowsTheClock() {
-        assertEquals(PetMood.HAPPY, mood("07:00"))
+        assertEquals(PetMood.HAPPY, mood("06:00"))
         assertEquals(PetMood.HAPPY, mood("21:59"))
         assertEquals(PetMood.ASLEEP, mood("22:00"))
-        assertEquals(PetMood.ASLEEP, mood("06:59"))
+        assertEquals(PetMood.ASLEEP, mood("05:59"))
     }
 
     @Test
@@ -56,8 +56,8 @@ class PetWidgetTest {
     fun theNextChange() {
         assertEquals(at("22:00"), petChangesAt(0, at("12:00"), zone))
         assertEquals(at("12:30"), petChangesAt(at("12:30"), at("12:00"), zone))
-        assertEquals(at("07:00"), petChangesAt(0, at("03:00"), zone))
-        assertEquals(at("07:00") + DAY_MS, petChangesAt(0, at("22:00"), zone))
+        assertEquals(at("06:00"), petChangesAt(0, at("03:00"), zone))
+        assertEquals(at("06:00") + DAY_MS, petChangesAt(0, at("22:00"), zone))
     }
 
     @Test

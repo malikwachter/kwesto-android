@@ -1,8 +1,6 @@
 package de.kwesto.data
 
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -67,22 +65,9 @@ fun stageNow(kept: KeptReminders, now: Long, zone: ZoneId = ZoneId.systemDefault
         asleep = pausedNow(kept, now),
         egg = hero.pet == null && hero.egg == true,
         firstDay = answer.firstDay == true,
-        night = stageNight(now, zone),
+        night = petNight(now, zone),
     )
 }
-
-/**
- * The pet's night on the stage, the hours of PET_NIGHT in stage.js, on the phone's own clock. The widget "pet" is older and
- * lets it sleep an hour longer.
- */
-val STAGE_SLEEP: LocalTime = LocalTime.of(22, 0)
-val STAGE_WAKE: LocalTime = LocalTime.of(6, 0)
-
-fun stageNight(now: Long, zone: ZoneId): Boolean =
-    Instant.ofEpochMilli(now).atZone(zone).toLocalTime().let { it >= STAGE_SLEEP || it < STAGE_WAKE }
-
-/** When the pet goes to sleep or wakes up next. */
-fun stageChangesAt(now: Long, zone: ZoneId): Long = nextClock(listOf(STAGE_SLEEP, STAGE_WAKE), now, zone)
 
 /** At night it lies under its blanket; on a pause day it sleeps without one, as on the page. */
 fun stageInBed(stage: StageView): Boolean = stage.night && !stage.asleep && stageMood(stage) == PetMood.ASLEEP

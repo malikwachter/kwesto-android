@@ -431,8 +431,8 @@ The pet alone on a small meadow (`widget/PetWidget.kt`, rules in `data/PetWidget
   from the level: the pet grows in a short scene on the quest page, and the server changes `age` only then. Without the
   value, or with one the app doesn't know, it is grown. A baby is drawn with the same pixels, so it is smaller.
 - **Mood** (`petMood`), the first that fits: lonely (the server's `mood`), sad (its `sad`, which is true for a
-  lonely pet too), pleased for 30 minutes after the hero gained XP, asleep from 22:00 to 7:00 on the phone's
-  clock, overjoyed (`mood`), else happy. Overjoyed ends after its last day (`until`) also offline (`heroNow`);
+  lonely pet too), pleased for 30 minutes after the hero gained XP, asleep from 22:00 to 6:00 on the phone's
+  clock under a blanket (as in "Pet & boss", see there), overjoyed (`mood`), else happy. Overjoyed ends after its last day (`until`) also offline (`heroNow`);
   lonely has no end the app could know. Looks like on the page's stage: closed eyes under a rain cloud on the
   grey meadow, beaming with two hearts. A server before 0.14 sends no `mood`: as before. XP gained = more than in the
   last answer (`xpRose`, `Settings.savePetPleased`): a finished quest, wherever it was ticked, but also a boss
@@ -480,7 +480,7 @@ The stage of the quest page, pixel for pixel (`widget/StageWidget.kt`, rules in 
 - **No alarm of its own:** the boss's countdown wakes the phone only for the widget "Boss & Begegnung"
   (`nextAlarm(…, countdown)`).
 - **At night** (22:00 to 6:00 as `PET_NIGHT` on the page, but on the phone's own clock) the pet sleeps under a blanket
-  (`stageInBed`, `blanketRows`), an overjoyed one too, without its hearts. A lonely or sad one stays awake, so its trouble is
+  (`petNight`, `stageInBed`, `blanketRows`), an overjoyed one too, without its hearts. A lonely or sad one stays awake, so its trouble is
   seen, and the boss never sleeps then. `bedLift` lays it so high that the blanket ends below its face. `StageNightWorker`
   (WorkManager, asks no server, may be some minutes late) draws again at both times. It doesn't breathe as on the page:
   that would turn pictures over all night.

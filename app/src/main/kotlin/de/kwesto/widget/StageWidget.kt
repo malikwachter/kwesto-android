@@ -53,12 +53,12 @@ import de.kwesto.data.Settings
 import de.kwesto.data.StageLayout
 import de.kwesto.data.StageView
 import de.kwesto.data.petMotion
+import de.kwesto.data.petSleepChangesAt
 import de.kwesto.data.petSprite
 import de.kwesto.data.petThinks
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.stageBorder
 import de.kwesto.data.stageBowlAt
-import de.kwesto.data.stageChangesAt
 import de.kwesto.data.stageInBed
 import de.kwesto.data.stageLayout
 import de.kwesto.data.stageMood
@@ -123,7 +123,7 @@ class StageWidget : GlanceAppWidget() {
             val now = System.currentTimeMillis()
             // As in the widget "pet": a few minutes late is fine, so no alarm.
             val request = OneTimeWorkRequestBuilder<StageNightWorker>()
-                .setInitialDelay(stageChangesAt(now, ZoneId.systemDefault()) - now + 1_000, TimeUnit.MILLISECONDS).build()
+                .setInitialDelay(petSleepChangesAt(now, ZoneId.systemDefault()) - now + 1_000, TimeUnit.MILLISECONDS).build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
         }
 

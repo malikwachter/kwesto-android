@@ -37,9 +37,7 @@ private const val STEP = 2
 /** How far a pet [columns] wide stands from the picture's left edge: in its middle. */
 fun petMargin(columns: Int): Int = (PET_WIDE - columns) / 2
 
-/**
- * The pet's blanket at night on its stage (blanket() in sprites.js), for a pet [columns] wide: one pixel wider on both sides.
- */
+/** The pet's blanket at night (blanket() in sprites.js), for a pet [columns] wide: one pixel wider on both sides. */
 fun blanketRows(columns: Int): List<String> =
     listOf(".." to '7', ".7" to '5', "7" to '5', "7" to '8', "7" to '6', "7" to '7').map { (edge, fill) ->
         edge + fill.toString().repeat(columns + 2 - 2 * edge.length) + edge.reversed()

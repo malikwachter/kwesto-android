@@ -17,9 +17,9 @@ enum class PetMood(
 /** How long the pet stays pleased after the hero gained XP, mostly by a finished quest. */
 const val PET_PLEASED_MS = 30 * MINUTE_MS
 
-/** The pet's night, on the phone's own clock. */
+/** The pet's night, here and in the widget "Pet & boss": the hours of PET_NIGHT in the page's stage.js, on the phone's own clock. */
 val PET_SLEEP: LocalTime = LocalTime.of(22, 0)
-val PET_WAKE: LocalTime = LocalTime.of(7, 0)
+val PET_WAKE: LocalTime = LocalTime.of(6, 0)
 
 /**
  * Lonely and sad win over everything (like in the game), and new XP late in the evening wakes the pet for a
@@ -37,16 +37,16 @@ fun petMood(pet: HeroPet?, pleasedUntil: Long, now: Long, zone: ZoneId): PetMood
     else -> PetMood.HAPPY
 }
 
-/** Night on the meadow: stars instead of clouds, whatever the mood. */
+/** Is it night? On the meadow with stars instead of clouds, whatever the mood. */
 fun petNight(now: Long, zone: ZoneId): Boolean =
     Instant.ofEpochMilli(now).atZone(zone).toLocalTime().let { it >= PET_SLEEP || it < PET_WAKE }
 
 /** When the picture changes by itself next: evening, morning, or the end of being pleased. */
 fun petChangesAt(pleasedUntil: Long, now: Long, zone: ZoneId): Long =
-    listOfNotNull(nextClock(listOf(PET_SLEEP, PET_WAKE), now, zone), pleasedUntil.takeIf { it > now && it <= now + PET_PLEASED_MS }).min()
+    listOfNotNull(petSleepChangesAt(now, zone), pleasedUntil.takeIf { it > now && it <= now + PET_PLEASED_MS }).min()
 
-/** When the phone's clock shows one of [times] next. */
-internal fun nextClock(times: List<LocalTime>, now: Long, zone: ZoneId): Long = times.minOf { time ->
+/** When the pet falls asleep or wakes up next. */
+fun petSleepChangesAt(now: Long, zone: ZoneId): Long = listOf(PET_SLEEP, PET_WAKE).minOf { time ->
     val at = Instant.ofEpochMilli(now).atZone(zone).with(time)
     (if (at.toInstant().toEpochMilli() > now) at else at.plusDays(1)).toInstant().toEpochMilli()
 }
