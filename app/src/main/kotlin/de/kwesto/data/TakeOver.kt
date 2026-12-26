@@ -21,6 +21,9 @@ private val MOVES = setOf(
 private const val SCHEME = "scheme"
 private const val ACCOUNT = "account"
 
+/** Only deleted: the account itself is in the list now, and whose backup folder it was says the file it moved to. */
+private val GOES = MOVES + ACCOUNT + "backup_account"
+
 /**
  * The first start after an update from before v0.9: the one account's values go into its own file, then the
  * list of accounts is written, last of all. Interrupted in between there is no list, and it simply starts
@@ -30,8 +33,8 @@ private const val ACCOUNT = "account"
 internal suspend fun takeOver(phone: DataStore<Preferences>, account: (Int) -> DataStore<Preferences>) {
     val before = phone.data.first()
     if (before[ACCOUNTS_KEY] != null) {
-        if (before.asMap().keys.any { it.name in MOVES || it.name == ACCOUNT }) {
-            phone.edit { prefs -> prefs.asMap().keys.filter { it.name in MOVES || it.name == ACCOUNT }.forEach { prefs.remove(it) } }
+        if (before.asMap().keys.any { it.name in GOES }) {
+            phone.edit { prefs -> prefs.asMap().keys.filter { it.name in GOES }.forEach { prefs.remove(it) } }
         }
         return
     }

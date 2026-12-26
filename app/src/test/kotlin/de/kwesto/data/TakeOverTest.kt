@@ -97,6 +97,8 @@ class TakeOverTest {
         takeOver()
         assertNull(phone.now()[text("reminders")])
         assertNull(phone.now()[text("check_queue")])
+        assertNull(phone.now()[text("account")])
+        assertNull(phone.now()[text("backup_account")])   // server and name: nothing reads it any more
         assertEquals("https://kwesto.example.org", phone.now()[text("server")])
         assertEquals(true, phone.now()[booleanPreferencesKey("icon_follows_scheme")])
         assertEquals(moved, first.now())   // not copied a second time

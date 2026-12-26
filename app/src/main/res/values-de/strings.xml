@@ -413,7 +413,10 @@
     <string name="project_no_deadline">ohne Frist</string>
     <string name="project_due_today">heute fällig</string>
     <string name="project_on_track">im Plan</string>
-    <string name="project_done_of">%1$d von %2$d Aufgaben erledigt</string>
+    <plurals name="project_done_of">
+        <item quantity="one">%1$d von %2$d Aufgabe erledigt</item>
+        <item quantity="other">%1$d von %2$d Aufgaben erledigt</item>
+    </plurals>
     <plurals name="project_days_left">
         <item quantity="one">noch %1$d Tag</item>
         <item quantity="other">noch %1$d Tage</item>

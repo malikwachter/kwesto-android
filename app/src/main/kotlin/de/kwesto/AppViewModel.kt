@@ -423,9 +423,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val before = settings.accounts()
         val replaces = loginFor ?: before.list.firstOrNull()?.id.takeIf { !WebProfiles.supported }
         val planned = before.loggedIn(origin, name, replaces) ?: return fail(tooMany())
+        val account = planned.current ?: return
+        // Asked before anything is removed. The new login itself is stored after that: it may get the very
+        // storage that is emptied for it.
+        if (WebProfiles.cookies(account) == null) return fail(Message(R.string.accounts_unsupported))
         val gone = before.list.filter { old -> planned.byId(old.id) == null }
         gone.forEach { removeThings(it) }
-        val account = planned.current ?: return
         if (!SessionCookie.store(account, cookie)) return fail(Message(R.string.accounts_unsupported))
         freshLogins += account.id
         if (before.active != account.id) {
@@ -531,6 +534,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 settings.editAccounts { it.without(account.id) }
             }
+            AppCapabilities.accountsChanged()
             val left = settings.accounts().list.size
             _login.update { if (it.account == account.id) LoginState(others = left) else it.copy(others = maxOf(0, left - (if (it.account != null) 1 else 0))) }
             _switcher.value = if (left > 0) switcherNow(loggedOut = false) else null

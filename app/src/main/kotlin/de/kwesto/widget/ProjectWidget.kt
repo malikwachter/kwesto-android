@@ -85,7 +85,6 @@ class ProjectWidget : GlanceAppWidget() {
         val firstKept = settings.loadReminders()
         val firstScheme = settings.loadScheme()
         val loggedOut = loggedOut(context)
-        val account = settings.active().account?.id ?: 0
         val widget = GlanceAppWidgetManager(context).getAppWidgetId(id)
         provideContent {
             val kept by remember { settings.remindersFlow() }.collectAsState(firstKept)
@@ -93,7 +92,8 @@ class ProjectWidget : GlanceAppWidget() {
             val striking by strikes.collectAsState()
             val c = SchemeColors.getValue(schemeOrDefault(scheme))
             val projects = kept.answer?.projects
-            val chosen = chosen(currentState(), account)
+            // The answer's own account, not the active one: after a switch both change in the same moment.
+            val chosen = chosen(currentState(), kept.account)
             val item = projects?.firstOrNull { it.id == chosen }
             val choose = actionStartActivity(chooseIntent(context, widget))
             Frame(c) {
@@ -226,7 +226,7 @@ private fun ProjectWall(p: ProjectShown, width: Float, c: KwestoColors) {
     val dp = LocalContext.current.resources.displayMetrics.density
     val pixels = (width * dp).toInt()
     val wall = wallOf(p, pixels - 2 * wallFrame(dp), dp)
-    val say = LocalContext.current.getString(R.string.project_done_of, p.item.done, p.item.total)
+    val say = LocalContext.current.resources.getQuantityString(R.plurals.project_done_of, p.item.total, p.item.done, p.item.total)
     if (wall == null) {
         Box(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp)) { Bar(null, p.item.done, p.item.total, c.green, c, say = say) }
     } else {

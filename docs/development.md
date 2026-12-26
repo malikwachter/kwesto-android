@@ -150,6 +150,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/Phase.kt` | rest or boost time: reading `phase`, the days left | – |
 | `…/data/Calendar.kt` | today's calendar: reading `calendar`, what the morning notification names | which calendar words show |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
+| `…/share/TextShare.kt` | text from the page (a project's tasks) into Android's share sheet | – |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |

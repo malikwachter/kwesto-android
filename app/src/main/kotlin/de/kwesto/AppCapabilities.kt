@@ -52,12 +52,15 @@ object AppCapabilities {
 
     private val _widgetsChanged = MutableStateFlow(0L)
 
-    /** A new value whenever a widget was placed or removed (the widgets' receivers set it). */
+    /** A new value whenever a widget was placed or removed (the widgets' receivers set it), or an account. */
     val widgetsChanged: StateFlow<Long> = _widgetsChanged
 
     fun widgetsChanged() {
         _widgetsChanged.value = System.nanoTime()
     }
+
+    /** An account was removed while the game stays open: the page tells their number in ⚙. */
+    fun accountsChanged() = widgetsChanged()
 
     suspend fun current(context: Context): Capabilities {
         // Below Android 8 the launcher can't pin a widget for an app; minSdk is 26, so the launcher alone decides.
