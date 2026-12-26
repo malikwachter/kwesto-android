@@ -12,11 +12,13 @@ import org.json.JSONObject
  * [days]: the streak as the server keeps it. [done] of [needed] quests make the day count ([met]); [needed] 0 = nothing
  * is due. Today joins [days] in the battle. [counted]: nothing is added any more: the battle was fought early (won or
  * lost), it is a pause day, or a new game's trial day.
+ * [closed]: the player closed the day, its battle is still to come: no quest can be made up for any more.
  */
-data class StreakCard(val days: Int, val done: Int, val needed: Int, val met: Boolean, val counted: Boolean)
+data class StreakCard(val days: Int, val done: Int, val needed: Int, val met: Boolean, val counted: Boolean, val closed: Boolean = false)
 
 internal fun parseStreak(s: JSONObject?): StreakCard? = s?.let {
-    StreakCard(it.optInt("days", 0), it.optInt("done", 0), it.optInt("needed", 0), it.optBoolean("met", false), it.optBoolean("counted", false))
+    StreakCard(it.optInt("days", 0), it.optInt("done", 0), it.optInt("needed", 0), it.optBoolean("met", false), it.optBoolean("counted", false),
+        it.optBoolean("closed", false))
 }
 
 /** The flame burns ([COUNTS], [PAUSED], [FREE] = nothing is due) or is grey: today has to count first ([OPEN]), or there is only the number ([UNKNOWN]). */
@@ -44,7 +46,8 @@ fun streakNow(kept: KeptReminders, now: Long): StreakShown? {
         pausedNow(kept, now) -> StreakShown(days, StreakState.PAUSED)
         s.met && days > 0 -> StreakShown(days, StreakState.COUNTS, s.needed, s.needed)
         // Lost in the battle, or a new game's trial day: whatever is done now, today adds nothing.
-        s.counted && (s.needed > 0 || days == 0) -> StreakShown(days, StreakState.UNKNOWN)
+        // The same once the day was closed without enough: only a win still counts it.
+        s.closed || s.counted && (s.needed > 0 || days == 0) -> StreakShown(days, StreakState.UNKNOWN)
         // Also once such a day was closed in the evening.
         s.needed <= 0 -> StreakShown(days, StreakState.FREE)
         else -> StreakShown(days, StreakState.OPEN, s.done.coerceIn(0, s.needed), s.needed)

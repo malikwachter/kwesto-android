@@ -575,8 +575,9 @@ A flame, the days and one brick for each quest today needs (`widget/StreakWidget
 draft T3, decided 2026-12-26). From 140 dp on with words. A tap opens the quest page.
 
 - **Its values:** while one is placed, `Reminding` adds `streak=1`; the server adds `streak` (`days`, `done`, `needed`,
-  `met`, `counted`). Shown is `days`, plus 1 if `met` and not `counted`: today joins the streak in the battle.
+  `met`, `counted`, `closed`). Shown is `days`, plus 1 if `met` and not `counted`: today joins the streak in the battle.
   `met` is the server's word, never worked out from `done` and `needed`: a win counts below the share, a death never.
+  `closed` without `met`: the day was closed without enough, no tick helps any more. Then only the number, grey.
 - **The flame** burns when today counts, on a pause day and when nothing is due; else it is grey. More than 6 quests
   (`STREAK_BRICKS_MAX`): only the words count them.
 - **After the day change** without an answer only the number is left, grey: what the battle did only the server knows.

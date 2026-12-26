@@ -44,6 +44,16 @@ class StreakWidgetTest {
         assertEquals(StreakShown(0, StreakState.UNKNOWN), shown(0, 3, 3, met = true, counted = true))   // the trial day
     }
 
+    /** Closed without enough quests, the battle still to come: no tick helps any more, so nothing is "missing". */
+    @Test
+    fun aClosedDayAsksForNothing() {
+        fun closed(done: Int, met: Boolean, now: Long = 0) =
+            streakNow(kept("""{"days": 22, "done": $done, "needed": 2, "met": $met, "counted": false, "closed": true}"""), now)
+        assertEquals(StreakShown(22, StreakState.UNKNOWN), closed(1, met = false))
+        assertEquals(StreakShown(23, StreakState.COUNTS, 2, 2), closed(2, met = true))
+        assertEquals(StreakShown(22, StreakState.OPEN, 1, 2), shown(22, 1, 2))   // a server that doesn't say it
+    }
+
     @Test
     fun offlineAfterTheDayChangeOnlyTheNumberIsLeft() {
         assertEquals(StreakShown(23, StreakState.UNKNOWN), shown(22, 3, 3, met = true, now = 3 * hour))
