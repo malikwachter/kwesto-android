@@ -19,7 +19,7 @@ import java.net.InetSocketAddress
 class KwestoServerTest {
     private lateinit var http: HttpServer
     private lateinit var origin: String
-    private val server = KwestoServer("Test KwestoAndroid/dev")
+    private val server = KwestoServer("Test KwestoAndroid/dev", log = {})
 
     /** What the stand-in answers per path: status, body, and a Set-Cookie header or null. */
     private val answers = mutableMapOf<String, Triple<Int, String, String?>>()
@@ -154,6 +154,49 @@ class KwestoServerTest {
         assertEquals(ReminderFetch.Failed, server.reminders(origin, "kw_session=x"))
         answers["/api/widget"] = Triple(401, "<html>Unauthorized</html>", null)
         assertEquals(ReminderFetch.Failed, server.reminders(origin, "kw_session=x"))
+    }
+
+    /** While Kwesto restarts, the proxy in front of it answers: nothing may get lost or count as done. */
+    @Test
+    fun aProxysAnswerIsNoAnswer() = runBlocking {
+        val login = "kw_session=x"
+        val tick = QueuedCheck(7, "2026-12-26")
+        val tap = QueuedTap(7, "2026-12-26", "id-1")
+        val page = "<html>Bad Gateway</html>"
+        for (status in listOf(502, 503, 504, 404, 200)) {
+            val paths = listOf("quests/7/check", "quests/7/tap", "logout", "badges/seen", "login", "signup")
+            for (path in paths) answers["/api/$path"] = Triple(status, page, null)
+            assertEquals("$status", CheckOff.OFFLINE, server.checkOff(origin, login, 7, "2026-12-26").result)
+            assertEquals("$status", TapResult.OFFLINE, server.tap(origin, login, 7).result)
+            assertEquals("$status", QueueSend.NoServer, server.queuedCheck(origin, login, tick))
+            assertEquals("$status", QueueSend.NoServer, server.queuedTap(origin, login, tap))
+            assertFalse("$status", server.logout(origin, login))
+            assertFalse("$status", server.badgesSeen(origin, login, 1))
+            val gone = Unreachability.Other("HTTP $status")
+            assertEquals(LoginResult.Unreachable(gone), server.login(origin, "hero", "secret123"))
+            assertEquals(SignupResult.Unreachable(gone), server.signup(origin, "newhero", "secret123"))
+        }
+        answers["/api/export"] = Triple(502, page, null)
+        assertEquals(ExportFetch.NoAnswer, server.export(origin, login))
+    }
+
+    @Test
+    fun kwestosOwnNoIsStillANo() = runBlocking {
+        val login = "kw_session=x"
+        assertEquals(CheckOff.FAILED, server.checkOff(origin, login, 7, "2026-12-26").result)   // 404 error.not_found
+        assertEquals(TapResult.FAILED, server.tap(origin, login, 7).result)
+        answers["/api/quests/7/check"] = Triple(500, error("error.internal"), null)
+        assertEquals(CheckOff.FAILED, server.checkOff(origin, login, 7, "2026-12-26").result)
+        answers["/api/export"] = Triple(500, error("error.internal"), null)
+        assertEquals(ExportFetch.Failed, server.export(origin, login))
+    }
+
+    @Test
+    fun aRestartingServerIsNotAWrongAddress() = runBlocking {
+        answers["/api/logged-in"] = Triple(502, "<html>Bad Gateway</html>", null)
+        assertEquals(CheckResult.Unreachable(Unreachability.Other("HTTP 502")), server.check(origin))
+        answers["/api/logged-in"] = Triple(404, "<html>Not Found</html>", null)
+        assertEquals(CheckResult.NotKwesto, server.check(origin))
     }
 
     @Test

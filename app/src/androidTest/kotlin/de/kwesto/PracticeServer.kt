@@ -24,6 +24,9 @@ class PracticeServer : AutoCloseable {
     /** The server is off: every call breaks without an answer, the address stays the same. */
     @Volatile var down = false
 
+    /** Only the proxy in front of it answers, as while Kwesto restarts: this status with an error page, for every call. */
+    @Volatile var proxy: Int? = null
+
     /** The game it runs (`game` in `/api/widget`). Ticks and taps that waited for another one are refused. */
     @Volatile var game: String? = null
 
@@ -83,7 +86,9 @@ class PracticeServer : AutoCloseable {
         val loggedIn = who != null
         if (who != null) players += "$who ${path.substringBefore("?")}"
         val route = "$method ${path.substringBefore("?")}"
+        val gone = proxy
         when {
+            gone != null -> send(client, gone, "<!doctype html><h1>$gone $PROXY_PAGE</h1>", type = "text/html")
             route == "GET /" -> send(client, 200, PAGE.replace(WHO, "playing: ${who ?: "nobody"}"), type = "text/html; charset=utf-8")
             route == "GET /api/logged-in" ->
                 send(client, 200, """{"logged_in": $loggedIn, "version": "0.13.0", "legal": [], "signup": false}""")
@@ -195,6 +200,8 @@ class PracticeServer : AutoCloseable {
         const val FIGHT_ON = "Fight begins"
         const val FIGHT_OFF = "Fight over"
         const val STORE = "Store answers"
+        const val SAVE = "Save something"
+        const val PROXY_PAGE = "Practice proxy"
         const val LOG_OUT = "Leave account"
         const val OPEN_FORM = "New entry"
         const val STORED = "stored answers: yes"
@@ -225,6 +232,7 @@ class PracticeServer : AutoCloseable {
               <button onclick="tell({type: 'battle', on: false})">$FIGHT_OFF</button>
               <button onclick="openForm()">$OPEN_FORM</button>
               <button onclick="store()">$STORE</button>
+              <button onclick="fetch('/api/practice-key', { method: 'POST', body: '{}' })">$SAVE</button>
               <button onclick="document.getElementById('login').hidden = false">$LOG_OUT</button>
               <p id="stored">stored answers: ?</p>
               <p id="topic" hidden>$TOPIC</p>

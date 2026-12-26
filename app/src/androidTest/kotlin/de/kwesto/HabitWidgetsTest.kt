@@ -105,6 +105,22 @@ class HabitWidgetsTest : WidgetHostTest() {
     }
 
     @Test
+    fun aTapWaitsWhileOnlyTheProxyAnswers() {
+        start()
+        val widget = placeChosen()
+        refresh()
+        server.proxy = 502
+        tap(widget.button(count))
+        widget.says(text(R.string.habits_waiting))
+        assertEquals(1, runBlocking { own().loadTaps() }.size)
+
+        server.proxy = null
+        refresh()
+        nothingWaits()
+        assertEquals(1, server.counted.size)
+    }
+
+    @Test
     fun onAClosedDayTheWidgetSaysSo() {
         start()
         val widget = placeChosen()

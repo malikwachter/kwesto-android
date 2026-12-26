@@ -246,6 +246,32 @@ class StartTest : DeviceTest() {
         assertEquals(null, server.asked("POST /api/login"))
     }
 
+    /** Kwesto restarts, its proxy goes on answering: the app's card instead of the proxy's page, then the game by itself. */
+    @Test
+    fun aProxysErrorPageIsNoGame() {
+        logInQuietly()
+        server.proxy = 502
+        openApp()
+        see(text(R.string.page_error))
+        server.proxy = null
+        see(PracticeServer.GAME)
+        gone(text(R.string.page_error))
+    }
+
+    @Test
+    fun aProxysAnswerDuringTheGameShowsTheOfflineBar() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        server.proxy = 503
+        see(PracticeServer.SAVE).click()
+        see(text(R.string.offline))
+        assertNotNull("The game must still be there", device.findObject(saying(PracticeServer.GAME)))
+        server.proxy = null
+        gone(text(R.string.offline))
+        see(PracticeServer.GAME)
+    }
+
     @Test
     fun backLeavesATopicInTheSettingsFirst() {
         logInQuietly()

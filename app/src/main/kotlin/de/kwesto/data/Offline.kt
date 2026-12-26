@@ -23,6 +23,19 @@ fun reach(message: JSONObject): Reach {
 }
 
 /**
+ * Did something else answer a call to `/api/…` in Kwesto's place? While Kwesto restarts (an update), the
+ * proxy in front of it still answers: 502, 503, 504, or a 404 page of its own. That counts like no answer
+ * at all, so the offline bar shows and ticks wait. Kwesto's own answers are always JSON ([json]), and its
+ * errors carry a key ("error.not_found"), in every version. Other refusals (a proxy's 401 or 413) say
+ * nothing about Kwesto being gone. PAGE_SCRIPT has the same rule for the page's calls.
+ */
+fun noServer(status: Int, json: JSONObject?): Boolean = when {
+    status == 200 -> json == null
+    status == 404 || status >= 500 -> !json?.optString("error").orEmpty().startsWith("error.")
+    else -> false
+}
+
+/**
  * How long to wait before asking the server again while it can't be reached: soon at first (a
  * short gap in the network), then less often, at most every [OFFLINE_RETRY_MAX_MS] (battery).
  * Only while the game is in front.

@@ -42,8 +42,14 @@ internal class Connection {
     /** Can the server be reached ("reach" from the page)? Not: the offline bar shows. */
     var reach by mutableStateOf(Reach(ok = true))
 
-    /** The page itself didn't load (onReceivedError for the main frame). */
+    /** The page itself didn't load (onReceivedError for the main frame), or a proxy's error page came instead. */
     var loadFailed by mutableStateOf(false)
+
+    /** Also on a cold start without network, before the page could say so itself. */
+    fun pageFailed() {
+        loadFailed = true
+        if (reach.ok) reach = Reach(ok = false)
+    }
 
     /**
      * No game to show: the page didn't load, or it did (the service worker's copy) but never got an

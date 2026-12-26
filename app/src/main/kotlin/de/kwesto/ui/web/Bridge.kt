@@ -138,6 +138,8 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
             // the stored game then shows with the offline bar, not the error card.
             host.connection.loadFailed = false
         }
+        // A proxy's error page instead of the game: as if the page hadn't loaded.
+        "no-game" -> host.connection.pageFailed()
         // A tick in the page found no server (server 0.10+): it waits in the app, or the page hears why not.
         "queue-check" -> {
             val check = QueuedCheck(message.optLong("id"), message.optString("day"))
