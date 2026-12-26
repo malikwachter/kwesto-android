@@ -37,13 +37,13 @@ class HabitWidgetsTest : WidgetHostTest() {
     private fun glanceId(widget: AppWidgetHostView): GlanceId = GlanceAppWidgetManager(context).getGlanceIdBy(widget.appWidgetId)
 
     private fun choice(widget: AppWidgetHostView): String? = runBlocking {
-        getAppWidgetState<Preferences>(context, PreferencesGlanceStateDefinition, glanceId(widget))[HabitWidgets.CHOSEN]
+        getAppWidgetState<Preferences>(context, PreferencesGlanceStateDefinition, glanceId(widget)).let { HabitWidgets.chosen(it, own().account!!.id) }
     }
 
     /** The one-button widget, or the [list], already showing the habit. */
     private fun placeChosen(list: Boolean = false): AppWidgetHostView {
         val widget = if (list) place(HabitListWidgetReceiver::class.java) else place(HabitButtonWidgetReceiver::class.java, 110, 120)
-        runBlocking { updateAppWidgetState(context, glanceId(widget)) { it[HabitWidgets.CHOSEN] = "${PracticeServer.HABIT}" } }
+        runBlocking { updateAppWidgetState(context, glanceId(widget)) { it[HabitWidgets.chosenKey(own().account!!.id)] = "${PracticeServer.HABIT}" } }
         return widget
     }
 
@@ -58,11 +58,11 @@ class HabitWidgetsTest : WidgetHostTest() {
         server.down = true
         tap(widget.button(count))
         widget.says(text(R.string.habits_waiting))
-        assertEquals(1, runBlocking { settings.loadTaps() }.size)
+        assertEquals(1, runBlocking { own().loadTaps() }.size)
     }
 
     private fun nothingWaits() = waitFor("the waiting ticks and taps to go") {
-        runBlocking { settings.loadTaps().isEmpty() && settings.loadQueue().isEmpty() }.takeIf { it }
+        runBlocking { own().loadTaps().isEmpty() && own().loadQueue().isEmpty() }.takeIf { it }
     }
 
     @Test
@@ -135,8 +135,8 @@ class HabitWidgetsTest : WidgetHostTest() {
         start()
         placeChosen()
         server.down = true
-        runBlocking { repeat(3) { CheckQueueing.addTap(context, PracticeServer.HABIT) } }
-        val ids = runBlocking { settings.loadTaps() }.map { it.id }.toSet()
+        runBlocking { repeat(3) { CheckQueueing.addTap(context, own(), PracticeServer.HABIT) } }
+        val ids = runBlocking { own().loadTaps() }.map { it.id }.toSet()
         assertEquals(3, ids.size)
 
         // The first one counts, but the app never hears of it and has to send it again.
@@ -157,7 +157,7 @@ class HabitWidgetsTest : WidgetHostTest() {
         val list = placeChosen(list = true)
         refresh()
         tapOffline(button)
-        runBlocking { assertEquals(null, CheckQueueing.add(context, 7, PracticeServer.DAY)) }
+        runBlocking { assertEquals(null, CheckQueueing.add(context, own(), 7, PracticeServer.DAY)) }
 
         playing("two")
         server.down = false
@@ -174,7 +174,7 @@ class HabitWidgetsTest : WidgetHostTest() {
         start()
         val widget = placeChosen()
         server.down = true
-        runBlocking { settings.saveReminders(KeptReminders(null, 0, emptySet(), null)) }   // no list kept from before either
+        runBlocking { own().saveReminders(KeptReminders(null, 0, emptySet(), null)) }   // no list kept from before either
         context.startActivity(HabitWidgets.chooseIntent(context, widget.appWidgetId))
         see(text(R.string.habits_choose_unknown))
         seeButton(text(R.string.hero_settings_done)).click()

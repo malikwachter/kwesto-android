@@ -79,6 +79,7 @@ private val LIST_BUTTON = 48.dp
 
 /** Everything one habit widget needs to draw, read once per drawing. */
 private class HabitScreen(
+    val account: Int,
     val rows: List<HabitItem>,
     val waiting: Map<Long, Int>,
     val blocked: Int?,   // pause day or closed day: the words, and no tapping
@@ -88,15 +89,16 @@ private class HabitScreen(
 )
 
 @Composable
-private fun habitScreen(context: Context, chosenText: String?): HabitScreen {
+private fun habitScreen(context: Context, state: Preferences): HabitScreen {
     val settings = remember { Settings(context) }
     val kept by remember { settings.remindersFlow() }.collectAsState(null)
+    val account = kept?.account ?: 0
     val taps by remember { settings.tapsFlow() }.collectAsState(emptyList())
     val marks by HabitWidgets.marks.collectAsState()
     val lastRefused by remember { settings.tapRefusedFlow() }.collectAsState(null)
     val now = System.currentTimeMillis()
     val habits = kept?.answer?.habits
-    val chosen = chosenOf(chosenText)
+    val chosen = chosenOf(HabitWidgets.chosen(state, account))
     val clock = kept?.let { dayClock(it.text, it.receivedAt) }
     val today = gameDayAt(clock, now)
     val rows = shownHabits(habits, chosen).map { marks.fresh[it.id] ?: it }
@@ -107,7 +109,7 @@ private fun habitScreen(context: Context, chosenText: String?): HabitScreen {
         else -> null
     }
     val refused = refusedNow(lastRefused, today)?.takeIf { it.quest in chosen }
-    return HabitScreen(rows, rows.associate { it.id to waitingTaps(taps, it.id, today) }, blocked, refused, habits != null, chosen.isNotEmpty())
+    return HabitScreen(account, rows, rows.associate { it.id to waitingTaps(taps, it.id, today) }, blocked, refused, habits != null, chosen.isNotEmpty())
 }
 
 /** The list (draft L1): one row per chosen habit, it scrolls. */
@@ -121,7 +123,7 @@ class HabitListWidget : GlanceAppWidget() {
         provideContent {
             val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
             val colors = SchemeColors.getValue(schemeOrDefault(scheme))
-            val screen = habitScreen(context, currentState<Preferences>()[HabitWidgets.CHOSEN])
+            val screen = habitScreen(context, currentState())
             val marks by HabitWidgets.marks.collectAsState()
             Frame(colors) {
                 Header(colors, reload = !loggedOut)
@@ -132,7 +134,7 @@ class HabitListWidget : GlanceAppWidget() {
                             LazyColumn(GlanceModifier.fillMaxSize().background(colors.panelLight)) {
                                 items(screen.rows.size, itemId = { screen.rows[it].id }) { index ->
                                     val item = screen.rows[index]
-                                    HabitRow(item, screen.waiting[item.id] ?: 0, marks, screen.blocked != null, colors)
+                                    HabitRow(screen.account, item, screen.waiting[item.id] ?: 0, marks, screen.blocked != null, colors)
                                 }
                             }
                         }
@@ -154,7 +156,7 @@ class HabitButtonWidget : GlanceAppWidget() {
         provideContent {
             val scheme by remember { settings.schemeFlow() }.collectAsState(firstScheme)
             val colors = SchemeColors.getValue(schemeOrDefault(scheme))
-            val screen = habitScreen(context, currentState<Preferences>()[HabitWidgets.CHOSEN])
+            val screen = habitScreen(context, currentState())
             val marks by HabitWidgets.marks.collectAsState()
             Frame(colors) {
                 when {
@@ -217,7 +219,7 @@ private fun ColumnScope.Note(words: String, c: KwestoColors) {
  * the button (+ or −). Right after a tap: its badge and ↶. A tap waiting offline: "waiting".
  */
 @Composable
-private fun HabitRow(item: HabitItem, waiting: Int, marks: HabitMarks, blocked: Boolean, c: KwestoColors) {
+private fun HabitRow(account: Int, item: HabitItem, waiting: Int, marks: HabitMarks, blocked: Boolean, c: KwestoColors) {
     val context = LocalContext.current
     val busy = item.id in marks.busy
     val badge = marks.badges[item.id]
@@ -238,7 +240,7 @@ private fun HabitRow(item: HabitItem, waiting: Int, marks: HabitMarks, blocked: 
             else -> weekText(habitWeek(item, waiting))?.let { Text(it, GlanceModifier.padding(end = 4.dp), style = text(c.muted, 10), maxLines = 1) }
         }
         Text("×${item.taps + waiting}", GlanceModifier.padding(end = 4.dp), style = text(c.gold, 12, bold = true), maxLines = 1)
-        TapButton(item, canUndo, busy || blocked, c, LIST_BUTTON, ROW)
+        TapButton(account, item, canUndo, busy || blocked, c, LIST_BUTTON, ROW)
     }
 }
 
@@ -276,8 +278,8 @@ private fun refusedLine(refused: RefusedTap): Int = when (refused.error) {
 
 /** + (good, jade), − (bad, red) or ↶ right after a tap. [off]: busy or no taps today. */
 @Composable
-private fun TapButton(item: HabitItem, canUndo: Boolean, off: Boolean, c: KwestoColors, width: Dp, height: Dp = width) {
-    val params = actionParametersOf(HABIT to item.id)
+private fun TapButton(account: Int, item: HabitItem, canUndo: Boolean, off: Boolean, c: KwestoColors, width: Dp, height: Dp = width) {
+    val params = actionParametersOf(HABIT to item.id, ACCOUNT to account)
     val (label, back, action) = when {
         canUndo -> Triple("↶", c.panel, actionRunCallback<HabitUndoAction>(params))
         item.bad -> Triple("−", c.red, actionRunCallback<HabitTapAction>(params))
@@ -339,7 +341,7 @@ private fun ColumnScope.OneButton(item: HabitItem, waiting: Int, marks: HabitMar
     Column(GlanceModifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(item.title, GlanceModifier.fillMaxWidth(), style = text(if (blocked) c.muted else c.text, 10, align = TextAlign.Center), maxLines = 1)
         Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
-            TapButton(item, item.id in marks.undo, item.id in marks.busy || blocked, c, 44.dp)
+            TapButton(screen.account, item, item.id in marks.undo, item.id in marks.busy || blocked, c, 44.dp)
         }
         val under = when {
             badge != null && badge != TapBadge.Counted -> when (badge) {

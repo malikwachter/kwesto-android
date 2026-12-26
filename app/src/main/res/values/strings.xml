@@ -50,6 +50,7 @@
     <string name="log_out">Log out</string>
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
+    <string name="back_online">BACK ONLINE</string>
     <string name="pause_bar">PAUSED TODAY</string>
     <string name="widget_logged_out">Not logged in</string>
     <string name="widget_log_in">Log in</string>
@@ -120,6 +121,8 @@
 
     <!-- Long press on the app icon (shortcuts) -->
     <string name="shortcut_new">New quest</string>
+    <string name="shortcut_idea">New idea</string>
+    <string name="share_idea">Kwesto idea</string>
     <string name="shortcut_today">Today</string>
     <string name="shortcut_battle">Battle</string>
 
@@ -399,6 +402,45 @@
     <string name="pet_overjoyed">overjoyed</string>
     <string name="widget_boss_name">Boss &amp; encounter</string>
     <string name="widget_boss_description">Today\'s boss, the hits tonight and who is waiting</string>
+    <string name="widget_streak_name">Streak</string>
+    <string name="widget_streak_description">Your streak, and what today still needs</string>
+    <plurals name="streak_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="streak_missing">
+        <item quantity="one">%1$d more today</item>
+        <item quantity="other">%1$d more today</item>
+    </plurals>
+    <string name="streak_counts">today counts</string>
+    <string name="streak_paused">paused</string>
+    <string name="streak_free">nothing due today</string>
+    <string name="widget_project_name">Project</string>
+    <string name="widget_project_description">One project: its wall, the days left, the task in progress</string>
+    <string name="project_none_chosen">Tap to choose a project</string>
+    <string name="project_gone">This project is finished or gone. Tap to choose another</string>
+    <string name="project_choose">Choose a project</string>
+    <string name="project_choose_unknown">The projects come once the app reaches a server from v0.15. Done places the widget anyway.</string>
+    <string name="project_choose_empty">No open projects. Make one in the game.</string>
+    <string name="project_no_deadline">no deadline</string>
+    <string name="project_due_today">due today</string>
+    <string name="project_on_track">on track</string>
+    <plurals name="project_done_of">
+        <item quantity="one">%1$d of %2$d task done</item>
+        <item quantity="other">%1$d of %2$d tasks done</item>
+    </plurals>
+    <plurals name="project_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <plurals name="project_days_over">
+        <item quantity="one">%1$d day over</item>
+        <item quantity="other">%1$d days over</item>
+    </plurals>
+    <plurals name="project_days_behind">
+        <item quantity="one">%1$d day behind</item>
+        <item quantity="other">%1$d days behind</item>
+    </plurals>
     <string name="widget_habits_name">Habits</string>
     <string name="widget_habits_description">Tap your habits without opening the game</string>
     <string name="widget_habit_name">One habit</string>
@@ -530,4 +572,23 @@
     <string name="habits_undo">Undo: %s</string>
     <string name="habits_kind_good">Good habit</string>
     <string name="habits_kind_bad">Bad habit</string>
+
+    <!-- Several accounts on this phone (ui/accounts/AccountSwitcher.kt). -->
+    <string name="accounts_title">Accounts</string>
+    <string name="accounts_logged_out">Logged out</string>
+    <string name="accounts_playing">Playing</string>
+    <string name="accounts_add">+ Add account</string>
+    <string name="accounts_log_in_again">Log in again</string>
+    <plurals name="accounts_waiting">
+        <item quantity="one">%1$d tick waiting</item>
+        <item quantity="other">%1$d ticks waiting</item>
+    </plurals>
+    <string name="accounts_remove">Remove from this phone</string>
+    <string name="accounts_remove_hint">Its login, waiting ticks and settings on this phone go. The game on the server stays.</string>
+    <string name="accounts_remove_go">Remove</string>
+    <!-- Below the login; %1$d = how many. -->
+    <string name="accounts_others">Other accounts (%1$d)</string>
+    <string name="accounts_full">No more room, the limit is %1$d. Remove an account first (long press in the list).</string>
+    <string name="accounts_unsupported">This phone\'s WebView can\'t keep several accounts apart. An update of it may help.</string>
+    <string name="backup_folder_taken">Another account already saves to this folder.</string>
 </resources>

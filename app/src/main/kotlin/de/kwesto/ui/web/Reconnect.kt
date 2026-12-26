@@ -17,6 +17,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import de.kwesto.R
 import de.kwesto.data.CheckResult
 import de.kwesto.data.KwestoServer
+import de.kwesto.data.AccountSettings
 import de.kwesto.data.Reach
 import de.kwesto.data.offlineRetryDelay
 import de.kwesto.data.queueDoneScript
@@ -61,6 +62,7 @@ internal class PullRefresh(val view: SwipeRefreshLayout, val tryAgain: () -> Uni
 @Composable
 internal fun rememberPullRefresh(
     origin: String,
+    settings: AccountSettings,
     webView: WebView,
     connection: Connection,
     pullGate: PullGate,
@@ -93,7 +95,7 @@ internal fun rememberPullRefresh(
         if (server.check(origin) !is CheckResult.Ok || stopped()) return false
         // Waiting ticks first. Their answers reach the page (kwestoQueueDone), which then loads the game
         // itself: a reload now would lose the messages it shows for them.
-        if (!connection.noGame && CheckQueueing.send(context) > 0) {
+        if (!connection.noGame && CheckQueueing.send(context, settings) > 0) {
             webView.evaluateJavascript(PROBE_SCRIPT, null)
             swipe.isRefreshing = false
             connection.reach = Reach(ok = true)
@@ -138,8 +140,8 @@ internal fun rememberPullRefresh(
     }
     // What came of the waiting ticks, into the shown page (its "waiting for sync" marks go).
     LaunchedEffect(webView) {
-        CheckQueueing.results.collect { (check, result) ->
-            if (!stopped()) webView.evaluateJavascript(queueDoneScript(check, result), null)
+        CheckQueueing.results.collect { (account, check, result) ->
+            if (!stopped() && account == settings.account?.id) webView.evaluateJavascript(queueDoneScript(check, result), null)
         }
     }
     // The WebView's own error page ("Webpage not available") stays hidden behind the app's card.

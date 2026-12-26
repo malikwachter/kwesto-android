@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget "Project" (widget/ProjectWidget.kt), 4×2 cells at first; narrow it keeps title, wall and one line.
+     configure: the choice of the project (widget/ProjectWidgetSettings.kt). No updatePeriodMillis: it redraws with new
+     values from the server and at the day change. -->
+<!-- targetCell*: Android 12+, older launchers take minWidth/minHeight instead. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
+    android:description="@string/widget_project_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:configure="de.kwesto.widget.ProjectWidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="80dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

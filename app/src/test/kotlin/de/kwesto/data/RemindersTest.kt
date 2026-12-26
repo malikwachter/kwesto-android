@@ -220,5 +220,6 @@ class RemindersTest {
         assertTrue(JSONObject(pageInfo("0.2.0", emptyList(), emptyList())).getBoolean("reminders"))
         assertTrue(JSONObject(pageInfo("0.2.0", emptyList(), emptyList(), promote = true)).getBoolean("promote"))
         assertTrue(JSONObject(pageInfo("0.3.0", emptyList(), emptyList())).getBoolean("share_badge"))   // "Share" under a badge
+        assertTrue(JSONObject(pageInfo("0.9.0", emptyList(), emptyList())).getBoolean("share_text"))   // … and next to a project's text
     }
 }

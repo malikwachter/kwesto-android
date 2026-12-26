@@ -47,6 +47,7 @@ import de.kwesto.R
 import de.kwesto.data.HabitItem
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.ReminderFetch
+import de.kwesto.data.AccountSettings
 import de.kwesto.data.Settings
 import de.kwesto.data.chosenOf
 import de.kwesto.data.chosenText
@@ -66,7 +67,8 @@ import kotlinx.coroutines.launch
  * A habit widget's own choice (draft fig. 8): which habits it shows. Android opens this window when
  * the widget is placed, the launcher again when it is held ("reconfigure", Android 12+), and the widget
  * itself while nothing is chosen. The list widget takes any number, the one-button widget exactly one.
- * The choice belongs to this one widget, so it is kept with it on the phone, not at the account.
+ * The choice belongs to this one widget, so it is kept with it on the phone, not at the
+ * server: one for each account on this phone (HabitWidgets.chosenKey).
  */
 class HabitWidgetSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,13 +81,14 @@ class HabitWidgetSettingsActivity : ComponentActivity() {
             // Only one of our own habit widgets: other apps can open this window, but change nothing else.
             val (glanceId, single) = ownWidget(widget) ?: return@launch finish()
             val state = getAppWidgetState<Preferences>(applicationContext, PreferencesGlanceStateDefinition, glanceId)
-            val settings = Settings(applicationContext)
-            val scheme = settings.loadScheme()?.let(::schemeOrDefault)
-            val habits = habits()
+            val settings = Settings(applicationContext).active()
+            val account = settings.account?.id ?: 0
+            val scheme = Settings(applicationContext).loadScheme()?.let(::schemeOrDefault)
+            val habits = habits(settings)
             setContent {
                 KwestoTheme(scheme = scheme) {
-                    ChooseDialog(habits, chosenOf(state[HabitWidgets.CHOSEN]), single, onDone = { ids ->
-                        lifecycleScope.launch { save(glanceId, ids) }
+                    ChooseDialog(habits, chosenOf(HabitWidgets.chosen(state, account)), single, onDone = { ids ->
+                        lifecycleScope.launch { save(glanceId, account, ids) }
                     }, onCancel = ::finish)
                 }
             }
@@ -103,19 +106,18 @@ class HabitWidgetSettingsActivity : ComponentActivity() {
      * The habits to choose from: asked from the server now (a widget just placed has none kept yet),
      * else the kept ones. Null: none known (offline, logged out, an older server).
      */
-    private suspend fun habits(): List<HabitItem>? {
-        val settings = Settings(applicationContext)
+    private suspend fun habits(settings: AccountSettings): List<HabitItem>? {
         val fresh = runCatching {
-            val origin = settings.load().origin ?: return@runCatching null
-            val cookie = SessionCookie.header(origin) ?: return@runCatching null
-            val fetch = KwestoServer(appUserAgent(applicationContext)).reminders(origin, cookie, habits = true)
+            val account = settings.account ?: return@runCatching null
+            val cookie = SessionCookie.header(account) ?: return@runCatching null
+            val fetch = KwestoServer(appUserAgent(applicationContext)).reminders(account.origin, cookie, habits = true)
             (fetch as? ReminderFetch.Ok)?.let { parseReminders(it.text, System.currentTimeMillis())?.habits }
         }.getOrNull()
         return (fresh ?: settings.loadReminders().answer?.habits)?.items
     }
 
-    private suspend fun save(glanceId: GlanceId, ids: List<Long>) {
-        updateAppWidgetState(applicationContext, glanceId) { it[HabitWidgets.CHOSEN] = chosenText(ids) }
+    private suspend fun save(glanceId: GlanceId, account: Int, ids: List<Long>) {
+        updateAppWidgetState(applicationContext, glanceId) { it[HabitWidgets.chosenKey(account)] = chosenText(ids) }
         HabitWidgets.redraw(applicationContext)
         Reminding.soon(applicationContext)   // the first habit widget: the kept answer gets its habits
         finish()

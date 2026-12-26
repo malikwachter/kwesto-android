@@ -28,6 +28,13 @@ class JumpTest {
     }
 
     @Test
+    fun sharedToKwestoIdea() {
+        assertEquals("go=idea&title=Paint+the+shed&note=in+green", sharedJump(null, "Paint the shed\nin green", go = "idea")!!.fragment())
+        assertEquals("go=idea", shortcutJump("idea")!!.fragment())
+        assertNull(sharedJump(null, "", go = "idea"))
+    }
+
+    @Test
     fun nothingSharedIsNoJump() {
         assertNull(sharedJump(null, null))
         assertNull(sharedJump(" ", "\n"))
@@ -53,5 +60,6 @@ class JumpTest {
     fun anOlderServerGetsNoShortcuts() {
         assertEquals(emptyList<String>(), offeredJumps(emptyList()))
         assertEquals(listOf("new", "battle"), offeredJumps(listOf("battle", "new", "something-newer")))
+        assertEquals(listOf("new", "idea", "today", "battle"), offeredJumps(listOf("new", "today", "battle", "idea")))   // "New idea" second
     }
 }

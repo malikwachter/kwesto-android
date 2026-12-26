@@ -89,6 +89,8 @@ data class ReminderAnswer(
     val game: String? = null,
     val firstDay: Boolean? = null,
     val nextBossWake: Long? = null,
+    val streak: StreakCard? = null,
+    val projects: List<ProjectItem>? = null,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -146,18 +148,21 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     // `paused` is always sent by newer servers; older ones say it only in the parts that were asked for.
     val paused = json.optBoolean("paused", false) || sticky?.pause == true || home?.pause == true || boss?.paused == true
     val habits = parseHabits(json.optJSONObject("habits"))   // servers from 0.12 on, with ?habits=1
+    val streak = parseStreak(json.optJSONObject("streak"))   // servers from 0.15 on, with ?streak=1
+    val projects = parseProjects(json.optJSONArray("projects"))   // the same, with ?projects=1
     val clock = dayClock(text, receivedAt)
     val phase = parsePhase(json.optJSONObject("phase"), clock)   // servers from 0.11 on
     // The day change wakes the app: the hero widget's "PAUSE" goes and the phase's days drop on time,
     // also without the lasting notification. While the hero widget is placed always: a rest or boost
     // time started after closing the day begins tomorrow, and only the next answer brings its chip.
-    // The habit widgets too: a new day starts every habit at 0 taps.
-    val dayChangeWake = if (paused || phase != null || hero != null || habits != null) clock?.until else null
+    // The habit widgets too: a new day starts every habit at 0 taps. And the streak's flame goes grey again,
+    // and a project has one day less.
+    val dayChangeWake = if (paused || phase != null || hero != null || habits != null || streak != null || projects != null) clock?.until else null
     // The game's id (servers from 0.12 on): new after an import or a new game, see [gameReplaced].
     val game = gameOf(json)
     val firstDay = if (json.has("first_day")) json.optBoolean("first_day") else null
     ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits, game,
-        firstDay = firstDay, nextBossWake = if (boss == null && firstDay != null) clock?.until else null)
+        firstDay = firstDay, nextBossWake = if (boss == null && firstDay != null) clock?.until else null, streak = streak, projects = projects)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */

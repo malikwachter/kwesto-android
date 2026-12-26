@@ -1,5 +1,6 @@
 package de.kwesto.ui.login
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -100,6 +101,8 @@ class LoginActions(
     val onCodeChange: (String) -> Unit = {},
     val onRecoveryCode: (Boolean) -> Unit = {},
     val onLeaveCode: () -> Unit = {},
+    val onOthers: () -> Unit = {},
+    val onLeave: () -> Unit = {},
 )
 
 /** The native login: the hero, the title, and a card with step 1 (server) or step 2 (name, password). */
@@ -113,6 +116,8 @@ fun LoginScreen(state: LoginState, actions: LoginActions) {
     LaunchedEffect(state.askLocalNetwork) {
         if (state.askLocalNetwork) askPermission.launch(LocalNetwork.PERMISSION)
     }
+    // Adding an account: back leads to the game of the one that is logged in.
+    BackHandler(enabled = state.canLeave && !state.busy, onBack = actions.onLeave)
     Box(
         Modifier
             .fillMaxSize()
@@ -169,6 +174,7 @@ fun LoginScreen(state: LoginState, actions: LoginActions) {
             }
 
             Spacer(Modifier.height(20.dp))
+            if (state.others > 0) PixelLink(stringResource(R.string.accounts_others, state.others), actions.onOthers)
             LegalLinks(state)
             // The version and "About" (license, source code, libraries: the GPL wants them reachable).
             var about by rememberSaveable { mutableStateOf(false) }

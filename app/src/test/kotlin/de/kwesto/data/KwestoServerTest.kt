@@ -24,6 +24,7 @@ class KwestoServerTest {
     /** What the stand-in answers per path: status, body, and a Set-Cookie header or null. */
     private val answers = mutableMapOf<String, Triple<Int, String, String?>>()
     private val received = mutableMapOf<String, JSONObject>()
+    private val cookies = mutableMapOf<String, String?>()
 
     @Before
     fun start() {
@@ -32,6 +33,7 @@ class KwestoServerTest {
             val path = exchange.requestURI.path
             val body = exchange.requestBody.readBytes().decodeToString()
             if (body.isNotEmpty()) received[path] = JSONObject(body)
+            cookies[path] = exchange.requestHeaders.getFirst("Cookie")
             assertEquals("Test KwestoAndroid/dev", exchange.requestHeaders.getFirst("User-Agent"))
             if (exchange.requestMethod == "POST") {
                 assertEquals("application/json", exchange.requestHeaders.getFirst("Content-Type"))
@@ -99,6 +101,18 @@ class KwestoServerTest {
         assertEquals(LoginResult.WrongPassword, server.login(origin, "hero", "nope"))
         answers["/api/login"] = Triple(429, error("error.too_many_logins", """{"minutes": 5}"""), null)
         assertEquals(LoginResult.Locked(5), server.login(origin, "hero", "nope"))
+    }
+
+    @Test
+    fun logoutEndsTheLoginBestEffort() = runBlocking {
+        val login = "kw_session=1.abc.9999999999.sig"
+        answers["/api/logout"] = Triple(200, """{"ok": true}""", null)
+        assertTrue(server.logout(origin, login))
+        assertEquals(login, cookies["/api/logout"])
+        answers["/api/logout"] = Triple(401, error("error.login_required"), null)
+        assertFalse(server.logout(origin, login))
+        http.stop(0)
+        assertFalse(server.logout(origin, login))   // no server: no error either
     }
 
     @Test

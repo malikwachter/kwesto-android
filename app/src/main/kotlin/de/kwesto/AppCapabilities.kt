@@ -10,6 +10,7 @@ import de.kwesto.data.WidgetState
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.lock.AppLockGate
+import de.kwesto.ui.web.WebProfiles
 import de.kwesto.widget.BossWidget
 import de.kwesto.widget.BossWidgetReceiver
 import de.kwesto.widget.HabitButtonWidgetReceiver
@@ -19,10 +20,14 @@ import de.kwesto.widget.HeroWidget
 import de.kwesto.widget.HeroWidgetReceiver
 import de.kwesto.widget.PetWidget
 import de.kwesto.widget.PetWidgetReceiver
-import de.kwesto.widget.StageWidget
-import de.kwesto.widget.StageWidgetReceiver
+import de.kwesto.widget.ProjectWidget
+import de.kwesto.widget.ProjectWidgetReceiver
 import de.kwesto.widget.RightNowWidget
 import de.kwesto.widget.RightNowWidgetReceiver
+import de.kwesto.widget.StageWidget
+import de.kwesto.widget.StageWidgetReceiver
+import de.kwesto.widget.StreakWidget
+import de.kwesto.widget.StreakWidgetReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -41,16 +46,21 @@ object AppCapabilities {
         "habit" to HabitButtonWidgetReceiver::class.java,
         "pet" to PetWidgetReceiver::class.java,
         "stage" to StageWidgetReceiver::class.java,
+        "streak" to StreakWidgetReceiver::class.java,
+        "project" to ProjectWidgetReceiver::class.java,
     )
 
     private val _widgetsChanged = MutableStateFlow(0L)
 
-    /** A new value whenever a widget was placed or removed (the widgets' receivers set it). */
+    /** A new value whenever a widget was placed or removed (the widgets' receivers set it), or an account. */
     val widgetsChanged: StateFlow<Long> = _widgetsChanged
 
     fun widgetsChanged() {
         _widgetsChanged.value = System.nanoTime()
     }
+
+    /** An account was removed while the game stays open: the page tells their number in ⚙. */
+    fun accountsChanged() = widgetsChanged()
 
     suspend fun current(context: Context): Capabilities {
         // Below Android 8 the launcher can't pin a widget for an app; minSdk is 26, so the launcher alone decides.
@@ -66,10 +76,13 @@ object AppCapabilities {
                 WidgetState("habit", HabitWidgets.placedButton(context), add),
                 WidgetState("pet", PetWidget.placed(context), add),   // a page that doesn't know it leaves it out
                 WidgetState("stage", StageWidget.placed(context), add),   // the same
+                WidgetState("streak", StreakWidget.placed(context), add),   // the same, from 0.15 on
+                WidgetState("project", ProjectWidget.placed(context), add),
             ),
-            backup = Settings(context).backupState(),
+            backup = Settings(context).active().backupState(),
             lock = AppLockGate.state(context),
             icon = Settings(context).iconFollowsScheme(),
+            accounts = if (WebProfiles.supported) Settings(context).accounts().list.size else null,
         )
     }
 

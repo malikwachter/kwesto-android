@@ -1,35 +1,39 @@
 package de.kwesto
 
 import android.app.Application
-import android.webkit.WebStorage
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.kwesto.backup.FolderBackups
+import de.kwesto.data.ACCOUNTS_MAX
+import de.kwesto.data.Account
+import de.kwesto.data.AccountSettings
 import de.kwesto.data.AddressProblem
-import de.kwesto.reminders.Reminding
 import de.kwesto.data.AddressResult
 import de.kwesto.data.AppChangelog
-import de.kwesto.data.accountId
-import de.kwesto.data.Jump
 import de.kwesto.data.AppRelease
 import de.kwesto.data.CheckResult
+import de.kwesto.data.Jump
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.LoginResult
-import de.kwesto.data.ServerInfo
 import de.kwesto.data.PASSWORD_MAX
 import de.kwesto.data.PASSWORD_MIN
+import de.kwesto.data.ServerInfo
 import de.kwesto.data.Settings
 import de.kwesto.data.SignupProblem
 import de.kwesto.data.SignupResult
-import de.kwesto.data.checkSignup
 import de.kwesto.data.Unreachability
+import de.kwesto.data.checkSignup
 import de.kwesto.data.parseServerAddress
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.data.shortAddress
 import de.kwesto.data.unseen
+import de.kwesto.reminders.Reminding
 import de.kwesto.ui.web.SessionCookie
+import de.kwesto.ui.web.WebProfiles
 import de.kwesto.ui.web.appUserAgent
+import de.kwesto.widget.HabitWidgets
+import de.kwesto.widget.ProjectWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,8 +52,17 @@ data class Message(val id: Int, val args: List<Any> = emptyList(), val count: In
 sealed interface Screen {
     data object Starting : Screen
     data object Login : Screen
-    data class Game(val origin: String) : Screen
+    data class Game(val account: Account) : Screen
 }
+
+/** One row of the account switcher: is it playing, must it log in again, how many ticks wait for it. */
+data class SwitcherRow(val account: Account, val playing: Boolean, val loggedOut: Boolean, val waiting: Int)
+
+/** The open account switcher. [loggedOut]: it opened by itself after a log out. */
+data class Switcher(val rows: List<SwitcherRow>, val canAdd: Boolean, val loggedOut: Boolean = false)
+
+/** The picture while another account's game loads: [from] falls apart, [to] builds itself up (names). */
+data class Switching(val from: String?, val to: String)
 
 /** The app's release notes: [news] not seen on this phone yet, [all] for the history. Newest first. */
 data class AppNews(val news: List<AppRelease> = emptyList(), val all: List<AppRelease> = emptyList())
@@ -77,6 +90,12 @@ data class LoginState(
     val notice: Message? = null,
     /** The screen should ask Android for the local network permission now (see [LocalNetwork]). */
     val askLocalNetwork: Boolean = false,
+    /** The account this login is for (it was logged out): another name takes its place. Null: adds one. */
+    val account: Int? = null,
+    /** Accounts on this phone besides [account]: the login offers the way to them. */
+    val others: Int = 0,
+    /** An account is being added while another one is logged in: back leads to its game. */
+    val canLeave: Boolean = false,
 ) {
     enum class Step { SERVER, CREDENTIALS }
     enum class Mode { LOGIN, SIGNUP }
@@ -106,13 +125,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var schemeRead = false
         private set
 
-    /** The page said which scheme it shows: use it now and keep it for the next start. */
-    fun onScheme(id: String) {
+    /** [account]'s page said which scheme it shows: use it now and keep it for the next start. */
+    fun onScheme(account: Account, id: String) {
+        if (_screen.value != Screen.Game(account) || (_switching.value != null && _switching.value?.to != account.name)) return
         val known = schemeOrDefault(id)
-        if (_scheme.value == known) return
         _scheme.value = known
-        viewModelScope.launch { settings.saveScheme(known) }
+        viewModelScope.launch { settings.saveScheme(known, settings.of(account)) }
     }
+
+    /** The account switcher (ui/accounts/), null = closed. */
+    private val _switcher = MutableStateFlow<Switcher?>(null)
+    val switcher: StateFlow<Switcher?> = _switcher.asStateFlow()
+
+    /** Another account's game is on its way: its picture shows until then. */
+    private val _switching = MutableStateFlow<Switching?>(null)
+    val switching: StateFlow<Switching?> = _switching.asStateFlow()
 
     private val _news = MutableStateFlow(AppNews())
     val news: StateFlow<AppNews> = _news.asStateFlow()
@@ -147,19 +174,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (_scheme.value == null) _scheme.value = settings.loadScheme()?.let(::schemeOrDefault)
             schemeRead = true
             loadNews(saved.newsSeen)
+            val accounts = settings.accounts()
+            WebProfiles.deleteUnused(accounts)
+            val account = accounts.current
             val origin = saved.origin
             when {
-                // Logged in before: straight into the game. If the login ran out meanwhile,
-                // the page shows its own login, the WebView notices and comes back here.
-                origin != null && SessionCookie.exists(origin) -> {
-                    if (needsPermission(origin)) {
-                        // A home server and the permission was taken back: ask first, then play.
-                        _login.value = credentials(origin, saved.name.orEmpty())
-                        _screen.value = Screen.Login
-                        askPermission { _screen.value = Screen.Game(origin) }
-                    } else {
-                        _screen.value = Screen.Game(origin)
-                    }
+                account != null -> open(account)
+                // The active one was removed: the others are offered.
+                accounts.list.isNotEmpty() -> {
+                    _login.value = LoginState(others = accounts.list.size)
+                    _screen.value = Screen.Login
+                    openSwitcher()
                 }
                 origin != null -> {
                     _login.value = credentials(origin, saved.name.orEmpty())
@@ -168,6 +193,28 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 else -> _screen.value = Screen.Login
             }
+        }
+    }
+
+    /**
+     * Logged in before: straight into the game. If the login ran out meanwhile, the page shows its own login,
+     * the WebView notices and comes back here. Logged out: the login, with server and name filled in.
+     */
+    private suspend fun open(account: Account) {
+        val login = credentialsOf(account)
+        if (!SessionCookie.exists(account)) {
+            _switching.value = null
+            _login.value = login
+            _screen.value = Screen.Login
+            refreshInfo(account.origin)
+        } else if (needsPermission(account.origin)) {
+            // A home server and the permission was taken back: ask first, then play.
+            _switching.value = null
+            _login.value = login
+            _screen.value = Screen.Login
+            askPermission { _screen.value = Screen.Game(account) }
+        } else {
+            _screen.value = Screen.Game(account)
         }
     }
 
@@ -200,7 +247,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             if (needsPermission(origin)) return@launch askPermission(::signUp)
             when (val result = server.signup(origin, name, state.password)) {
-                is SignupResult.Ok -> enterGame(origin, name, result.cookie)
+                is SignupResult.Ok -> enterGame(origin, name, result.cookie, state.account)
                 SignupResult.NameTaken -> fail(Message(R.string.error_name_taken))
                 SignupResult.BadName -> fail(Message(R.string.error_name_invalid))
                 is SignupResult.PasswordTooShort -> fail(Message(R.plurals.error_password_short, listOf(result.min), count = result.min))
@@ -280,7 +327,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         val text = app.resources.getQuantityString(R.plurals.recovery_used, left, left)
                         Toast.makeText(app, text, Toast.LENGTH_LONG).show()
                     }
-                    enterGame(origin, name, result.cookie)
+                    enterGame(origin, name, result.cookie, state.account)
                 }
                 LoginResult.WrongPassword -> fail(Message(R.string.error_wrong_password))
                 LoginResult.CodeRequired -> _login.update { it.copy(busy = false, needsCode = true, code = "") }
@@ -331,57 +378,183 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** The page showed its own login: logged out there, or the login ran out. */
-    fun onLoggedOut(origin: String) {
-        if (_screen.value != Screen.Game(origin)) return
+    fun onLoggedOut(account: Account) {
+        if (_screen.value != Screen.Game(account)) return
         viewModelScope.launch {
-            SessionCookie.clear(origin)
-            // Backups stay: they wait for a login, the same account carries on, another stops them (enterGame).
-            forgetAccount(origin)
-            _login.update {
-                credentials(origin, it.name).copy(info = it.info, notice = Message(R.string.logged_out))
-            }
+            // Backups stay: they wait for the next login. The account stays in the list, it only needs its password.
+            forget(settings.of(account))
+            _switching.value = null
+            _login.value = credentialsOf(account).copy(
+                info = _login.value.info?.takeIf { _login.value.origin == account.origin }, notice = Message(R.string.logged_out),
+            )
             _screen.value = Screen.Login
-            refreshInfo(origin)
+            refreshInfo(account.origin)
+            if (_login.value.others > 0) openSwitcher(loggedOut = true)
         }
     }
 
-    /** Logged out: no reminders, nothing of the account kept. */
-    private suspend fun forgetAccount(origin: String) {
-        Reminding.stop(getApplication())
-        settings.editQueue { emptyList() }   // its offline ticks neither: never sent with another login
-        settings.editTaps { emptyList() }   // nor its offline habit taps
-        settings.saveTapRefused(null)
-        settings.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
-        // The page's stored data too. Its game state lies in the service worker's cache, and deleteOrigin
-        // leaves that one alone (seen on a phone): the page empties it on its own log out, and for the app's
-        // log out without the page (error card, no server) the next login does (freshLogin).
-        runCatching { WebStorage.getInstance().deleteOrigin(origin) }
+    /** Logged out: no reminders, nothing kept that only counts with this login. */
+    private suspend fun forget(own: AccountSettings) {
+        val account = own.account ?: return
+        // The server hears of it too, on the side: without a network nothing here waits for it.
+        SessionCookie.header(account)?.let { cookie -> viewModelScope.launch { server.logout(account.origin, cookie) } }
+        SessionCookie.clear(account)
+        Reminding.stop(getApplication(), own)
+        own.editQueue { emptyList() }   // its offline ticks neither
+        own.editTaps { emptyList() }   // nor its offline habit taps
+        own.saveTapRefused(null)
+        own.forgetNewestDay()   // nor its newest game day: it would refuse the next login's ticks
+        WebProfiles.clearPage(account)
     }
 
     /**
-     * The game was entered by a login in this run of the app, not by a start with a session that was still
-     * good. The game screen then throws the page's stored answers away once: they may be another account's.
+     * Accounts entered by a login in this run of the app, not by a start with a session that was still good.
+     * The game screen then throws the page's stored answers away once: they may be older than the log out.
      */
-    var freshLogin = false
-        private set
+    private val freshLogins = mutableSetOf<Int>()
 
-    /** Logged in (or signed up): the cookie into the WebView's store, nothing secret kept, the game. */
-    private suspend fun enterGame(origin: String, name: String, cookie: String) {
-        freshLogin = true
-        // The cookie may have run out at the start (no log out seen): another account than the last one
-        // must not get the last one's waiting ticks or newest day. The same account keeps them.
-        val account = accountId(origin, name)
-        val before = settings.account()
-        if (before != account) {
-            forgetAccount(origin)
-            settings.saveAccount(account)
+    fun freshLogin(account: Account) = account.id in freshLogins
+
+    /**
+     * Logged in (or signed up): the account becomes the active one, new in the list or not, the cookie goes
+     * into its store in the WebView, nothing secret is kept, the game starts.
+     */
+    private suspend fun enterGame(origin: String, name: String, cookie: String, loginFor: Int?) {
+        val app = getApplication<Application>()
+        // A WebView that can't keep accounts apart has only the one: another one takes its place, as before v0.9.
+        val before = settings.accounts()
+        val replaces = loginFor ?: before.list.firstOrNull()?.id.takeIf { !WebProfiles.supported }
+        val planned = before.loggedIn(origin, name, replaces) ?: return fail(tooMany())
+        val account = planned.current ?: return
+        // Asked before anything is removed. The new login itself is stored after that: it may get the very
+        // storage that is emptied for it.
+        if (WebProfiles.cookies(account) == null) return fail(Message(R.string.accounts_unsupported))
+        val gone = before.list.filter { old -> planned.byId(old.id) == null }
+        gone.forEach { removeThings(it) }
+        if (!SessionCookie.store(account, cookie)) return fail(Message(R.string.accounts_unsupported))
+        freshLogins += account.id
+        if (before.active != account.id) {
+            Reminding.switchTo(app) { settings.editAccounts { it.loggedIn(origin, name, replaces) } }
+            showScheme(settings.of(account))
+            keepBackup(account)
         }
-        FolderBackups.onLogin(getApplication(), origin, name)   // before the cookie: no backup of the wrong game
-        SessionCookie.store(origin, cookie)
         settings.saveName(name)
         _login.update { it.withoutSecrets().copy(busy = false, mode = LoginState.Mode.LOGIN) }
-        _screen.value = Screen.Game(origin)
+        _switcher.value = null
+        _screen.value = Screen.Game(account)
     }
+
+    private fun tooMany() = Message(R.string.accounts_full, listOf(ACCOUNTS_MAX))
+
+    // ------------------------------------------------------------------ several accounts
+
+    /** The switcher over whatever shows: the page asked for it, the login's link, or a log out. */
+    fun openSwitcher(loggedOut: Boolean = false) {
+        if (_screen.value == Screen.Login && _login.value.busy) return   // a login on its way ends first
+        viewModelScope.launch { _switcher.value = switcherNow(loggedOut) }
+    }
+
+    private suspend fun switcherNow(loggedOut: Boolean): Switcher {
+        val accounts = settings.accounts()
+        val rows = accounts.list.map {
+            val out = !SessionCookie.exists(it)
+            SwitcherRow(it, playing = it.id == accounts.active && !out, loggedOut = out, waiting = settings.of(it).waitingCount())
+        }
+        // The one that plays first, then in the order they came.
+        return Switcher(rows.sortedByDescending { it.playing }, WebProfiles.supported && rows.size < ACCOUNTS_MAX, loggedOut)
+    }
+
+    fun closeSwitcher() {
+        _switcher.value = null
+    }
+
+    /** A row was tapped. The one that plays already: only closes. Logged out: its login opens. */
+    fun switchTo(account: Account) {
+        _switcher.value = null
+        if (_switching.value != null) return   // one at a time
+        viewModelScope.launch {
+            val before = settings.accounts()
+            if (before.byId(account.id) == null) return@launch
+            if (before.active != account.id) {
+                _switching.value = Switching(before.current?.name, account.name)
+                Reminding.switchTo(getApplication()) { settings.editAccounts { list -> list.copy(active = account.id).takeIf { list.byId(account.id) != null } } }
+                showScheme(settings.of(account))
+                keepBackup(account)
+            } else if (_screen.value is Screen.Game) {
+                return@launch
+            }
+            open(account)
+        }
+    }
+
+    /** The other account's game shows: its picture has done its work. */
+    fun onGameShown() {
+        _switching.value = null
+    }
+
+    /** The account's own colors at once, before its page says them (never seen: they stay as they are). */
+    private suspend fun showScheme(own: AccountSettings) {
+        val scheme = own.loadScheme()?.let(::schemeOrDefault) ?: return
+        _scheme.value = scheme
+        settings.saveScheme(scheme)
+    }
+
+    private fun keepBackup(account: Account) {
+        viewModelScope.launch { FolderBackups.onSwitch(getApplication(), settings.of(account)) }
+    }
+
+    /** "Add account": an empty login. The active account stays the active one until somebody has logged in. */
+    fun addAccount() {
+        _switcher.value = null
+        viewModelScope.launch {
+            val accounts = settings.accounts()
+            if (accounts.list.size >= ACCOUNTS_MAX) return@launch
+            val playing = accounts.current?.let { SessionCookie.exists(it) } == true
+            _login.value = LoginState(others = accounts.list.size, canLeave = playing)
+            _screen.value = Screen.Login
+        }
+    }
+
+    /** Back from adding an account: the game of the one that is logged in. */
+    fun leaveLogin() {
+        if (_login.value.busy) return
+        viewModelScope.launch { settings.accounts().current?.let { open(it) } }
+    }
+
+    /** "Remove from this phone": its login, its things and its place in the list go. The game on the server stays. */
+    fun removeAccount(account: Account) {
+        viewModelScope.launch {
+            val wasActive = settings.accounts().active == account.id
+            // Its game closes first: an open page would still write into what is being emptied.
+            if (wasActive) {
+                _login.value = LoginState()
+                _screen.value = Screen.Login
+            }
+            removeThings(account)
+            if (wasActive) {
+                Reminding.switchTo(getApplication()) { settings.editAccounts { it.without(account.id) } }
+            } else {
+                settings.editAccounts { it.without(account.id) }
+            }
+            AppCapabilities.accountsChanged()
+            val left = settings.accounts().list.size
+            _login.update { if (it.account == account.id) LoginState(others = left) else it.copy(others = maxOf(0, left - (if (it.account != null) 1 else 0))) }
+            _switcher.value = if (left > 0) switcherNow(loggedOut = false) else null
+        }
+    }
+
+    private suspend fun removeThings(account: Account) {
+        val own = settings.of(account)
+        FolderBackups.stop(getApplication(), own)
+        forget(own)
+        WebProfiles.clearAll(account)
+        HabitWidgets.forgetChoices(getApplication(), account.id)
+        ProjectWidget.forgetChoices(getApplication(), account.id)
+        own.forgetAll()
+    }
+
+    private suspend fun credentialsOf(account: Account) = credentials(account.origin, account.name)
+        .copy(account = account.id, others = settings.accounts().list.count { it.id != account.id })
 
     private fun credentials(origin: String, name: String) = LoginState(
         step = LoginState.Step.CREDENTIALS, address = shortAddress(origin), origin = origin, name = name,

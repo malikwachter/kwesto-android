@@ -208,6 +208,20 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- "Kwesto idea" next to it: the same text becomes an idea (server 0.15+). -->
+        <activity-alias
+            android:name=".IdeaTarget"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/share_idea"
+            android:targetActivity=".GameActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Quick Settings tile "New quest" (NewQuestTile.kt). Off until the server's page says it
              knows the jump, like the share target (AppShortcuts.update). -->
         <service
@@ -344,7 +358,45 @@
                 android:resource="@xml/habit_button_widget" />
         </receiver>
 
-        <!-- Its settings (widget/HeroWidgetSettings.kt), opened by the launcher when placing or holding
+        <!-- The home screen tile "Streak" (widget/StreakWidget.kt), only to read. Exported like "hero". -->
+        <receiver
+            android:name=".widget.StreakWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_streak_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/streak_widget" />
+        </receiver>
+
+        <!-- The home screen widget "Project" (widget/ProjectWidget.kt), only to read. Exported like "hero". -->
+        <receiver
+            android:name=".widget.ProjectWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_project_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/project_widget" />
+        </receiver>
+
+        <!-- Its choice of a project (widget/ProjectWidgetSettings.kt), opened like the habit widgets' and just as harmless. -->
+        <activity
+            android:name=".widget.ProjectWidgetSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Kwesto.Later">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- The widget "hero"'s settings (widget/HeroWidgetSettings.kt), opened by the launcher when placing or holding
              the widget. Exported: the launcher is another app. It only changes the look of one of our
              own widgets "hero"; any other widget number closes it at once. -->
         <activity

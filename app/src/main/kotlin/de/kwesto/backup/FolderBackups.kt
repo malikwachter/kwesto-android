@@ -19,9 +19,9 @@ import de.kwesto.data.BackupProblem
 import de.kwesto.data.ExportFetch
 import de.kwesto.data.ExportFile
 import de.kwesto.data.KwestoServer
+import de.kwesto.data.AccountSettings
 import de.kwesto.data.Settings
 import de.kwesto.data.autoBackupName
-import de.kwesto.data.accountId
 import de.kwesto.data.backupsToDelete
 import de.kwesto.data.isNewGame
 import de.kwesto.data.renamesForNewGame
@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 /**
@@ -42,52 +43,61 @@ import java.util.concurrent.TimeUnit
  *
  * - [choose]: a folder was picked: keep it, one backup right away, then once a day.
  * - [run]: one backup (WorkManager, only with a network). Logged out or no answer: nothing happens.
- * - [stop]: off (or another account logged in, [onLogin]): no more backups, the files stay where they are.
+ * - [stop]: off (or the account was removed): no more backups, the files stay where they are.
  *   A log out alone stops nothing: [run] finds no login and waits, the same account carries on.
+ *
+ * Each account has its own folder: two in one would write over each other's files. Only the active account
+ * is backed up; [onSwitch] catches up when the player comes back to one.
  */
 object FolderBackups {
     private const val WORK = "folder-backup"
     private const val HOURS_BETWEEN = 24L
     private val running = Mutex()   // the first backup after choosing and a WorkManager run never write at once
 
-    suspend fun choose(context: Context, folder: Uri) {
+    /** False: another account on this phone already uses that folder, nothing was changed. */
+    suspend fun choose(context: Context, settings: AccountSettings, folder: Uri): Boolean {
+        val phone = Settings(context)
+        val taken = phone.accounts().list.any { it.id != settings.account?.id && phone.of(it).backupFolder() == folder.toString() }
+        if (taken) return false
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        val old = Settings(context).backupFolder()
+        val old = settings.backupFolder()
         runCatching { context.contentResolver.takePersistableUriPermission(folder, flags) }
-            .onFailure { debug("folder: no lasting permission"); return }
+            .onFailure { debug("folder: no lasting permission"); return true }
         if (old != null && old != folder.toString()) release(context, old)
-        val saved = Settings(context).load()
-        val account = if (saved.origin != null && saved.name != null) accountId(saved.origin, saved.name) else null
-        Settings(context).saveBackupFolder(folder.toString(), withContext(Dispatchers.IO) { folderName(context, folder) }, account)
+        settings.saveBackupFolder(folder.toString(), withContext(Dispatchers.IO) { folderName(context, folder) })
+        // UPDATE: a newly chosen folder starts a new day count, the first backup is now anyway.
+        plan(context, ExistingPeriodicWorkPolicy.UPDATE)
+        run(context, settings)
+        return true
+    }
+
+    private fun plan(context: Context, policy: ExistingPeriodicWorkPolicy) {
         val request = PeriodicWorkRequestBuilder<FolderBackupWorker>(HOURS_BETWEEN, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInitialDelay(HOURS_BETWEEN, TimeUnit.HOURS)   // the first backup is the one right below, not a second one
             .build()
-        // UPDATE: a newly chosen folder starts a new day count, the first backup is now anyway.
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
-        run(context)
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, policy, request)
     }
 
-    suspend fun stop(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(WORK)
-        val settings = Settings(context)
+    suspend fun stop(context: Context, settings: AccountSettings) {
+        if (Settings(context).isActive(settings)) WorkManager.getInstance(context).cancelUniqueWork(WORK)
         settings.backupFolder()?.let { release(context, it) }
         settings.saveBackupFolder(null, null)
     }
 
-    /** A login: another account than the folder's switches the backup off (its game is not this folder's). */
-    suspend fun onLogin(context: Context, origin: String, name: String) {
-        val settings = Settings(context)
-        if (settings.backupFolder() != null && settings.backupAccount() != accountId(origin, name)) stop(context)
+    /** [settings]' account plays now: its daily backup goes on, and today's comes at once if there is none yet. */
+    suspend fun onSwitch(context: Context, settings: AccountSettings) {
+        if (settings.backupFolder() == null) return
+        plan(context, ExistingPeriodicWorkPolicy.KEEP)
+        if (settings.backupState().last != LocalDate.now().toString()) run(context, settings)
     }
 
-    suspend fun run(context: Context) = running.withLock {
-        val settings = Settings(context)
+    suspend fun run(context: Context, settings: AccountSettings) = running.withLock {
         val folder = settings.backupFolder()?.toUri() ?: return@withLock
-        val origin = settings.load().origin ?: return@withLock
+        val account = settings.account ?: return@withLock
         val fetched = try {
-            val cookie = SessionCookie.header(origin) ?: return@withLock
-            KwestoServer(appUserAgent(context)).export(origin, cookie)
+            val cookie = SessionCookie.header(account) ?: return@withLock
+            KwestoServer(appUserAgent(context)).export(account.origin, cookie)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -104,7 +114,7 @@ object FolderBackups {
                 debug(if (problem == null) "written for ${fetched.file.day}" else "not written: ${problem.key}")
             }
             ExportFetch.Failed -> settings.saveBackupResult(null, BackupProblem.FAILED).also { debug("server: no usable file") }
-            // Logged out (the same account's next login carries on, another's stops it) or no answer: quiet, tomorrow is the next try.
+            // Logged out (the next login carries on) or no answer: quiet, tomorrow is the next try.
             ExportFetch.LoggedOut, ExportFetch.NoAnswer -> debug("server: $fetched")
         }
     }
@@ -202,7 +212,7 @@ object FolderBackups {
 /** Started by WorkManager once a day, with a network only (see [FolderBackups.choose]). */
 class FolderBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        FolderBackups.run(applicationContext)
+        FolderBackups.run(applicationContext, Settings(applicationContext).active())
         return Result.success()   // a missed day is no failure: tomorrow comes anyway
     }
 }

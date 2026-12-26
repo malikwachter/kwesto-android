@@ -1,6 +1,7 @@
 package de.kwesto.ui.web
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -59,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -71,6 +74,7 @@ import de.kwesto.BuildConfig
 import de.kwesto.CrashCatcher
 import de.kwesto.R
 import de.kwesto.backup.FolderBackups
+import de.kwesto.data.Account
 import de.kwesto.data.Jump
 import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
@@ -112,7 +116,7 @@ internal class PendingDownload(val name: String, val bytes: ByteArray)
  */
 @Composable
 fun GameScreen(
-    origin: String,
+    account: Account,
     news: AppNews,
     onLoggedOut: () -> Unit,
     onNewsSeen: () -> Unit,
@@ -120,12 +124,17 @@ fun GameScreen(
     jump: Jump?,
     onJumpDone: () -> Unit,
     onShown: () -> Unit,
+    onAccounts: () -> Unit,
     covered: Boolean = false,
     locked: Boolean = false,
     freshLogin: Boolean = false,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
+    val origin = account.origin
+    // This account's things on the phone, for as long as its page is open (GameActivity makes a new screen for another one).
+    val own = remember { Settings(context).of(account) }
+    val currentOnAccounts by rememberUpdatedState(onAccounts)
     val currentOnLoggedOut by rememberUpdatedState(onLoggedOut)
     val currentOnNewsSeen by rememberUpdatedState(onNewsSeen)
     val currentOnScheme by rememberUpdatedState(onScheme)
@@ -140,6 +149,8 @@ fun GameScreen(
     var about by remember { mutableStateOf(false) }   // "About" asked for by the page (⚙, next to the app version)
     // During a battle the screen stays on until this time (elapsedRealtime), see data/KeepAwake.kt.
     var awakeUntil by remember { mutableLongStateOf(0L) }
+    // A fight runs in the page, up to its closed result card ("battle"): both of the phone's bars go (draft F1).
+    var fighting by remember { mutableStateOf(false) }
     // A new number makes a new WebView: after its render process died (see onRenderProcessGone).
     var generation by remember { mutableIntStateOf(0) }
     val deaths = remember { RepeatGuard() }
@@ -152,7 +163,7 @@ fun GameScreen(
     var pageShown by remember { mutableStateOf(false) }
     // A pause day: the gold bar shows (data/PauseDay.kt), from the kept /api/widget answer. It goes at
     // the day change by itself (pauseTick), even before the next answer comes.
-    val kept by remember { Settings(context).remindersFlow() }.collectAsState(initial = null)
+    val kept by remember { own.remindersFlow() }.collectAsState(initial = null)
     var pauseTick by remember { mutableLongStateOf(0L) }
     val paused = kept?.let { pausedNow(it, maxOf(pauseTick, System.currentTimeMillis())) } ?: false
     LaunchedEffect(kept) {
@@ -211,7 +222,7 @@ fun GameScreen(
     // ⚙ → App "Backup to folder" (server 0.11+): Android's folder picker, then the first backup at once.
     val pickBackupFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) scope.launch {
-            FolderBackups.choose(context, uri)
+            if (!FolderBackups.choose(context, own, uri)) toast(context, R.string.backup_folder_taken)
             tellCapabilities()
         }
     }
@@ -234,11 +245,13 @@ fun GameScreen(
         context = context,
         activity = activity,
         scope = scope,
+        settings = own,
         connection = connection,
         pullGate = pullGate,
         onLoggedOut = { currentOnLoggedOut() },
         onNewsSeen = { currentOnNewsSeen() },
         onAbout = { about = true },
+        onAccounts = { currentOnAccounts() },
         onScheme = { currentOnScheme(it) },
         tellCapabilities = ::tellCapabilities,
         // Only called inside Bridge.kt's SDK check; lint wants the check right around the permission.
@@ -248,6 +261,7 @@ fun GameScreen(
             runCatching { pickBackupFolder.launch(null) }   // a phone without a folder picker: nothing
         },
         onKeepAwake = { awakeUntil = it },
+        onBattle = { fighting = it },
         onPageOpen = { pageOpen = it },
         onPageShown = { pageShown = true },
         onPageColor = { pageColor = it },
@@ -261,12 +275,15 @@ fun GameScreen(
     val webView = remember(origin, generation) {
         createWebView(
             context = context,
-            origin = origin,
+            account = account,
             onMessage = { message ->
                 handleBridgeMessage(message, host)
             },
             onHistoryChange = { canGoBack = it },
-            onPageStarting = { pageOpen = false },   // a new page: nothing of the old one is open
+            onPageStarting = {   // a new page: nothing of the old one is open, and it never says that no fight runs
+                pageOpen = false
+                fighting = false
+            },
             onPageDone = {
                 refreshDone.call()
                 pageLoaded = true
@@ -275,10 +292,9 @@ fun GameScreen(
             // a reload): the page keeps those marks only in memory.
             onGamePage = { view ->
                 scope.launch {
-                    val settings = Settings(context)
-                    val kept = settings.loadReminders()
-                    val today = settings.countDayNow(kept, System.currentTimeMillis())   // also kept as the newest day seen
-                    queueWaitingScript(settings.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
+                    val kept = own.loadReminders()
+                    val today = own.countDayNow(kept, System.currentTimeMillis())   // also kept as the newest day seen
+                    queueWaitingScript(own.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
                 }
             },
             onLoadFailed = {
@@ -441,6 +457,16 @@ fun GameScreen(
         }
     }
 
+    // Full screen only while the fight can be seen: not under the lock or the error card. A swipe from the edge shows
+    // the bars for a moment; the page keeps away from a camera hole by itself (safeDrawing below).
+    val fullScreen = fighting && !covered && !connection.noGame && !rendererStopped
+    DisposableEffect(activity, fullScreen) {
+        val bars = activity?.window?.takeIf { fullScreen }?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+
     // Back closes what is open in the page first (server 0.10+), then goes back in the page. Only taken
     // when one of them applies: otherwise Android's own back (with its preview) leaves the app.
     BackHandler(enabled = pageOpen || canGoBack) {
@@ -454,12 +480,18 @@ fun GameScreen(
     }
 
     // Pull to refresh, and finding the server again while offline (Reconnect.kt).
-    val pull = rememberPullRefresh(origin, webView, connection, pullGate) { rendererStopped }
+    val pull = rememberPullRefresh(origin, own, webView, connection, pullGate) { rendererStopped }
     refreshDone.call = { pull.view.isRefreshing = false }
+
+    // The bar says "Back online" once before it closes (draft B1), not with Android's animations switched off.
+    val offline = !connection.reach.ok
+    var wasOffline by remember { mutableStateOf(false) }
+    LaunchedEffect(offline) { if (offline) wasOffline = ValueAnimator.areAnimatorsEnabled() }
 
     Box(Modifier.fillMaxSize().background(pageColor)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            if (!connection.reach.ok) OfflineBar(connection.reach.since, System.currentTimeMillis())
+            if (offline) OfflineBar(connection.reach.since, System.currentTimeMillis())
+            else if (wasOffline) BackOnlineBar(onDone = { wasOffline = false })
             if (paused) PauseBar()
             if (!rendererStopped) {
                 // A new WebView (after its process died) needs a new view here too.
@@ -510,7 +542,7 @@ private fun LoadError(modifier: Modifier, onLogOut: () -> Unit, onRetry: () -> U
 @SuppressLint("SetJavaScriptEnabled")
 private fun createWebView(
     context: Context,
-    origin: String,
+    account: Account,
     onMessage: (JSONObject) -> Unit,
     onHistoryChange: (Boolean) -> Unit,
     onPageStarting: () -> Unit,
@@ -520,6 +552,8 @@ private fun createWebView(
     onRendererGone: (crashed: Boolean) -> Unit,
     onFileChooser: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
 ): WebView = WebView(context).apply {
+    WebProfiles.use(this, account)   // first of all, see there
+    val origin = account.origin
     // Without this, Compose gives the WebView WRAP_CONTENT, and the page sees a viewport of almost
     // no height: 100vh, dvh and the "100%" of fixed popups shrink to nearly nothing, so every
     // <dialog> (sort menu, questions, quest form) is cut down to a thin strip.

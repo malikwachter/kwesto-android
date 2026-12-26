@@ -20,6 +20,7 @@ data class Capabilities(
     val backup: BackupState = BackupState.OFF,
     val lock: LockState? = null,
     val icon: Boolean? = null,
+    val accounts: Int? = null,
 ) {
     fun json(): String = JSONObject()
         .put("notify", notify)
@@ -28,6 +29,8 @@ data class Capabilities(
         .put("backup", backup.json())
         .apply { lock?.let { put("lock", it.json()) } }
         .apply { icon?.let { put("icon", JSONObject().put("on", it)) } }
+        // Only how many: the page of one server never hears of the others' names or addresses.
+        .apply { accounts?.let { put("accounts", JSONObject().put("count", it).put("max", ACCOUNTS_MAX)) } }
         .toString()
 
     /**

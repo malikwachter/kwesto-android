@@ -216,10 +216,10 @@ class KwestoServer(private val userAgent: String) {
      */
     suspend fun reminders(
         origin: String, cookie: String, home: Boolean = false, hero: Boolean = false, boss: Boolean = false,
-        habits: Boolean = false,
+        habits: Boolean = false, streak: Boolean = false, projects: Boolean = false,
     ): ReminderFetch = withContext(Dispatchers.IO) {
         try {
-            val response = request("$origin/api/widget" + widgetQuery(home, hero, boss, habits), body = null, cookie = cookie, quick = true)
+            val response = request("$origin/api/widget" + widgetQuery(home, hero, boss, habits, streak, projects), body = null, cookie = cookie, quick = true)
             when {
                 response.status == 200 && response.json != null -> ReminderFetch.Ok(response.text, boss)
                 // Only the server's own JSON answer counts: a proxy in front of it may answer 404 or 401
@@ -294,6 +294,18 @@ class KwestoServer(private val userAgent: String) {
             }
         } catch (_: IOException) {
             TapAnswer(TapResult.OFFLINE)
+        }
+    }
+
+    /**
+     * Ends the login behind [cookie] at the server: else it would stay good, and in ⚙'s list of devices, for the rest of
+     * its 90 days. Best effort, false: not reached or already over.
+     */
+    suspend fun logout(origin: String, cookie: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            request("$origin/api/logout", body = "{}", cookie = cookie, quick = true).status == 200
+        } catch (_: IOException) {
+            false
         }
     }
 

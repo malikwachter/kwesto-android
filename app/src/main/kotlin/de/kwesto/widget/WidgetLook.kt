@@ -67,8 +67,8 @@ internal fun openGame(context: Context, go: String): Action = actionStartActivit
  * after logging in and out.
  */
 internal suspend fun loggedOut(context: Context): Boolean {
-    val origin = Settings(context).load().origin ?: return true
-    return runCatching { SessionCookie.header(origin) }.getOrNull() == null
+    val account = Settings(context).accounts().current ?: return true
+    return runCatching { SessionCookie.header(account) }.getOrNull() == null
 }
 
 /** Logged out (draft L1): "Not logged in" in the middle, the button "Log in" (the app opens its login). */

@@ -20,6 +20,8 @@ object AppShortcuts {
     /** The action of the shortcuts' intents; the jump is in [EXTRA_GO]. */
     private const val ACTION_JUMP = "de.kwesto.action.JUMP"
     private const val EXTRA_GO = "go"
+    /** "Kwesto idea" in the share sheet: the intent keeps the name that was picked there. */
+    private const val IDEA_TARGET = "de.kwesto.IdeaTarget"
     /** Set by a shortcut, not by a tapped reminder: only shortcuts are reported to the launcher. */
     private const val EXTRA_SHORTCUT = "shortcut"
     /**
@@ -48,13 +50,14 @@ object AppShortcuts {
 
     private val LABELS = mapOf(
         "new" to R.string.shortcut_new,
+        "idea" to R.string.shortcut_idea,
         "today" to R.string.shortcut_today,
         "battle" to R.string.shortcut_battle,
     )
 
     /**
      * The page said which jumps it knows (`globalThis.kwestoJumps`, an empty list for an older
-     * server): shortcuts for those, and the share target only if it knows "new".
+     * server): shortcuts for those, and the share targets only if it knows "new" and "idea" (server 0.15+).
      * Dynamic shortcuts (made here, not in a file of the APK), so they can also go away again.
      */
     fun update(context: Context, listed: List<String>) {
@@ -70,12 +73,17 @@ object AppShortcuts {
                 .build()
         }
         ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
-        // The share target is its own name for GameActivity in the manifest (an activity-alias),
-        // switched off there; on here only when the page can fill in a new quest.
-        val state = if ("new" in jumps) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        // The share targets are their own names for GameActivity in the manifest (an activity-alias each),
+        // switched off there; on here only when the page can fill in a new quest or idea.
         // The same for the Quick Settings tile "New quest" (NewQuestTile.kt).
-        for (part in listOf(ComponentName(context, "de.kwesto.ShareTarget"), ComponentName(context, NewQuestTile::class.java))) {
+        val parts = listOf(
+            "new" to ComponentName(context, "de.kwesto.ShareTarget"),
+            "idea" to ComponentName(context, IDEA_TARGET),
+            "new" to ComponentName(context, NewQuestTile::class.java),
+        )
+        for ((go, part) in parts) {
+            val state = if (go in jumps) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             if (context.packageManager.getComponentEnabledSetting(part) != state) {
                 context.packageManager.setComponentEnabledSetting(part, state, PackageManager.DONT_KILL_APP)
             }
@@ -95,6 +103,7 @@ object AppShortcuts {
             sharedJump(
                 intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),
                 intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+                go = if (intent.component?.className == IDEA_TARGET) "idea" else "new",
             )
         }.getOrNull()
         else -> null

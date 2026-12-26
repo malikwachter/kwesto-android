@@ -111,7 +111,7 @@ class RightNowWidget : GlanceAppWidget() {
                     Header(LocalContext.current.getString(R.string.widget_now_name).uppercase(), colors, reload = false)
                     LoggedOut(colors)
                 } else when (state.mood) {
-                    WidgetMood.LIST -> QuestList(state.view!!, marks, now, colors)
+                    WidgetMood.LIST -> QuestList(kept.account, state.view!!, marks, now, colors)
                     WidgetMood.CELEBRATE -> Celebration(state.view!!.sticky.done!!, colors)
                     WidgetMood.NOTHING -> Nothing(
                         if (state.view?.mood == StickyMood.CLOSED) R.string.remind_sticky_closed else R.string.remind_sticky_nothing,
@@ -149,12 +149,14 @@ class RightNowWidget : GlanceAppWidget() {
          * A row's box was tapped: check the quest off on the list's game [day], like the window. Done:
          * the badge for a moment, then the row goes and WorkManager asks the server for the next list.
          */
-        suspend fun check(context: Context, quest: Long, day: String?) {
+        suspend fun check(context: Context, account: Int, quest: Long, day: String?) {
+            val settings = Settings(context).active()
+            if (settings.account?.id != account) return redraw(context)   // a row of the last account, tapped right while switching
             val marks = MARKS.value
             if (quest in marks.busy || quest in marks.badges || quest in marks.gone) return   // one request per row
             MARKS.update { it.copy(busy = it.busy + quest, error = null) }
             redraw(context)
-            val answer = Reminding.checkFromWindow(context, quest, day, refresh = false)
+            val answer = Reminding.checkFromWindow(context, settings, quest, day, refresh = false)
             MARKS.update { it.copy(busy = it.busy - quest) }
             when (answer.result) {
                 CheckOff.DONE -> {
@@ -203,7 +205,7 @@ class CheckQuestAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val quest = parameters[QUEST] ?: return
         // Glance takes no null: a list without a game day comes as "", which is "none" (today's) again.
-        RightNowWidget.check(context, quest, parameters[DAY]?.takeIf { it.isNotEmpty() })
+        RightNowWidget.check(context, parameters[ACCOUNT] ?: return, quest, parameters[DAY]?.takeIf { it.isNotEmpty() })
     }
 }
 
@@ -242,7 +244,7 @@ private fun Header(title: String, c: KwestoColors, reload: Boolean = true) {
 }
 
 @Composable
-private fun ColumnScope.QuestList(view: StickyView, marks: WidgetMarks, now: Long, c: KwestoColors) {
+private fun ColumnScope.QuestList(account: Int, view: StickyView, marks: WidgetMarks, now: Long, c: KwestoColors) {
     val context = LocalContext.current
     val title = context.getString(R.string.widget_now_name).uppercase()
     Header("$title · ${openCount(view.sticky, marks.gone)}", c)
@@ -255,7 +257,7 @@ private fun ColumnScope.QuestList(view: StickyView, marks: WidgetMarks, now: Lon
                 when (val line = lines[index]) {
                     is WidgetLine.Group -> Separator(line, c)
                     is WidgetLine.Quest -> QuestRow(
-                        line.item, view.sticky.day, now, c,
+                        account, line.item, view.sticky.day, now, c,
                         busy = line.item.id in marks.busy, xp = marks.badges[line.item.id],
                     )
                 }
@@ -316,13 +318,13 @@ private fun Separator(group: WidgetLine.Group, c: KwestoColors) {
  * (projects, milestones). Its clock time on the right, or the badge "+12 XP" once checked.
  */
 @Composable
-private fun QuestRow(item: StickyItem, day: String?, now: Long, c: KwestoColors, busy: Boolean, xp: Int?) {
+private fun QuestRow(account: Int, item: StickyItem, day: String?, now: Long, c: KwestoColors, busy: Boolean, xp: Int?) {
     val context = LocalContext.current
     val checked = xp != null
     val tap = when {
         busy || checked -> GlanceModifier
         item.check != null -> GlanceModifier.clickable(
-            actionRunCallback<CheckQuestAction>(actionParametersOf(QUEST to item.check, DAY to (day ?: ""))),
+            actionRunCallback<CheckQuestAction>(actionParametersOf(ACCOUNT to account, QUEST to item.check, DAY to (day ?: ""))),
         )
         else -> GlanceModifier.clickable(openGame(context, "today"))
     }

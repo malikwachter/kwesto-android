@@ -12,6 +12,7 @@ import androidx.core.graphics.toColorInt
 import de.kwesto.AppCapabilities
 import de.kwesto.AppShortcuts
 import de.kwesto.backup.FolderBackups
+import de.kwesto.data.AccountSettings
 import de.kwesto.data.NewBadge
 import de.kwesto.data.NotifyChange
 import de.kwesto.data.QueuedCheck
@@ -23,6 +24,7 @@ import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Notifications
 import de.kwesto.reminders.Reminding
 import de.kwesto.share.BadgeShare
+import de.kwesto.share.TextShare
 import de.kwesto.ui.lock.AppLockGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,16 +41,19 @@ internal class BridgeHost(
     val context: Context,
     val activity: Activity?,
     val scope: CoroutineScope,
+    val settings: AccountSettings,   // the account whose page this is
     val connection: Connection,
     val pullGate: PullGate,
     val onLoggedOut: () -> Unit,
     val onNewsSeen: () -> Unit,
     val onAbout: () -> Unit,
+    val onAccounts: () -> Unit,
     val onScheme: (String) -> Unit,
     val tellCapabilities: () -> Unit,
     val askNotify: () -> Unit,
     val pickBackupFolder: () -> Unit,
     val onKeepAwake: (Long) -> Unit,
+    val onBattle: (Boolean) -> Unit,
     val onPageOpen: (Boolean) -> Unit,
     val onPageShown: () -> Unit,
     val onPageColor: (Color) -> Unit,
@@ -67,6 +72,8 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
         "logged-out" -> host.onLoggedOut()
         "app-news-seen" -> host.onNewsSeen()
         "app-about" -> host.onAbout()
+        // ⚙ → App "Accounts" (server 0.15+): the app's own switcher.
+        "app-accounts" -> host.onAccounts()
         // "Advanced" in ⚙'s notifications: Android's own settings (permission, sound per channel).
         "app-notifications" -> Notifications.openSettings(context)
         // ⚙ "App" (server 0.9+): the page asks what the app can do, "Change" and "Add" there.
@@ -95,7 +102,7 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
         "app-backup" -> when (message.optString("do")) {
             "folder" -> host.pickBackupFolder()   // a phone without a folder picker: nothing
             "off" -> scope.launch {
-                FolderBackups.stop(context)
+                FolderBackups.stop(context, host.settings)
                 host.tellCapabilities()
             }
         }
@@ -120,10 +127,12 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
         "scheme" -> host.onScheme(message.optString("scheme"))
         "jumps" -> AppShortcuts.update(context, message.optJSONArray("list").strings())
         "keep-awake" -> host.onKeepAwake(keepAwakeUntil(message.optBoolean("on"), SystemClock.elapsedRealtime()))
+        // A fight begins, or is over with its result card closed (server 0.15+): full screen meanwhile.
+        "battle" -> host.onBattle(message.optBoolean("on"))
         "reach" -> {
             host.connection.reach = reach(message)
             // The page reaches the server again: waiting ticks go at once (see Reminding.fetch).
-            if (host.connection.reach.ok) scope.launch { if (CheckQueueing.waiting(context)) CheckQueueing.send(context) }
+            if (host.connection.reach.ok) scope.launch { if (host.settings.waitingCount() > 0) CheckQueueing.send(context, host.settings) }
             // Only the game's page itself sends this, so it is up. A cold start without network can
             // fail once (WebView's error page) and then still come up from the service worker:
             // the stored game then shows with the offline bar, not the error card.
@@ -132,7 +141,7 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
         // A tick in the page found no server (server 0.10+): it waits in the app, or the page hears why not.
         "queue-check" -> {
             val check = QueuedCheck(message.optLong("id"), message.optString("day"))
-            scope.launch { CheckQueueing.add(context, check.quest, check.day) }
+            scope.launch { CheckQueueing.add(context, host.settings, check.quest, check.day) }
         }
         "open" -> host.onPageOpen(message.optBoolean("open"))
         "shown" -> host.onPageShown()
@@ -148,6 +157,11 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
                 AppLockGate.openingOwnScreen()
                 runCatching { context.startActivity(it) }
             }
+        }
+        // "Share" next to a project's text (server 0.15+): Android's share sheet with it.
+        "share-text" -> TextShare.intent(message.optString("title"), message.optString("text"))?.let {
+            AppLockGate.openingOwnScreen()
+            runCatching { context.startActivity(it) }
         }
         "download" -> runCatching {
             PendingDownload(

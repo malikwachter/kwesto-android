@@ -3,6 +3,7 @@ package de.kwesto.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
@@ -11,6 +12,8 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import de.kwesto.R
+import de.kwesto.data.AccountSettings
+import de.kwesto.data.FIRST_ACCOUNT
 import de.kwesto.data.HabitItem
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.Settings
@@ -62,8 +65,17 @@ object HabitWidgets {
     /** Takes a tap's badge and ↶ away again after the tap itself is done. */
     private val later = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** A placed widget's own choice of habits (data/HabitWidget.kt chosenText). */
-    val CHOSEN = stringPreferencesKey("habits")
+    /**
+     * A placed widget's own choice of habits (data/HabitWidget.kt chosenText), one for each account: after a
+     * switch the widget shows the other account's choice, and coming back the first one is still there.
+     */
+    fun chosenKey(account: Int) = stringPreferencesKey("habits-$account")
+
+    /** The choice made before v0.9, the first account's: read until that one chooses again. */
+    private val OLD_CHOSEN = stringPreferencesKey("habits")
+
+    fun chosen(state: Preferences, account: Int): String? =
+        state[chosenKey(account)] ?: if (account == FIRST_ACCOUNT) state[OLD_CHOSEN] else null
 
     /** Is any habit widget placed? Only then the app asks the server for the habits (?habits=1). */
     suspend fun placed(context: Context): Boolean = placedList(context) || placedButton(context)
@@ -83,23 +95,36 @@ object HabitWidgets {
         HabitButtonWidget().updateAll(context)
     }
 
-    /** The game was replaced (data/HabitWidget.kt gameReplaced): every widget asks to choose again. */
-    suspend fun forgetChoices(context: Context) {
+    /** The [account]'s game was replaced (data/HabitWidget.kt gameReplaced): every widget asks to choose again. */
+    suspend fun forgetChoices(context: Context, account: Int) {
         runCatching {
             val manager = GlanceAppWidgetManager(context)
             val ids = manager.getGlanceIds(HabitListWidget::class.java) + manager.getGlanceIds(HabitButtonWidget::class.java)
-            ids.forEach { id -> updateAppWidgetState(context, id) { it.remove(CHOSEN) } }
+            ids.forEach { id -> updateAppWidgetState(context, id) {
+                it.remove(chosenKey(account))
+                if (account == FIRST_ACCOUNT) it.remove(OLD_CHOSEN)
+            } }
         }
+        forgetMarks()
+    }
+
+    /** Another game or account: badges and ↶ belong to habits that aren't shown any more. */
+    fun forgetMarks() {
         MARKS.value = HabitMarks()
     }
 
+    /** The active account's things, if it is still the one the tapped row belongs to ([account]); else null. */
+    private suspend fun owner(context: Context, account: Int): AccountSettings? =
+        Settings(context).active().takeIf { it.account?.id == account }
+
     /** One tap on [quest]: sent at once, or kept for later without a server. */
-    suspend fun tap(context: Context, quest: Long) {
+    suspend fun tap(context: Context, account: Int, quest: Long) {
+        val settings = owner(context, account) ?: return redraw(context)
         if (quest in MARKS.value.busy) return   // one request per row at a time
         MARKS.update { it.copy(busy = it.busy + quest, error = null, errorQuest = quest) }
-        Settings(context).saveTapRefused(null)   // a new tap: the note about an older one has been seen
+        settings.saveTapRefused(null)   // a new tap: the note about an older one has been seen
         redraw(context)
-        val answer = send(context, quest, undo = false)
+        val answer = send(context, settings, quest, undo = false)
         MARKS.update { it.copy(busy = it.busy - quest) }
         val at = System.currentTimeMillis()
         when (answer.result) {
@@ -110,7 +135,7 @@ object HabitWidgets {
                 )
             }
             TapResult.OFFLINE -> {
-                val day = CheckQueueing.addTap(context, quest)
+                val day = CheckQueueing.addTap(context, settings, quest)
                 MARKS.update {
                     if (day == null) it.copy(error = R.string.habits_failed)
                     else it.copy(undo = it.undo + (quest to TapUndo(day, at)), error = R.string.habits_queued)
@@ -137,14 +162,15 @@ object HabitWidgets {
     }
 
     /** ↶: the tap just made goes back. A waiting one is simply taken out, else the server takes it back. */
-    suspend fun undo(context: Context, quest: Long) {
+    suspend fun undo(context: Context, account: Int, quest: Long) {
+        val settings = owner(context, account) ?: return redraw(context)
         val undo = MARKS.value.undo[quest] ?: return redraw(context)   // a ↶ left over from an ended app: + again
         if (quest in MARKS.value.busy) return
         MARKS.update { it.copy(busy = it.busy + quest, badges = it.badges - quest, undo = it.undo - quest, error = null, errorQuest = quest) }
         redraw(context)
-        val unqueued = undo.day != null && CheckQueueing.undoTap(context, quest, undo.day)
+        val unqueued = undo.day != null && CheckQueueing.undoTap(settings, quest, undo.day)
         if (!unqueued) {
-            val answer = send(context, quest, undo = true)
+            val answer = send(context, settings, quest, undo = true)
             MARKS.update {
                 when (answer.result) {
                     TapResult.DONE -> answer.item?.let { item -> it.copy(fresh = it.fresh + (quest to item)) } ?: it
@@ -158,11 +184,11 @@ object HabitWidgets {
         redraw(context)
     }
 
-    private suspend fun send(context: Context, quest: Long, undo: Boolean): TapAnswer = try {
-        val origin = Settings(context).load().origin
-        val cookie = origin?.let { SessionCookie.header(it) }
-        if (origin == null || cookie == null) TapAnswer(TapResult.FAILED)
-        else KwestoServer(appUserAgent(context)).tap(origin, cookie, quest, undo)
+    private suspend fun send(context: Context, settings: AccountSettings, quest: Long, undo: Boolean): TapAnswer = try {
+        val account = settings.account
+        val cookie = account?.let { SessionCookie.header(it) }
+        if (account == null || cookie == null) TapAnswer(TapResult.FAILED)
+        else KwestoServer(appUserAgent(context)).tap(account.origin, cookie, quest, undo)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -182,16 +208,22 @@ private const val UNDO_MS = 5_000L
 /** A habit's button: one tap. Runs in a short broadcast, like the "right now" widget's box. */
 class HabitTapAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        HabitWidgets.tap(context, parameters[HABIT] ?: return)
+        HabitWidgets.tap(context, parameters[ACCOUNT] ?: return, parameters[HABIT] ?: return)
     }
 }
 
 /** ↶: the tap just made goes back. */
 class HabitUndoAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        HabitWidgets.undo(context, parameters[HABIT] ?: return)
+        HabitWidgets.undo(context, parameters[ACCOUNT] ?: return, parameters[HABIT] ?: return)
     }
 }
 
 /** The habit a button is for, handed to the actions. */
 internal val HABIT = ActionParameters.Key<Long>("habit")
+
+/**
+ * Whose row it is (an account's id): a widget can show the last account's list for a moment after a switch,
+ * and the same number is another quest at the next account.
+ */
+internal val ACCOUNT = ActionParameters.Key<Int>("account")

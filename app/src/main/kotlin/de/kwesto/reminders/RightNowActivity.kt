@@ -60,6 +60,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.lifecycleScope
 import de.kwesto.AppShortcuts
 import de.kwesto.R
+import de.kwesto.data.AccountSettings
 import de.kwesto.data.CheckOff
 import de.kwesto.data.CheckOffAnswer
 import de.kwesto.data.DayDone
@@ -99,12 +100,13 @@ import java.util.Date
  */
 class RightNowActivity : ComponentActivity() {
     private var view by mutableStateOf<StickyView?>(null)
+    private lateinit var settings: AccountSettings   // whose list this window shows, for as long as it is open
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
-            val settings = Settings(applicationContext)
-            val scheme = settings.loadScheme()?.let(::schemeOrDefault)
+            settings = Settings(applicationContext).active()
+            val scheme = Settings(applicationContext).loadScheme()?.let(::schemeOrDefault)
             view = stickyView(settings.loadReminders().answer, System.currentTimeMillis())
             if (!windowOpens(view)) return@launch openGame("today")   // changed since the notification
             setContent {
@@ -119,14 +121,14 @@ class RightNowActivity : ComponentActivity() {
 
     /** The kept answer again (Reminding has just saved a new one). Nothing to show any more: gone. */
     private suspend fun reload() {
-        val fresh = stickyView(Settings(applicationContext).loadReminders().answer, System.currentTimeMillis())
+        val fresh = stickyView(settings.loadReminders().answer, System.currentTimeMillis())
         if (windowOpens(fresh)) view = fresh else if (fresh == null || fresh.mood != StickyMood.OPEN) finish()
     }
 
     /** On the list's game day: a window left open over the day change can't check off the new day's daily. */
     private suspend fun check(item: StickyItem): CheckOffAnswer {
         val quest = item.check ?: return CheckOffAnswer(CheckOff.FAILED)
-        return Reminding.checkFromWindow(applicationContext, quest, view?.sticky?.day)
+        return Reminding.checkFromWindow(applicationContext, settings, quest, view?.sticky?.day)
     }
 
     private fun openGame(go: String) {

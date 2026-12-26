@@ -39,7 +39,8 @@ GameActivity ──► AppViewModel ──► Screen.Login ──► LoginScreen
 
 The login is the server's own cookie (`kw_session`, HttpOnly, Secure). The native login gets it
 with `POST /api/login` and puts it into the WebView's cookie store; from then on the page uses it
-like in a browser. The app stores the server's address and the name, never the password.
+like in a browser. The app stores the server's address and the name, never the password. Several
+accounts: see "Several accounts" below.
 
 Native login and WebView send the same User-Agent (the WebView's, plus `KwestoAndroid/<version> (<model>)`, built by `appAgentMark()` in `data/KwestoServer.kt`),
 so the server lists them as one device in ⚙, named after the model ("Kwesto App · Pixel 8"; older servers: "Kwesto App · Android").
@@ -52,7 +53,12 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/AppViewModel.kt` | state of the app: starting, login (two steps), game; logging in and out | login flow |
 | `…/data/ServerAddress.kt` | turns a typed address into an origin, finds the login cookie | address rules |
 | `…/data/KwestoServer.kt` | the server calls the app makes itself: check, login, sign-up, reminders | new native calls |
-| `…/data/Settings.kt` | what the app remembers (server, name), in DataStore | new settings |
+| `…/data/Settings.kt` | what the app remembers for this phone, whoever plays (list of accounts, app lock, icon), in DataStore; the active account's `AccountSettings` | new settings of the phone |
+| `…/data/AccountSettings.kt` | what it remembers for one account, one file each (reminders, waiting ticks and taps, backup folder, scheme) | new things that belong to an account |
+| `…/data/Accounts.kt`, `TakeOver.kt` | the list of accounts and its rules; the one account of an app before v0.9 moves into its own file | – |
+| `…/data/AccountPicture.kt` | the page's account picture, worked out from the name like its `account.js` | the server changes its pictures |
+| `…/ui/accounts/` | the account switcher, the picture and the animation while switching | – |
+| `…/ui/web/WebProfiles.kt` | each account's own storage in the WebView | – |
 | `…/ui/theme/Theme.kt` | the server's colors per scheme (`SchemeColors`, values from `style.css`), each with its shape (`SchemeShape`: standard, Rubin, Verlies, Arcade, Handheld, Siegel, Kohle) and fonts | look |
 | `…/data/Scheme.kt` | the scheme ids and the fallback (Glut) | look |
 | `…/ui/theme/Pixel.kt` | pixel parts: card (`pixelFrame`) and button drawn in the scheme's shape like the page's `html[data-theme]` rules, link, hero, eye; pixel art in four tones for Handheld (`toTones`, like `sprites.js`) | new pixel parts |
@@ -67,7 +73,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/Reconnect.kt` | pull to refresh around the WebView, finding the server again while offline | when the page reloads |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
 | `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
-| `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), pause day (gold) | look of the bars |
+| `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), back online (turns green), pause day (gold) | look of the bars |
 | `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
 | `…/reminders/CheckQueueing.kt` | offline ticks and habit taps: keeping, sending (WorkManager once there is a network), the answers for the page | – |
 | `…/data/FolderBackup.kt` | folder backup rules: file name per game day, which of the app's own files go (7 newest stay), reading the export answer, what the page gets | the backup rules |
@@ -122,6 +128,14 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/BossWidget.kt` | the widget "Boss & Begegnung": reading `boss`, its pictures, the countdown, days until the encounter leaves | – |
 | `…/widget/BossWidget.kt` | the widget "Boss & Begegnung" (Glance): its three looks, its receiver | look of the widget |
 | `res/xml/boss_widget.xml` | the widget "Boss & Begegnung"'s size and description for the launcher | first size |
+| `…/data/StreakWidget.kt` | the tile "Streak": reading `streak`, what it shows (`streakNow`), when the flame flares up | from when on it has words (`STREAK_WIDE_MIN_WIDTH`) |
+| `…/widget/StreakWidget.kt` | the tile "Streak" (Glance): drawing, the flare, its receiver | look of the tile |
+| `res/xml/streak_widget.xml` | the tile "Streak"'s size and description for the launcher | first size |
+| `…/data/ProjectWidget.kt` | the widget "Project": reading `projects`, the days left (`projectShown`), where each brick and today's arrow stand (`wallOf`) | when it gets narrow (`PROJECT_WIDE_MIN_WIDTH`) |
+| `…/ui/theme/WallScene.kt` | that wall as a picture, like `siege.js` on the server | a change of the page's wall |
+| `…/widget/ProjectWidget.kt` | the widget "Project" (Glance): drawing, the tap with the hammer, its receiver | look of the widget |
+| `…/widget/ProjectWidgetSettings.kt` | its choice of a project when placing or holding it | – |
+| `res/xml/project_widget.xml` | the widget "Project"'s size, choice window and description for the launcher | first size |
 | `…/data/HabitWidget.kt` | the habit widgets: reading `habits`, the week line, which habits a widget shows, a tap's badge, the waiting taps, a refused tap's note, a replaced game | – |
 | `…/widget/HabitWidget.kt` | the widgets "habits" (list) and "one habit" (one button), Glance: drawing, receivers | look of the widgets |
 | `…/widget/HabitTaps.kt` | what both habit widgets share: one tap and its ↶, the marks kept for a moment, the two button actions | how long ↶ stays (`UNDO_MS`) |
@@ -136,6 +150,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/Phase.kt` | rest or boost time: reading `phase`, the days left | – |
 | `…/data/Calendar.kt` | today's calendar: reading `calendar`, what the morning notification names | which calendar words show |
 | `…/share/BadgeShare.kt` | a badge as a picture: its name, the seal, the card to share (always Glut), Android's share sheet | look of the card, a new badge's name |
+| `…/share/TextShare.kt` | text from the page (a project's tasks) into Android's share sheet | – |
 | `res/xml/share_paths.xml` | the only folder the `FileProvider` hands to other apps (the shared picture in the cache) | – |
 | `…/reminders/LaterActivity.kt` | reminders: the "later" button's small window | the choices (`LATER_MINUTES` in `data/Reminders.kt`) |
 | `…/ui/web/ExactAlarmDialog.kt` | reminders: asks once for "Alarms & reminders" (exact alarms) | – |
@@ -165,19 +180,21 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 
 | Message | When | The app … |
 |---|---|---|
-| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, forgets the account's things on the phone (reminders, waiting ticks, newest game day, the page's stored state), shows the native login. A login with another account (`accountId`: server and name) than the last one forgets them too, for a cookie that simply ran out before the start |
+| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, forgets the account's things on the phone (reminders, waiting ticks, newest game day, the page's stored state), shows the native login. A login still good is ended at the server too (`POST /api/logout`, best effort, nothing waits for it). The account stays in the switcher, which opens if there are others. Another name typed at that login takes its place |
+| `app-accounts` | ⚙ "App" → "Accounts" (server 0.15+) | opens the app's account switcher |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
 | `scheme` | the page shows or changes its color scheme (`html[data-theme]`, e.g. `glut`; also on older servers, nothing without the attribute) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
 | `download` | the page saves a file (the game export) | asks where to save it |
 | `app-news-seen` | the page's "New in …" popup with the app's news was closed | remembers them as seen |
 | `app-about` | "About the app" was tapped in ⚙, next to the app's version | shows the About screen |
 | `keep-awake` | a battle opened or a turn was played (`on: true`), the battle closed (`on: false`) | keeps the screen on for 2 minutes after the last one (`data/KeepAwake.kt`), only while the app is in front |
-| `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and "share to Kwesto" for those only |
+| `battle` | a fight begins (`on: true`), or is over with its result card closed (`on: false`; server 0.15+), only changes | hides the status and navigation bar meanwhile; a swipe from the edge shows them for a moment. A new page never says that no fight runs, so every page load counts as `on: false`. Not under the app lock or the error card |
+| `jumps` | the page loaded: its `globalThis.kwestoJumps`, an empty list for an older server | offers the shortcuts and the share targets "Kwesto" (`new`) and "Kwesto idea" (`idea`, server 0.15+) for those only |
 | `changed` | the page saved something (a successful POST to `/api/…`; the script wraps `fetch`, at most one message per 2 s) | asks for the reminders again soon |
 | `app-notifications` | "Advanced" in ⚙'s notifications was tapped (only shown with `reminders: true`) | opens Android's notification settings for Kwesto (permission, every channel) |
 | `capabilities` | the page loads or becomes visible (server 0.9+) | answers with `globalThis.kwestoAppCapabilities?.({notify, exact, widgets, backup, lock, icon})` (`data/Capabilities.kt`); also unasked on `ON_RESUME` and when a widget is placed or removed (the widgets' receivers, `AppCapabilities.widgetsChanged`) |
 | `app-permission` | "Change" in ⚙ "App": `which` = `notify` or `exact` | `notify`: Android's dialog while it may still show (never asked, or refused once), else Android's notification settings (also to turn it off); `exact`: Android's page "Alarms & reminders" |
-| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero`, `boss`, `habits`, `habit`, `pet` or `stage` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
+| `app-widget` | "Add" under a widget in ⚙ "App": `key` = `right_now`, `hero`, `boss`, `habits`, `habit`, `pet`, `stage`, `streak` or `project` | asks the launcher to pin it (`requestPinAppWidget`); unknown keys do nothing |
 | `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `app-lock` | ⚙ "App" → "App lock" (server 0.12+): `on` = true/false, or `after` = seconds (0, 60, 300, 1800) | on: Android's unlock dialog once, only then on (cancelled: stays off); off: at once. Answers with new capabilities |
 | `app-icon` | ⚙ "App" → "Icon in your colors" (server 0.14+): `on` = true/false | keeps it on this phone, answers with new capabilities; the icon changes when the app is left (`AppIcon.kt`) |
@@ -187,6 +204,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`), or ⚙ can go one step back (server 0.13+, `kwestoCanGoBack()`, asked again at the page's event `kwestoback`) | back calls `kwestoBack()` first (closes the topmost, or one step back in ⚙), with nothing open Android's own back with its preview |
 | `shown` | the page has drawn the game for the first time (its frame `#app` starts hidden, in every server version) | the start screen goes (`ui/start/StartHero.kt`) |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
+| `share-text` | "Share" at a project's tasks as text (server 0.15+, only shown with `share_text: true`): `title`, `text` (under 100,000 characters) | opens Android's share sheet with it (`share/TextShare.kt`) |
 
 The other way round, before the page's scripts run, the app puts `globalThis.kwestoApp` into the
 page (`addDocumentStartJavaScript`): its version, the release notes not seen on this phone yet
@@ -197,10 +215,22 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 `reminders: true` says the app sends reminders: the page then shows "Advanced" in its ⚙.
 `promote: true` (Android 16+ only) shows the switch "highlight in the status bar" there.
 `share_badge: true` shows "Share" under a badge (server 0.9+).
+`share_text: true` shows "Share" at a project's tasks as text (server 0.15+).
 `offline_queue: true` lets the page hand ticks without network to the app (`queue-check`, server 0.10+).
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
+
+## Several accounts
+
+Up to 6 accounts (`ACCOUNTS_MAX`) on any mix of servers, also several on one server. One is active: the game, widgets, reminders, offline ticks and the backup are its. The others wait with everything they have; a waiting tick is sent when its account plays again (the server takes it up to 3 days later).
+
+- **On the phone:** `settings` holds what belongs to the phone and the list (`accounts`), `account-<id>` what belongs to one account. Ids are never given out twice. Whoever starts something for an account gets its `AccountSettings` once (`Settings.active()`) and keeps it to the end, so a job that is overtaken by a switch still writes to the right file. What it wants to show goes through `Reminding.ifActive`, which takes turns with `Reminding.switchTo`. Rows of the widgets and buttons of the notifications carry their account's id; a tap that comes after the switch does nothing.
+- **In the WebView:** a profile per account (`WebProfiles.kt`, androidx.webkit `MULTI_PROFILE`): own cookies, own page storage, own offline copy. Nothing is swapped or cleared when switching. The first account uses the default profile. A WebView without profiles: no `accounts` in the capabilities, so no row in ⚙, and there is one account as before. Profiles of removed accounts are emptied at once and deleted at the next start (one in use can't be deleted).
+- **The way there:** the app sends `"accounts": {"count", "max"}` in the capabilities; the page shows a row and sends `app-accounts`. The page never gets the other accounts' names or servers.
+- **Logging out** keeps the account in the list ("Log in again"), its waiting ticks go. Removing (long press) deletes everything of it on this phone; its login is ended at the server too. Without a network it stays in the server's device list until it runs out.
+- **Update from before v0.9:** `takeOver()` copies the old values into `account-1`, writes the list last and deletes the old values at the next start. Interrupted, it starts again.
+- The app lock also covers the login as soon as there are other accounts behind it.
 
 ## Start screen
 
@@ -236,7 +266,7 @@ Off at first (draft I2 with W3, decided 2026-12-23): the switch "Icon in your co
 ## Shortcuts and sharing (needs a server from v0.8)
 
 The page knows jumps behind the `#` of its address: `/#go=new&title=…&note=…` opens the quest
-form filled in, `/#go=today` the quest list, `/#go=battle` the battle. The `#` part never goes to
+form filled in, `/#go=idea&title=…&note=…` the same for an idea (server 0.15+), `/#go=today` the quest list, `/#go=battle` the battle. The `#` part never goes to
 the server, so shared text isn't in its log. The app:
 
 - makes dynamic shortcuts on the icon (long press) for the jumps the page reported (`jumps`). An
@@ -248,6 +278,8 @@ the server, so shared text isn't in its log. The app:
 - turns text shared from another app (`ACTION_SEND`, `text/plain`) into a new quest: the subject
   is the title and the text the note; without a subject the first line is the title
   (`data/Jump.kt`). Only filled in: the player taps "Create", or closes the form (it asks first).
+- the same with "Kwesto idea" in the share sheet (`.IdeaTarget`, a second alias, on once the page lists `idea`): the
+  intent keeps the name that was picked (`AppShortcuts.jumpOf`), and the text goes to `#go=idea`.
 - keeps the jump through the login (`AppViewModel.jump`). A running page gets it as a new
   `location.hash` (no reload, nothing typed is lost); `GameActivity` is `singleTask`, so a share
   comes to the running app (`onNewIntent`) instead of starting a second one.
@@ -537,6 +569,40 @@ without the moon (decided 2026-12-20); the land behind the boss and after a win:
 - **⚙ "App" in the page** lists it as `boss` (`Capabilities.widgets`); a page that doesn't know the key
   leaves it out.
 
+## Home screen tile "Streak" (needs a server from v0.15)
+
+A flame, the days and one brick for each quest today needs (`widget/StreakWidget.kt`, rules in `data/StreakWidget.kt`;
+draft T3, decided 2026-12-26). From 140 dp on with words. A tap opens the quest page.
+
+- **Its values:** while one is placed, `Reminding` adds `streak=1`; the server adds `streak` (`days`, `done`, `needed`,
+  `met`, `counted`, `closed`). Shown is `days`, plus 1 if `met` and not `counted`: today joins the streak in the battle.
+  `met` is the server's word, never worked out from `done` and `needed`: a win counts below the share, a death never.
+  `closed` without `met`: the day was closed without enough, no tick helps any more. Then only the number, grey.
+- **The flame** burns when today counts, on a pause day and when nothing is due; else it is grey. More than 6 quests
+  (`STREAK_BRICKS_MAX`): only the words count them.
+- **After the day change** without an answer only the number is left, grey: what the battle did only the server knows.
+  The new day itself is asked for by the alarm at the day change (`dayChangeWake`).
+- **The flare:** between two answers of the same game today started to count (`streakLit`): three pictures, once.
+
+## Home screen widget "Project" (needs a server from v0.15)
+
+One project's wall as on the quest page (`widget/ProjectWidget.kt`, rules in `data/ProjectWidget.kt`, picture in
+`ui/theme/WallScene.kt`; draft P1, decided 2026-12-26). Only to look at, nothing can be ticked.
+
+- **Its values:** while one is placed, `Reminding` adds `projects=1`; the server adds `projects`, open ones only (`id`,
+  `title`, `done`, `total`, `start`, `deadline`, `plan`, `behind_days`, `asked`, `checks`, `working`).
+- **The choice:** each widget keeps its own project for each account (Glance state `project-<account>`), chosen in
+  `ProjectWidgetSettingsActivity`. Finished or deleted: the server lists it no more, the widget offers to choose again.
+  A replaced game or a removed account takes the choice away, as with the habits.
+- **The wall:** a block per check, equally wide; gold = to do, green floor = done, red stripes = the open ones among
+  the first `asked`; the next check has a frame, the arrow is today. A missed
+  check whose tasks are due later now (the deadline was moved) is a thin red post, its open tasks stand in the later block. The server sends no stars, so all bricks are equally
+  high. No deadline or no tasks: a plain bar.
+- **After the day change** without an answer the days go on, but "on track" goes: only the server knows it.
+- **A tap** opens the quest page. With a task in progress its hammer strikes twice first (`ProjectTapAction`, about half a
+  second): Android lets the app open its screen for a few seconds after a tap from the visible launcher. With
+  Android's animations switched off the tap opens the game at once.
+
 ## Home screen widgets "habits" and "one habit" (need a server from v0.12)
 
 Tap habits without opening the game (`widget/HabitWidget.kt`, rules in `data/HabitWidget.kt`). Two
@@ -665,7 +731,7 @@ Once a day the app saves the game with its settings (`POST /api/export` with `"s
 - What the page gets in `capabilities`: `backup: {folder, last, problem}`. `folder` null = off, `last` = the game day of the newest file written.
 - A new game (dev-mode reset, an import: the server's `game` in the export answer changes, servers from v0.11) must not push the old game's backups out: before its first backup, the old auto files are renamed to `kwesto-<day>-earlier-game.json` (a second one that day `-earlier-game-2.json`), which the cleanup never touches. A folder app that can't rename: nothing is written, `problem: "failed"`. The last backup's `game` is kept in the settings with its folder (also after "off"): a folder whose game the app doesn't know but which already holds auto files counts as a new game too (`isNewGame`). No `game` (older server): as before.
 - A game whose clock runs ahead (`account.time_offset` ≠ 0 in the file, dev mode time travel) gets no backup, `problem: "test_time"`: its future days in the names would count as the newest and push the real ones out.
-- The folder belongs to the server and account name that chose it (`accountId`). A log out or a login that ran out only pauses it (no cookie, nothing happens); the same account's next login carries on, another account's login turns it off (`FolderBackups.onLogin`, before the cookie is stored). The files stay.
+- The folder belongs to the account that chose it. A log out or a login that ran out only pauses it (no cookie, nothing happens), the next login carries on. Only the active account is backed up; coming back to one makes today's backup if it is missing (`FolderBackups.onSwitch`). Another account can't choose the same folder: both would write the same file names. Removing the account turns it off, the files stay.
 - The export can be large: its own limit `EXPORT_MAX` (10 million characters: the server takes up to 5 MB on import, and in the JSON answer every quote of the file is escaped) instead of the 100 000 of all other answers. The answer is read into a text that grows as it comes and parsed only where it is used. The daily work waits 24 hours before its first run: choosing a folder makes the first backup itself.
 
 ## App lock (switch needs a server from v0.12)
@@ -679,6 +745,9 @@ Optional: opening the game asks for the fingerprint, the face or the phone's PIN
 - **No screen lock on the phone:** the page gets `can: false` and greys the switch; a screen lock removed later opens the app (nothing could unlock it).
 - **Widgets and notifications** stay as they are: the phone's own lock screen guards them. Opening the game from them asks to unlock.
 - **⚙ "App" in the page:** `capabilities` carries `lock: {can, on, after, choices}` (`choices`: the "lock again after" seconds, so the page draws the app's list); a page before 0.12 shows no row.
+
+Unlocked, the hero hops twice at the same place (`UnlockedHero`, half a second), then the game shows. It loads its
+news meanwhile. With Android's animations switched off it shows at once.
 
 ## Sign-up (needs a server that offers it)
 

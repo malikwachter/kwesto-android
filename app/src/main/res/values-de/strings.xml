@@ -45,6 +45,7 @@
     <string name="log_out">Abmelden</string>
     <!-- The bar above the game while the server can't be reached; %1$s = time of the last answer. -->
     <string name="offline">OFFLINE</string>
+    <string name="back_online">WIEDER ONLINE</string>
     <string name="pause_bar">PAUSE HEUTE</string>
     <string name="widget_logged_out">Nicht angemeldet</string>
     <string name="widget_log_in">Anmelden</string>
@@ -114,6 +115,8 @@
 
     <!-- Long press on the app icon (shortcuts) -->
     <string name="shortcut_new">Neue Quest</string>
+    <string name="shortcut_idea">Neue Idee</string>
+    <string name="share_idea">Kwesto-Idee</string>
     <string name="shortcut_today">Heute</string>
     <string name="shortcut_battle">Kampf</string>
 
@@ -387,6 +390,45 @@
     <string name="pet_overjoyed">überglücklich</string>
     <string name="widget_boss_name">Boss &amp; Begegnung</string>
     <string name="widget_boss_description">Boss von heute, drohende Treffer und wer wartet</string>
+    <string name="widget_streak_name">Serie</string>
+    <string name="widget_streak_description">Deine Serie und was heute noch fehlt</string>
+    <plurals name="streak_days">
+        <item quantity="one">Tag</item>
+        <item quantity="other">Tage</item>
+    </plurals>
+    <plurals name="streak_missing">
+        <item quantity="one">heute noch %1$d</item>
+        <item quantity="other">heute noch %1$d</item>
+    </plurals>
+    <string name="streak_counts">heute zählt</string>
+    <string name="streak_paused">Pause</string>
+    <string name="streak_free">heute nichts fällig</string>
+    <string name="widget_project_name">Projekt</string>
+    <string name="widget_project_description">Ein Projekt: seine Mauer, die Tage bis zur Frist, die Aufgabe in Arbeit</string>
+    <string name="project_none_chosen">Tippen, um ein Projekt zu wählen</string>
+    <string name="project_gone">Dieses Projekt ist fertig oder weg. Tippen, um ein anderes zu wählen</string>
+    <string name="project_choose">Projekt wählen</string>
+    <string name="project_choose_unknown">Die Projekte kommen, sobald die App einen Server ab v0.15 erreicht. Fertig legt das Widget trotzdem ab.</string>
+    <string name="project_choose_empty">Keine offenen Projekte. Leg eins im Spiel an.</string>
+    <string name="project_no_deadline">ohne Frist</string>
+    <string name="project_due_today">heute fällig</string>
+    <string name="project_on_track">im Plan</string>
+    <plurals name="project_done_of">
+        <item quantity="one">%1$d von %2$d Aufgabe erledigt</item>
+        <item quantity="other">%1$d von %2$d Aufgaben erledigt</item>
+    </plurals>
+    <plurals name="project_days_left">
+        <item quantity="one">noch %1$d Tag</item>
+        <item quantity="other">noch %1$d Tage</item>
+    </plurals>
+    <plurals name="project_days_over">
+        <item quantity="one">%1$d Tag drüber</item>
+        <item quantity="other">%1$d Tage drüber</item>
+    </plurals>
+    <plurals name="project_days_behind">
+        <item quantity="one">%1$d Tag zurück</item>
+        <item quantity="other">%1$d Tage zurück</item>
+    </plurals>
     <string name="widget_habits_name">Gewohnheiten</string>
     <string name="widget_habits_description">Gewohnheiten antippen, ohne das Spiel zu öffnen</string>
     <string name="widget_habit_name">Eine Gewohnheit</string>
@@ -517,4 +559,23 @@
     <string name="habits_undo">Zurücknehmen: %s</string>
     <string name="habits_kind_good">Gute Gewohnheit</string>
     <string name="habits_kind_bad">Schlechte Gewohnheit</string>
+
+    <!-- Several accounts on this phone (ui/accounts/AccountSwitcher.kt). -->
+    <string name="accounts_title">Konten</string>
+    <string name="accounts_logged_out">Abgemeldet</string>
+    <string name="accounts_playing">Spielt</string>
+    <string name="accounts_add">+ Konto hinzufügen</string>
+    <string name="accounts_log_in_again">Neu anmelden</string>
+    <plurals name="accounts_waiting">
+        <item quantity="one">%1$d Häkchen wartet</item>
+        <item quantity="other">%1$d Häkchen warten</item>
+    </plurals>
+    <string name="accounts_remove">Von diesem Handy entfernen</string>
+    <string name="accounts_remove_hint">Anmeldung, wartende Häkchen und Einstellungen auf diesem Handy gehen verloren. Das Spiel auf dem Server bleibt.</string>
+    <string name="accounts_remove_go">Entfernen</string>
+    <!-- Below the login; %1$d = how many. -->
+    <string name="accounts_others">Andere Konten (%1$d)</string>
+    <string name="accounts_full">Kein Platz mehr, höchstens %1$d. Entferne zuerst ein Konto (in der Liste lange drücken).</string>
+    <string name="accounts_unsupported">Die WebView dieses Handys kann mehrere Konten nicht trennen. Ein Update davon kann helfen.</string>
+    <string name="backup_folder_taken">Ein anderes Konto sichert schon in diesen Ordner.</string>
 </resources>
