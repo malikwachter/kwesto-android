@@ -25,6 +25,7 @@ import de.kwesto.data.autoBackupName
 import de.kwesto.data.backupsToDelete
 import de.kwesto.data.isNewGame
 import de.kwesto.data.renamesForNewGame
+import de.kwesto.data.writeWhole
 import de.kwesto.ui.web.SessionCookie
 import de.kwesto.ui.web.appUserAgent
 import kotlinx.coroutines.CancellationException
@@ -142,7 +143,11 @@ object FolderBackups {
                 ?: DocumentsContract.createDocument(resolver, parent, "application/octet-stream", name)
                 ?: return BackupProblem.FAILED
             // "wt": write over the whole file, a shorter text must not leave the old end behind.
-            resolver.openOutputStream(target, "wt")?.use { it.write(file.text.toByteArray()) } ?: return BackupProblem.FAILED
+            val written = writeWhole(
+                file.text, created = name !in children, open = { resolver.openOutputStream(target, "wt") },
+                remove = { DocumentsContract.deleteDocument(resolver, target) },
+            )
+            if (!written) return BackupProblem.FAILED
             for (old in backupsToDelete(children.keys + name)) {
                 val uri = children[old] ?: continue
                 try {
