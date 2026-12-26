@@ -10,7 +10,7 @@ Log in to your own Kwesto server once, natively, and play the game as if it were
 - Create a new account right in the app, if the server's admin allows sign-up
 - Two-factor login: asks for the 6-digit code from your authenticator app (or a recovery code), if your account has it switched on
 - The game itself is the server's own page, logged in, always the version your server runs
-- Up to 6 accounts on one phone, also on different servers; one of them plays, you switch in the app
+- Up to 6 accounts on one phone, also on different servers; one of them plays, you switch in ⚙, with a server from v0.15
 - The look follows the server: the status bar takes the page's color scheme
 - Import and export of your game work like in the browser
 - Battles vibrate (boss hit, critical hit, level-up, new badge; switch in ⚙) and keep the screen on, with a server from v0.7; full screen during a fight with a server from v0.15

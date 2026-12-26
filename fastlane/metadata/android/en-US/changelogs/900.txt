@@ -1,0 +1,9 @@
+Several accounts on one phone, and two new widgets.
+- Up to 6 accounts, also on different servers: switch in the game's settings
+- Widget "Project": its wall, days left and the task in progress
+- Widget "Streak": your days and what today still needs
+- "New idea": long press on the icon, or share a text to "Kwesto idea"
+- Share a project's tasks as text
+- Full screen during a fight
+- Removing an account or logging out ends its login on the server
+Everything but the last point needs server 0.15.

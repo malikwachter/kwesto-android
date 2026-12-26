@@ -1,0 +1,9 @@
+Mehrere Konten auf einem Handy und zwei neue Widgets.
+- Bis zu 6 Konten, auch auf verschiedenen Servern: Wechsel in den Einstellungen
+- Widget „Projekt“: Mauer, Resttage und Aufgabe in Arbeit
+- Widget „Serie“: deine Tage und was heute noch fehlt
+- „Neue Idee“: lang aufs Symbol tippen oder Text an „Kwesto-Idee“ teilen
+- Projektaufgaben als Text teilen
+- Vollbild im Kampf
+- Konto entfernen beendet die Anmeldung auch auf dem Server
+Alles außer dem letzten Punkt braucht Server 0.15.
