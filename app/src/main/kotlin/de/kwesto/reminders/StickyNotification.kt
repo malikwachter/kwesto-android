@@ -10,6 +10,7 @@ import de.kwesto.data.PhaseKind
 import de.kwesto.data.StickyItem
 import de.kwesto.data.StickyMood
 import de.kwesto.data.StickyView
+import de.kwesto.data.battleEnd
 import de.kwesto.data.dayBar
 import java.util.Date
 
@@ -36,7 +37,7 @@ internal class StickyNotification(private val context: Context, private val view
         else -> item.title
     }
 
-    private val battleLine = view.battleUntil?.let { context.getString(R.string.remind_sticky_battle, clock(it)) }
+    private val battleLine = view.battleUntil?.let { context.getString(R.string.remind_sticky_battle, battleEnd(it, now, clock(it))) }
     private val nextLine = sticky.next?.time?.let { context.getString(R.string.remind_sticky_next, clock(it), sticky.next.title) }
     private val moreLine = sticky.more.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.remind_sticky_more, it, it) }
 

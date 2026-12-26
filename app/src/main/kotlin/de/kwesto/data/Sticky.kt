@@ -1,6 +1,10 @@
 package de.kwesto.data
 
 import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 
 /**
  * The lasting notification "right now" and the widget of the same name: the server's `sticky` list
@@ -114,6 +118,14 @@ fun stickyWakeUps(sticky: Sticky?): List<Long> {
     return listOfNotNull(sticky.until) + times + times.map { it - STICKY_COUNTDOWN_MS } +
         listOfNotNull(sticky.next?.time?.minus(STICKY_AHEAD_MS))
 }
+
+/**
+ * Until when the battle waits: the time alone ([clock], written the phone's way), with the weekday in front once that is a
+ * day or more away ("Sun 12:00"). So long it only waits after an outage of the server (0.16+), else until tomorrow at most.
+ */
+fun battleEnd(until: Long, now: Long, clock: String, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String =
+    if (until - now < DAY_MS) clock
+    else Instant.ofEpochMilli(until).atZone(zone).dayOfWeek.getDisplayName(TextStyle.SHORT_STANDALONE, locale) + " " + clock
 
 /** What kind of day the lasting notification shows. */
 enum class StickyMood {

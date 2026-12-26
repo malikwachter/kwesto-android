@@ -366,6 +366,8 @@ the switches per kind in its ⚙); the app knows no game rule.
   day change, filled up to now, points at the shown quests' times (red = missed, gold = to come), the
   pointer an emerald pixel diamond (`ic_day_tracker`), all done: full and green with a pixel star
   (`ic_day_star`). Older Android: a list (`InboxStyle`, up to 9 lines, the count on top).
+- **The battle's end** (`battleEnd`, also in the window and the widget): "until 12:00", with the weekday in front once it is
+  a day or more away ("until Sun 12:00"). So long it only waits after an outage of the server (0.16+).
 - **Wake-ups** (`stickyWakeUps`, part of `nextAlarm`): the day change, every shown time and an hour
   before (countdown), the next daily entering the server's 3-hour window, the battle's deadline and an
   hour before. Each alarm asks the server again, so the list changes as the day goes on. Offline past
