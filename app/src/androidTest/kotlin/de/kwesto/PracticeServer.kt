@@ -39,7 +39,7 @@ class PracticeServer : AutoCloseable {
     /** The next tap is counted, but its answer comes too late for the app (it gives up after 4 s). */
     @Volatile var nextTapIsSlow = false
 
-    /** The ids of the waiting taps that counted. Like the real server, each id only once. */
+    /** The ids of the taps that counted. Like the real server (0.16+), each id only once, sent directly or after waiting. */
     val counted: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** Every request so far, e.g. "GET /api/widget?hero=1", and what was sent with it. */
@@ -113,13 +113,13 @@ class PracticeServer : AutoCloseable {
         }
     }
 
-    /** A tick or a tap. What waited offline ("queued") can be refused, and a waiting tap's id counts once. */
+    /** A tick or a tap. What waited offline ("queued") can be refused, and a tap's id counts once. */
     private fun play(client: Socket, sent: JSONObject, tap: Boolean) {
         if (sent.optBoolean("queued")) {
             val error = if (sent.has("game") && sent.getString("game") != game) "error.other_game" else refuse
             if (error != null) return send(client, 400, """{"error": "$error", "params": {"again": $again}}""")
-            if (tap) counted += sent.getString("tap")
         }
+        if (tap && sent.has("tap")) counted += sent.getString("tap")
         if (tap && nextTapIsSlow) {
             nextTapIsSlow = false
             Thread.sleep(6_000)

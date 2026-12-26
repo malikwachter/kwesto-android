@@ -647,7 +647,8 @@ kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot
   the choice.
 - **A row:** stripe green (good) or red (bad), title, the week ("2/3 d" days of the goal, "1/3 free"
   taps left of the limit), today's taps, + or −.
-- **A tap** sends `POST /api/quests/<id>/tap`; the answer's `habit` replaces the row at once, its
+- **A tap** sends `POST /api/quests/<id>/tap` with an id of its own (`tap`, server 0.16+, older ones ignore it): if
+  the answer gets lost, the tap waits under the same id and doesn't count twice. The answer's `habit` replaces the row at once, its
   messages give the badge ("+12 XP", "free 0/3", "attack"). Badge and ↶ stay 5 s (`UNDO_MS`); ↶ sends
   `{"undo": true}`. The 5 s run outside the tap's broadcast: Android hands the app one at a time, so waiting
   inside it would hold up ↶ and the reminders' alarm. A pause day or a closed day greys the rows and blocks taps.

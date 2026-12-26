@@ -120,6 +120,23 @@ class HabitWidgetsTest : WidgetHostTest() {
         assertEquals(1, server.counted.size)
     }
 
+    /** The server counts the tap, but its answer comes too late: the tap waits and goes again with the same id. */
+    @Test
+    fun aTapWhoseAnswerIsLostCountsOnce() {
+        start()
+        val widget = placeChosen()
+        refresh()
+        server.nextTapIsSlow = true
+        tap(widget.button(count))
+        widget.says(text(R.string.habits_waiting))
+        refresh()
+        nothingWaits()
+        val sent = server.requests.filter { it.line.endsWith("/tap") }.map { JSONObject(it.body) }
+        assertTrue("Not sent again, so the lost answer was not tested: $sent", sent.any { it.optBoolean("queued") })
+        assertEquals("$sent", 1, sent.map { it.getString("tap") }.toSet().size)
+        assertEquals(1, server.counted.size)
+    }
+
     @Test
     fun onAClosedDayTheWidgetSaysSo() {
         start()

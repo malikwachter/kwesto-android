@@ -292,10 +292,12 @@ class KwestoServer(
     /**
      * A habit widget's tap (server 0.12+, older ones answer without `habit`): one tap for today, or with
      * [undo] one back. The answer brings the habit as it is now, so the widget needs no second request.
+     * [id]: the tap's own id (server 0.16+, older ones ignore it). If the answer gets lost, the tap waits with the
+     * same id ([queuedTap]), and a server that counted it already doesn't count it again.
      */
-    suspend fun tap(origin: String, cookie: String, quest: Long, undo: Boolean = false): TapAnswer = withContext(Dispatchers.IO) {
+    suspend fun tap(origin: String, cookie: String, quest: Long, undo: Boolean = false, id: String? = null): TapAnswer = withContext(Dispatchers.IO) {
         try {
-            val body = JSONObject().apply { if (undo) put("undo", true) }.toString()
+            val body = JSONObject().apply { if (undo) put("undo", true) else if (id != null) put("tap", id) }.toString()
             val response = request("$origin/api/quests/$quest/tap", body = body, cookie = cookie, quick = true)
             when {
                 response.noServer -> TapAnswer(TapResult.OFFLINE)

@@ -180,6 +180,20 @@ class KwestoServerTest {
         assertEquals(ExportFetch.NoAnswer, server.export(origin, login))
     }
 
+    /** The answer to a tap can get lost although it counted: then it goes again with the same id. */
+    @Test
+    fun aTapCarriesItsIdFromTheFirstTryOn() = runBlocking {
+        val path = "/api/quests/7/tap"
+        answers[path] = Triple(200, """{"messages": []}""", null)
+        server.tap(origin, "kw_session=x", 7, id = "id-1")
+        assertEquals("id-1", received[path]!!.getString("tap"))
+        assertFalse(received[path]!!.has("queued"))   // it counts for today, whatever day the phone thinks it is
+        server.queuedTap(origin, "kw_session=x", QueuedTap(7, "2026-12-26", "id-1"))
+        assertEquals("id-1", received[path]!!.getString("tap"))
+        server.tap(origin, "kw_session=x", 7, undo = true, id = "id-1")
+        assertFalse(received[path]!!.has("tap"))      // taking back is no tap of its own
+    }
+
     @Test
     fun kwestosOwnNoIsStillANo() = runBlocking {
         val login = "kw_session=x"

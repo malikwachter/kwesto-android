@@ -84,7 +84,7 @@ fun tapBadge(answer: JSONObject?): TapBadge {
 /**
  * A tap that found no server (server 0.12+): it waits on the phone and is sent later with
  * `"queued": true`, counting for its own game [day]. [id] makes it count once, however often it is
- * sent (the app retries). Like the queued ticks (data/CheckQueue.kt) it only queues for the game day
+ * sent (the app retries, and the first, direct try carries it too). Like the queued ticks (data/CheckQueue.kt) it only queues for the game day
  * it is now; the server takes up to 3 days back.
  */
 data class QueuedTap(val quest: Long, val day: String, val id: String)

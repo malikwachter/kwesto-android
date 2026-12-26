@@ -77,13 +77,14 @@ object CheckQueueing {
     /**
      * A habit widget's tap found no server: it waits, if the app knows the game day now (same rule as a
      * tick: only for the day it is now). Returns the day it waits for, null: it can't wait.
+     * [id]: the one it was already sent with; the server may have counted it, only its answer got lost.
      */
-    suspend fun addTap(context: Context, settings: AccountSettings, quest: Long): String? {
+    suspend fun addTap(context: Context, settings: AccountSettings, quest: Long, id: String = UUID.randomUUID().toString()): String? {
         val kept = settings.loadReminders()
         val now = System.currentTimeMillis()
         val day = settings.countDayNow(kept, now) ?: return null
         if (queueRefusal(day, dayClock(kept.text, kept.receivedAt), now, settings.newestDay()) != null) return null
-        settings.editTaps { it + QueuedTap(quest, day, UUID.randomUUID().toString()) }
+        settings.editTaps { it + QueuedTap(quest, day, id) }
         Reminding.debug("queue: tap waits, ${settings.loadTaps().size} waiting")
         schedule(context)
         return day

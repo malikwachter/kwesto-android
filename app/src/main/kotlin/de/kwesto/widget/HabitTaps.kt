@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /**
  * The habit widgets' taps (drawing: HabitWidget.kt, rules: data/HabitWidget.kt): what both widgets
@@ -124,7 +125,8 @@ object HabitWidgets {
         MARKS.update { it.copy(busy = it.busy + quest, error = null, errorQuest = quest) }
         settings.saveTapRefused(null)   // a new tap: the note about an older one has been seen
         redraw(context)
-        val answer = send(context, settings, quest, undo = false)
+        val id = UUID.randomUUID().toString()
+        val answer = send(context, settings, quest, undo = false, id)
         MARKS.update { it.copy(busy = it.busy - quest) }
         val at = System.currentTimeMillis()
         when (answer.result) {
@@ -135,7 +137,7 @@ object HabitWidgets {
                 )
             }
             TapResult.OFFLINE -> {
-                val day = CheckQueueing.addTap(context, settings, quest)
+                val day = CheckQueueing.addTap(context, settings, quest, id)
                 MARKS.update {
                     if (day == null) it.copy(error = R.string.habits_failed)
                     else it.copy(undo = it.undo + (quest to TapUndo(day, at)), error = R.string.habits_queued)
@@ -184,11 +186,11 @@ object HabitWidgets {
         redraw(context)
     }
 
-    private suspend fun send(context: Context, settings: AccountSettings, quest: Long, undo: Boolean): TapAnswer = try {
+    private suspend fun send(context: Context, settings: AccountSettings, quest: Long, undo: Boolean, id: String? = null): TapAnswer = try {
         val account = settings.account
         val cookie = account?.let { SessionCookie.header(it) }
         if (account == null || cookie == null) TapAnswer(TapResult.FAILED)
-        else KwestoServer(appUserAgent(context)).tap(account.origin, cookie, quest, undo)
+        else KwestoServer(appUserAgent(context)).tap(account.origin, cookie, quest, undo, id)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
