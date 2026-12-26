@@ -101,6 +101,8 @@ class AccountsTest : DeviceTest() {
         see(text(R.string.accounts_remove_hint))
         seeButton(text(R.string.accounts_remove_go)).click()
         waitFor("only one account to be left") { runBlocking { settings.accounts().list }.singleOrNull()?.takeIf { it.name == PracticeServer.SECOND } }
+        // Its login ends at the server too, and only its own.
+        waitFor("the server to hear of it") { server.players.filter { "/logout" in it }.takeIf { it == listOf("tester /api/logout") } }
         device.pressBack()
         playing(PracticeServer.SECOND)
     }

@@ -180,7 +180,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 
 | Message | When | The app … |
 |---|---|---|
-| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, forgets the account's things on the phone (reminders, waiting ticks, newest game day, the page's stored state), shows the native login. The account stays in the switcher, which opens if there are others. Another name typed at that login takes its place |
+| `logged-out` | the page's own login form shows, or its "Log out" found no server | clears the cookie, forgets the account's things on the phone (reminders, waiting ticks, newest game day, the page's stored state), shows the native login. A login still good is ended at the server too (`POST /api/logout`, best effort, nothing waits for it). The account stays in the switcher, which opens if there are others. Another name typed at that login takes its place |
 | `app-accounts` | ⚙ "App" → "Accounts" (server 0.15+) | opens the app's account switcher |
 | `theme-color` | the page's color scheme changes | colors the area behind the system bars |
 | `scheme` | the page shows or changes its color scheme (`html[data-theme]`, e.g. `glut`; also on older servers, nothing without the attribute) | colors its own screens in it and keeps it for the screens before the sign-in (`Settings.saveScheme`); unknown ids become Glut (`schemeOrDefault`) |
@@ -228,7 +228,7 @@ Up to 6 accounts (`ACCOUNTS_MAX`) on any mix of servers, also several on one ser
 - **On the phone:** `settings` holds what belongs to the phone and the list (`accounts`), `account-<id>` what belongs to one account. Ids are never given out twice. Whoever starts something for an account gets its `AccountSettings` once (`Settings.active()`) and keeps it to the end, so a job that is overtaken by a switch still writes to the right file. What it wants to show goes through `Reminding.ifActive`, which takes turns with `Reminding.switchTo`. Rows of the widgets and buttons of the notifications carry their account's id; a tap that comes after the switch does nothing.
 - **In the WebView:** a profile per account (`WebProfiles.kt`, androidx.webkit `MULTI_PROFILE`): own cookies, own page storage, own offline copy. Nothing is swapped or cleared when switching. The first account uses the default profile. A WebView without profiles: no `accounts` in the capabilities, so no row in ⚙, and there is one account as before. Profiles of removed accounts are emptied at once and deleted at the next start (one in use can't be deleted).
 - **The way there:** the app sends `"accounts": {"count", "max"}` in the capabilities; the page shows a row and sends `app-accounts`. The page never gets the other accounts' names or servers.
-- **Logging out** keeps the account in the list ("Log in again"), its waiting ticks go. Removing (long press) deletes everything of it on this phone; its login stays in the server's device list until it runs out.
+- **Logging out** keeps the account in the list ("Log in again"), its waiting ticks go. Removing (long press) deletes everything of it on this phone; its login is ended at the server too. Without a network it stays in the server's device list until it runs out.
 - **Update from before v0.9:** `takeOver()` copies the old values into `account-1`, writes the list last and deletes the old values at the next start. Interrupted, it starts again.
 - The app lock also covers the login as soon as there are other accounts behind it.
 

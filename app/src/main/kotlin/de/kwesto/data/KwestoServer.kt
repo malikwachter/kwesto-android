@@ -297,6 +297,18 @@ class KwestoServer(private val userAgent: String) {
         }
     }
 
+    /**
+     * Ends the login behind [cookie] at the server: else it would stay good, and in ⚙'s list of devices, for the rest of
+     * its 90 days. Best effort, false: not reached or already over.
+     */
+    suspend fun logout(origin: String, cookie: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            request("$origin/api/logout", body = "{}", cookie = cookie, quick = true).status == 200
+        } catch (_: IOException) {
+            false
+        }
+    }
+
     /** Sends a tap that waited offline (server 0.12+): it counts for its own day, its id only once. */
     suspend fun queuedTap(origin: String, cookie: String, tap: QueuedTap, game: String? = null): QueueSend = withContext(Dispatchers.IO) {
         try {

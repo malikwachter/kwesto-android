@@ -396,6 +396,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Logged out: no reminders, nothing kept that only counts with this login. */
     private suspend fun forget(own: AccountSettings) {
         val account = own.account ?: return
+        // The server hears of it too, on the side: without a network nothing here waits for it.
+        SessionCookie.header(account)?.let { cookie -> viewModelScope.launch { server.logout(account.origin, cookie) } }
         SessionCookie.clear(account)
         Reminding.stop(getApplication(), own)
         own.editQueue { emptyList() }   // its offline ticks neither
