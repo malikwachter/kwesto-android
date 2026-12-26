@@ -25,6 +25,8 @@ package de.kwesto.ui.web
  *   behind its card and looks for the server. Nothing else of this script runs there.
  * - "pull": at each touch, whether pulling down there may reload the page (`ok`): not in an open
  *   popup or menu, the battle, or a box that is scrolled. Only changes.
+ * - "pet": at a touch, whose pet it is (`hero`: `pet` and `egg` as in /api/widget's hero), from the page's
+ *   `globalThis.kwestoPet` (server 0.16+). Pull to refresh shows it (ui/web/PetRefresh.kt). Only changes.
  *
  * - "shown": the game has been drawn for the first time (the page's frame `#app` starts hidden). The app's
  *   start screen goes then (ui/start/StartHero.kt).
@@ -149,12 +151,20 @@ internal const val PAGE_SCRIPT = """
   };
   globalThis.__kwestoCovered = covered;
   let pull = null;
+  let pet = "";
+  const tellPet = () => {
+    let hero = null;
+    try { hero = globalThis.kwestoPet?.(); } catch { }   // the game isn't there yet
+    const text = hero ? JSON.stringify(hero) : "";
+    if (text && text !== pet) { pet = text; send({ type: "pet", hero }); }
+  };
   document.addEventListener("touchstart", (event) => {
     let ok = !covered();
     for (let el = event.target; ok && el instanceof Element && el !== document.documentElement; el = el.parentElement) {
       if (el.scrollTop > 0 || getComputedStyle(el).position === "fixed") ok = false;
     }
     if (ok !== pull) { pull = ok; send({ type: "pull", ok }); }
+    if (ok) tellPet();
   }, { capture: true, passive: true });
 
   // The keyboard slides in and makes the page shorter step by step. The WebView scrolls the focused field

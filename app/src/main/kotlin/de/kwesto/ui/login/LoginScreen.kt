@@ -33,7 +33,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -52,6 +51,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -75,7 +76,6 @@ import de.kwesto.LoginState
 import de.kwesto.Message
 import de.kwesto.R
 import de.kwesto.ui.about.AboutDialog
-import de.kwesto.ui.theme.Hero
 import de.kwesto.ui.theme.Kwesto
 import de.kwesto.ui.theme.KwestoTheme
 import de.kwesto.ui.theme.Pixel
@@ -105,9 +105,12 @@ class LoginActions(
     val onLeave: () -> Unit = {},
 )
 
-/** The native login: the hero, the title, and a card with step 1 (server) or step 2 (name, password). */
+/**
+ * The native login: the hero, the title, and a card with step 1 (server) or step 2 (name, password).
+ * [place] learns where the hero stands, so it can go on hopping there once the login is over.
+ */
 @Composable
-fun LoginScreen(state: LoginState, actions: LoginActions) {
+fun LoginScreen(state: LoginState, actions: LoginActions, place: HeroPlace = remember { HeroPlace() }) {
     val c = Kwesto.colors
     // Android 17+ and a server at home: Android's own dialog for the local network permission.
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -134,8 +137,7 @@ fun LoginScreen(state: LoginState, actions: LoginActions) {
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Hero(Modifier.size(96.dp))
-            Spacer(Modifier.height(20.dp))
+            LoginHero(state.busy, state.error != null, Modifier.onGloballyPositioned { place.top = it.positionInRoot().y })
             Text(stringResource(R.string.app_name).uppercase(), style = titleStyle())
             Text(
                 stringResource(R.string.tagline),
@@ -161,14 +163,6 @@ fun LoginScreen(state: LoginState, actions: LoginActions) {
                         }
                         state.notice?.let { Note(it, c.green) }
                         state.error?.let { Note(it, c.red) }
-                        if (state.busy) {
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth().height(6.dp),
-                                color = c.gold,
-                                trackColor = c.night,
-                                strokeCap = androidx.compose.ui.graphics.StrokeCap.Butt,
-                            )
-                        }
                     }
                 }
             }

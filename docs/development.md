@@ -65,12 +65,14 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/start/StartHero.kt`, `…/data/StartScreen.kt` | the start screen: the hopping hero, the start theme per scheme; its steps and times | how it hops |
 | `res/values/start.xml`, `res/drawable/ic_start_hero*.xml`, `start_window.xml` | Android's own part of the start: colors, themes, the hero standing still; the first two made by `tools/icon.py` | – |
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
+| `…/ui/login/LoginHero.kt` | the hero above it: walks while waiting, shakes after a no, hops after a yes (steps in `StartScreen.kt`) | how it moves |
 | `…/data/AppLock.kt` | app lock rules: the "lock again after" choices, when it locks again, what the page gets | the choices, default time |
 | `…/ui/lock/AppLockGate.kt` | app lock while the app runs: locked or not, the page's switch, Android's unlock dialog (`Unlocker`) | – |
 | `…/ui/lock/LockScreen.kt` | the lock screen over the game | lock screen look |
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
 | `…/ui/web/Bridge.kt` | the page's messages to the app (one `when` over `type`, table below) and what they may change on the screen (`BridgeHost`) | a new bridge message |
 | `…/ui/web/Reconnect.kt` | pull to refresh around the WebView, finding the server again while offline | when the page reloads |
+| `…/ui/web/PetRefresh.kt`, `…/data/PullPet.kt` | the pet that hangs from the upper edge while pulling and loading; its steps, faces and pictures | how it moves |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
 | `…/data/Offline.kt` | offline: whether an answer is Kwesto's own or a proxy's (`noServer`), the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing, what counts as "no server" |
 | `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), back online (turns green), pause day (gold) | look of the bars |
@@ -201,6 +203,7 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`), or one a proxy gave in Kwesto's place (see below) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
 | `no-game` | the page at `/` has neither `#app` nor `#login` (every server version has both): a proxy's error page, also one an older service worker kept. The rest of the script doesn't run there | like a page that didn't load: the card, and asking the server again |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
+| `pet` | at a touch: `hero` = what `globalThis.kwestoPet()` returns (server 0.16+), `pet` and `egg` as in `/api/widget`'s `hero`; only changes | the pet that hangs from the edge while pulling. An older server: the pet of the last answer for a widget, else a paw |
 | `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and not before the newest game day seen (the server's, a waiting tick's, or one the app counted on to itself at an alarm, a page load or a tick: `Settings.countDayNow`; a live answer's day always replaces it, also a later one: the server's clock may have been ahead; a guard against a clock set back by mistake, the server takes late ticks up to 3 days) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
 | `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`), or ⚙ can go one step back (server 0.13+, `kwestoCanGoBack()`, asked again at the page's event `kwestoback`) | back calls `kwestoBack()` first (closes the topmost, or one step back in ⚙), with nothing open Android's own back with its preview |
 | `shown` | the page has drawn the game for the first time (its frame `#app` starts hidden, in every server version) | the start screen goes (`ui/start/StartHero.kt`) |
@@ -254,8 +257,21 @@ One picture in two parts (draft S1, decided 2026-12-23), so nothing jumps betwee
   A page that loads but never says `shown` gets 5 s. With Android's animations off the hero stands still.
   Under the app lock the lock screen shows instead.
 
+**Right after a login** the hero is already there: it hops twice where it stood above the card (`ArrivedHero`), and
+again after a rest, until the page says `shown`. If a keyboard had pushed it out of sight, the start screen shows as always.
+
 After a change of a scheme's `night` or of the hero: `python3 tools/icon.py` (`StartHeroTest` notices a
 forgotten color).
+
+## Pull to refresh and waiting at the login
+
+Drafts P2 and W2, decided 2026-12-26. Both move in visible steps of 90 ms and stand still with Android's animations off.
+
+- **Pull to refresh:** `PetRefreshLayout` is Android's `SwipeRefreshLayout`. Its round circle can't be exchanged, so it stays
+  and does the work, but nobody sees it (`alpha` 0): the pet is drawn as far out as the circle has come. Its happy face says
+  "let go now". A lonely or sad pet has none. Without a pet the egg hangs there, before the first one the paw.
+- **Waiting at the login:** the hero walks on the spot, the ground moves along. The card keeps its height. TalkBack hears of
+  it as of a progress bar (`progressSemantics`). Any error after waiting makes the hero shake, a yes makes it hop.
 
 ## App icon in the scheme's color (switch needs a server from v0.14)
 

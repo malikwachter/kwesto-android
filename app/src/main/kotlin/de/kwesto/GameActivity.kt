@@ -33,6 +33,8 @@ import de.kwesto.ui.lock.LockScreen
 import de.kwesto.ui.lock.UnlockedHero
 import de.kwesto.ui.lock.Unlocker
 import de.kwesto.ui.login.LoginActions
+import de.kwesto.ui.login.ArrivedHero
+import de.kwesto.ui.login.HeroPlace
 import de.kwesto.ui.login.LoginScreen
 import de.kwesto.ui.start.StartHero
 import de.kwesto.ui.start.useStartScheme
@@ -132,6 +134,7 @@ private fun App(model: AppViewModel) {
     // The hero hops until the game's page shows for the first time (or something else does: an error, the
     // login). Above the blank cover too, so the start is one picture from Android's own on.
     var gameShown by remember(screen) { mutableStateOf(false) }
+    val heroPlace = remember { HeroPlace() }
     val starting = screen == Screen.Starting || (screen is Screen.Game && !gameShown)
     // Above whichever screen shows: after a crash the app asks once, then plays on as usual. A dialog is
     // a window of its own and would lie above the lock screen, so it waits until the game is unlocked.
@@ -143,8 +146,9 @@ private fun App(model: AppViewModel) {
     val switching by model.switching.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
         Box(if (covered) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
-            Screens(model, screen, covered, locked == true, onGameShown = {
+            Screens(model, screen, covered, locked == true, heroPlace, onGameShown = {
                 gameShown = true
+                heroPlace.top = null
                 model.onGameShown()
             })
         }
@@ -157,13 +161,17 @@ private fun App(model: AppViewModel) {
         // the old game is gone).
         val change = switching
         if (locked != true) {
-            if (change != null) SwitchPicture(change) else if (starting) StartHero()
+            // Straight from the login the hero stays where it stood, if it was in sight (a keyboard can push it out).
+            val arrived = heroPlace.top?.takeIf { it >= 0f && (screen as? Screen.Game)?.let { game -> model.freshLogin(game.account) } == true }
+            if (change != null) SwitchPicture(change) else if (starting && arrived != null) ArrivedHero(arrived) else if (starting) StartHero()
         }
     }
 }
 
 @Composable
-private fun Screens(model: AppViewModel, screen: Screen, covered: Boolean, locked: Boolean, onGameShown: () -> Unit) {
+private fun Screens(
+    model: AppViewModel, screen: Screen, covered: Boolean, locked: Boolean, heroPlace: HeroPlace, onGameShown: () -> Unit,
+) {
     val login by model.login.collectAsStateWithLifecycle()
     val news by model.news.collectAsStateWithLifecycle()
     val jump by model.jump.collectAsStateWithLifecycle()
@@ -186,8 +194,12 @@ private fun Screens(model: AppViewModel, screen: Screen, covered: Boolean, locke
                 onRecoveryCode = model::onRecoveryCode,
                 onLeaveCode = model::leaveCode,
                 onOthers = { model.openSwitcher() },
-                onLeave = model::leaveLogin,
+                onLeave = {
+                    heroPlace.top = null   // back to a game without a login: nothing to hop for
+                    model.leaveLogin()
+                },
             ),
+            heroPlace,
         )
         // A new screen for another account: nothing of the last one's page is left in it.
         is Screen.Game -> key(current.account.id) { GameScreen(

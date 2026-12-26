@@ -247,6 +247,7 @@ class PracticeServer : AutoCloseable {
               </dialog>
               <script>
                 globalThis.kwestoJumps = ["new", "today", "battle", "idea"];
+                globalThis.kwestoPet = () => ({ pet: { species: "fox", age: "grown", mood: null, sad: false }, egg: false });
                 const tell = (message) => KwestoApp.postMessage(JSON.stringify(message));
                 // The real page's stored answers lie in the cache "kw-api" (its service worker).
                 const showStored = async () => {

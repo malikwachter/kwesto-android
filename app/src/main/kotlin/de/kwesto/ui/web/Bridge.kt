@@ -19,6 +19,7 @@ import de.kwesto.data.QueuedCheck
 import de.kwesto.data.Settings
 import de.kwesto.data.keepAwakeUntil
 import de.kwesto.data.notifyChange
+import de.kwesto.data.parseHero
 import de.kwesto.data.reach
 import de.kwesto.reminders.CheckQueueing
 import de.kwesto.reminders.Notifications
@@ -148,6 +149,7 @@ internal fun handleBridgeMessage(message: JSONObject, host: BridgeHost) {
         "open" -> host.onPageOpen(message.optBoolean("open"))
         "shown" -> host.onPageShown()
         "pull" -> host.pullGate.ok = message.optBoolean("ok", true)
+        "pet" -> message.optJSONObject("hero")?.let { host.pullGate.hero = parseHero(it) }
         "theme-color" -> parseColor(message.optString("color"))?.let(host.onPageColor)
         // "Share" under a badge in the hero's page: the app draws the card and opens Android's share sheet.
         "share-badge" -> scope.launch {

@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -18,7 +17,9 @@ import de.kwesto.R
 import de.kwesto.data.CheckResult
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.AccountSettings
+import de.kwesto.data.HeroCard
 import de.kwesto.data.Reach
+import de.kwesto.data.heroNow
 import de.kwesto.data.offlineRetryDelay
 import de.kwesto.data.queueDoneScript
 import de.kwesto.reminders.CheckQueueing
@@ -35,6 +36,9 @@ import kotlinx.coroutines.launch
 /** Whether pulling down may reload the page where the finger is ("pull" from PAGE_SCRIPT). Plain, read by the view. */
 internal class PullGate {
     var ok = true
+
+    /** Whose pet hangs there while pulling ("pet" from PAGE_SCRIPT, else a widget's last answer). Null: not known. */
+    var hero: HeroCard? = null
 }
 
 /** The game's link to the server, as the app sees it. Compose state: the bars and the card follow it. */
@@ -81,15 +85,17 @@ internal fun rememberPullRefresh(
     // Pull to refresh: the page loads again. Not where pulling down means something else in the page
     // (a popup, the battle, a box that scrolls itself: PullGate) or while the page isn't at its top.
     val swipe = remember(webView) {
-        SwipeRefreshLayout(context).apply {
+        PetRefreshLayout(context) { pullGate.hero }.apply {
             addView(webView)
             setOnChildScrollUpCallback { _, _ -> webView.canScrollVertically(-1) || !pullGate.ok }
         }
     }
     val colors = Kwesto.colors
-    LaunchedEffect(swipe, colors) {
-        swipe.setColorSchemeColors(colors.gold.toArgb())
-        swipe.setProgressBackgroundColorSchemeColor(colors.panel.toArgb())
+    LaunchedEffect(swipe, colors) { swipe.tones = colors.pixelTones }
+    // A page of a server before 0.16 doesn't tell its pet: then a widget with the hero or the pet knows it.
+    LaunchedEffect(swipe) {
+        val kept = heroNow(settings.loadReminders(), System.currentTimeMillis())
+        if (pullGate.hero == null) pullGate.hero = kept
     }
 
     // Offline: is the server back? Only then the page loads again: a reload without it would replace
