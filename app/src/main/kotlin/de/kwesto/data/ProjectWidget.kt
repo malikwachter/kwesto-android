@@ -11,8 +11,8 @@ import java.time.temporal.ChronoUnit
  * 0.15+). Here is only what the picture shows and where; how a plan is worked out, only the server knows.
  */
 
-/** One check of the timeline: a milestone or the deadline. By [day], [need] tasks should be done. */
-data class ProjectCheck(val day: String, val open: Boolean, val need: Int)
+/** One check of the timeline: a milestone or the deadline. By [day], [need] tasks should be done; [missed]: they weren't, [missing] were left. */
+data class ProjectCheck(val day: String, val open: Boolean, val need: Int, val missed: Boolean = false, val missing: Int = 0)
 
 /** [asked]: so many tasks should be done by now. [behindDays]: null while the project is on track. [working]: the task in progress. */
 data class ProjectItem(
@@ -32,7 +32,10 @@ internal fun parseProjects(list: JSONArray?): List<ProjectItem>? = list?.let {
             start = p.text("start"), deadline = p.text("deadline"),
             onPlan = p.text("plan")?.let { plan -> plan != "behind" }, behindDays = p.optInt("behind_days", 0), asked = p.optInt("asked", 0),
             checks = (0 until checks.length()).mapNotNull { k ->
-                checks.optJSONObject(k)?.let { c -> ProjectCheck(c.optString("day"), c.optString("result") == "open", c.optInt("need", 0)) }
+                checks.optJSONObject(k)?.let { c -> 
+                    val result = c.optString("result")
+                    ProjectCheck(c.optString("day"), result == "open", c.optInt("need", 0), result == "missed", c.optInt("missing", 0))
+                 }
             },
             working = p.optJSONObject("working")?.text("title"),
         )
@@ -60,8 +63,9 @@ enum class Brick { CLEARED, MISSING, STANDING }
 /** A stretch of the wall, [from] to [to] in pixels from its left edge. */
 data class WallPart(val from: Int, val to: Int, val brick: Brick)
 
-/** One block per check, [from] to [to]; [next]: the first one still open, it gets a frame. */
-data class WallBlock(val from: Int, val to: Int, val next: Boolean, val parts: List<WallPart>)
+/** One block per check, [from] to [to]; [next]: the first one still open, it gets a frame.
+ * [post]: a missed check whose tasks are all due later now, only a thin red post without bricks. */
+data class WallBlock(val from: Int, val to: Int, val next: Boolean, val parts: List<WallPart>, val post: Boolean = false)
 
 /** [arrow]: where today is, in pixels from the left. */
 data class Wall(val blocks: List<WallBlock>, val arrow: Int)
@@ -70,17 +74,23 @@ data class Wall(val blocks: List<WallBlock>, val arrow: Int)
 const val BRICKS_JOINED = 25
 const val BRICKS_MELTED = 60
 
-/** How many tasks belong to each check: up to its goal, never fewer than the one before, the last takes the rest. */
+/**
+ * How many tasks belong to each check: up to its goal, never fewer than the one before, the last takes the rest. After
+ * a missed check the deadline may have been moved: when a later check asks for no more than it did, its open tasks
+ * are due there now, and it keeps only what was done. The page's rule (siegeParts in siege.js).
+ */
 internal fun wallParts(checks: List<ProjectCheck>, total: Int): List<IntRange> {
     var before = 0
     return checks.mapIndexed { i, c ->
-        val upTo = if (i == checks.lastIndex) total else minOf(total, maxOf(before, c.need))
+        val again = c.missed && checks.drop(i + 1).any { it.need <= c.need }
+        val upTo = if (i == checks.lastIndex) total else minOf(total, maxOf(before, if (again) c.need - c.missing else c.need))
         (before until upTo).also { before = upTo }
     }
 }
 
 /**
- * The wall on [width] pixels; [dp] = pixels per dp. Every block is equally wide, whatever its days. Null without a
+ * The wall on [width] pixels; [dp] = pixels per dp. Every block is equally wide, whatever its days, only
+ * the posts are thin. Null without a
  * deadline or tasks: then a plain bar stands there.
  */
 fun wallOf(shown: ProjectShown, width: Int, dp: Float): Wall? {
@@ -90,12 +100,19 @@ fun wallOf(shown: ProjectShown, width: Int, dp: Float): Wall? {
     // Many checks on a small widget: the gaps shrink before the blocks do.
     val gap = minOf(4 * dp, width / (n * 4f))
     val pad = minOf(3 * dp, width / (n * 8f))
-    val wide = (width - gap * (n - 1)) / n
+    val tasksOf = wallParts(p.checks, p.total)
+    val posts = tasksOf.mapIndexed { k, tasks -> tasks.isEmpty() && p.checks[k].missed }
+    val thin = posts.count { it }
+    val post = minOf(6 * dp, width / (n * 4f))
+    val wide = (width - gap * (n - 1) - post * thin) / (n - thin)   // some block has a task, so not all are posts
     val next = p.checks.indexOfFirst { it.open }
     fun brick(i: Int) = if (i < p.done) Brick.CLEARED else if (i < p.asked) Brick.MISSING else Brick.STANDING
-    val blocks = wallParts(p.checks, p.total).mapIndexed { k, tasks ->
-        val left = k * (wide + gap)
-        val from = left + pad
+    var left = 0f
+    val blocks = tasksOf.mapIndexed { k, tasks ->
+        val start = left
+        left += (if (posts[k]) post else wide) + gap
+        if (posts[k]) return@mapIndexed WallBlock(start.toInt(), maxOf(start.toInt() + 1, (start + post).toInt()), false, emptyList(), post = true)
+        val from = start + pad
         val room = wide - 2 * pad
         val count = tasks.count()
         val seam = if (p.total > BRICKS_JOINED) 0f else minOf(2 * dp, room / (count * 3f))
@@ -105,20 +122,21 @@ fun wallOf(shown: ProjectShown, width: Int, dp: Float): Wall? {
             WallPart(x.toInt(), maxOf(x.toInt() + 1, (x + one).toInt()), brick(i))
         }
         if (p.total > BRICKS_MELTED) parts = parts.groupBy { it.brick }.map { (look, all) -> WallPart(all.first().from, all.last().to, look) }
-        WallBlock(left.toInt(), (left + wide).toInt(), k == next, parts)
+        WallBlock(start.toInt(), (start + wide).toInt(), k == next, parts)
     }
-    return Wall(blocks, (width * todayShare(shown, next)).toInt())
+    if (next < 0) return Wall(blocks, width)
+    val passed = posts.take(next).count { it }
+    val at = (next - passed + shareOfDays(shown, next)) / (n - thin)
+    return Wall(blocks, (at * (width - thin * (post + gap)) + passed * (post + gap)).toInt())
 }
 
-/** Where today is on the wall, 0 to 1. */
-private fun todayShare(shown: ProjectShown, next: Int): Float {
-    if (next < 0) return 1f
+/** How much of the time from the check before it to the [next] one is over, 0 to 1. */
+private fun shareOfDays(shown: ProjectShown, next: Int): Float {
     val checks = shown.item.checks
     val from = dateOf(if (next > 0) checks[next - 1].day else shown.item.start)
     val to = dateOf(checks[next].day)
-    val share = if (from == null || to == null || shown.today == null) 0f
+    return if (from == null || to == null || shown.today == null) 0f
         else (ChronoUnit.DAYS.between(from, shown.today).toFloat() / maxOf(1L, ChronoUnit.DAYS.between(from, to))).coerceIn(0f, 1f)
-    return (next + share) / checks.size
 }
 
 /** Below this width (dp) only title, wall and one line. */

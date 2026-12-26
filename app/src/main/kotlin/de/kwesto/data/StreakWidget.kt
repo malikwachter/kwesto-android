@@ -44,7 +44,8 @@ fun streakNow(kept: KeptReminders, now: Long): StreakShown? {
         pausedNow(kept, now) -> StreakShown(days, StreakState.PAUSED)
         s.met && days > 0 -> StreakShown(days, StreakState.COUNTS, s.needed, s.needed)
         // Lost in the battle, or a new game's trial day: whatever is done now, today adds nothing.
-        s.counted -> StreakShown(days, StreakState.UNKNOWN)
+        s.counted && (s.needed > 0 || days == 0) -> StreakShown(days, StreakState.UNKNOWN)
+        // Also once such a day was closed in the evening.
         s.needed <= 0 -> StreakShown(days, StreakState.FREE)
         else -> StreakShown(days, StreakState.OPEN, s.done.coerceIn(0, s.needed), s.needed)
     }

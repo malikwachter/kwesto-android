@@ -594,7 +594,8 @@ One project's wall as on the quest page (`widget/ProjectWidget.kt`, rules in `da
   `ProjectWidgetSettingsActivity`. Finished or deleted: the server lists it no more, the widget offers to choose again.
   A replaced game or a removed account takes the choice away, as with the habits.
 - **The wall:** a block per check, equally wide; gold = to do, green floor = done, red stripes = the open ones among
-  the first `asked`; the next check has a frame, the arrow is today. The server sends no stars, so all bricks are equally
+  the first `asked`; the next check has a frame, the arrow is today. A missed
+  check whose tasks are due later now (the deadline was moved) is a thin red post, its open tasks stand in the later block. The server sends no stars, so all bricks are equally
   high. No deadline or no tasks: a plain bar.
 - **After the day change** without an answer the days go on, but "on track" goes: only the server knows it.
 - **A tap** opens the quest page. With a task in progress its hammer strikes twice first (`ProjectTapAction`, about half a

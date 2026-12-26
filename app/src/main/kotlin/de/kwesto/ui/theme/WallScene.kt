@@ -20,7 +20,8 @@ fun wallFrame(dp: Float): Int = maxOf(1, (2 * dp).toInt())
 
 /**
  * A project's wall as on the quest page (siege.js, .siege in style.css): a block per check, gold = still to do, a green
- * floor = done, red stripes = should be done by now. [late]: today's arrow is red. [width]: of the whole picture, the [wall] is
+ * floor = done, red stripes = should be done by now,
+ * a red post = a missed check whose tasks are due later now. [late]: today's arrow is red. [width]: of the whole picture, the [wall] is
  * two frames narrower. [dp]: pixels per dp.
  */
 fun wallBitmap(wall: Wall, width: Int, dp: Float, late: Boolean, c: KwestoColors): Bitmap {
@@ -41,7 +42,7 @@ fun wallBitmap(wall: Wall, width: Int, dp: Float, late: Boolean, c: KwestoColors
             // In "contrast" every border is white, a white frame would not show there (themes.css).
             box(block.from - frame, top - frame, block.to + frame, bottom + frame, if (c === ContrastColors) c.blue else c.text)
         }
-        box(block.from, top, block.to, bottom, c.border)
+        box(block.from, top, block.to, bottom, if (block.post) c.red else c.border)
         for (part in block.parts) {
             when (part.brick) {
                 Brick.STANDING -> box(part.from, top + pad, part.to, bottom - pad, c.gold)

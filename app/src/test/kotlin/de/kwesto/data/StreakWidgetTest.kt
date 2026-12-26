@@ -30,6 +30,8 @@ class StreakWidgetTest {
     fun nothingToLoseOnAPauseDayOrWithoutQuests() {
         assertEquals(StreakShown(22, StreakState.PAUSED), shown(22, 0, 3, paused = true))
         assertEquals(StreakShown(22, StreakState.FREE), shown(22, 0, 0))
+        assertEquals(StreakShown(22, StreakState.FREE), shown(22, 0, 0, counted = true))   // closed with nothing due
+        assertEquals(StreakShown(0, StreakState.UNKNOWN), shown(0, 0, 0, counted = true))   // … or died that evening
         assertTrue(StreakState.PAUSED.burns && StreakState.FREE.burns)
         assertFalse(StreakState.OPEN.burns)
     }

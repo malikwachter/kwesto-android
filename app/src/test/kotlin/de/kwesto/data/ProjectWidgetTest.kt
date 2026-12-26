@@ -74,6 +74,41 @@ class ProjectWidgetTest {
         assertNull(wallOf(projectShown(item.copy(total = 0), null, 0), 300, 1f))
     }
 
+    private fun missed(need: Int, missing: Int) = ProjectCheck("2026-12-10", false, need, missed = true, missing = missing)
+    private fun open(day: String, need: Int) = ProjectCheck(day, true, need)
+
+    /** The page's examples (siegeParts in siege.js), so both draw the same wall. */
+    @Test
+    fun missedTasksDueLaterMoveThere() {
+        val later = listOf(open("2026-12-30", 2), open("2027-01-05", 4), open("2027-01-10", 6))
+        assertEquals(listOf(0, 2, 2, 2), wallParts(listOf(missed(2, 2)) + later, 6).map { it.count() })
+        assertEquals(listOf(1, 0, 1, 2, 2), wallParts(listOf(missed(2, 1), missed(4, 4)) + later, 6).map { it.count() })
+        // The deadline stayed: the missed tasks stay where they were.
+        assertEquals(listOf(2, 2), wallParts(listOf(missed(2, 2), open("2026-12-30", 4)), 4).map { it.count() })
+        // A server that doesn't say how many: as before, without a crash.
+        assertEquals(listOf(2, 0, 2, 2), wallParts(listOf(missed(2, 0)) + later, 6).map { it.count() })
+    }
+
+    @Test
+    fun aMissedCheckWithoutTasksIsAThinPost() {
+        val item = shown(answer()).item.copy(
+            done = 0, total = 6, checks = listOf(ProjectCheck("2026-12-22", false, 2, missed = true, missing = 2), open("2026-12-30", 2), open("2027-01-05", 4), open("2027-01-10", 6)),
+        )
+        val wall = wallOf(projectShown(item, DayClock("2026-12-26", 1), 0), 300, 1f)!!
+        assertEquals(listOf(true, false, false, false), wall.blocks.map { it.post })
+        assertEquals(6, wall.blocks[0].to - wall.blocks[0].from)
+        assertEquals(10, wall.blocks[1].from)
+        assertEquals(300, wall.blocks.last().to)
+        assertEquals(1, wall.blocks.drop(1).map { (it.to - it.from + 1) / 2 }.distinct().size)   // equally wide, up to rounding
+        assertEquals(58, wall.arrow)   // past the post, half of the first of three blocks
+    }
+
+    @Test
+    fun readsWhatAMissedCheckLacked() {
+        val text = answer().replace("\"result\": \"met\", \"need\": 5", "\"result\": \"missed\", \"need\": 5, \"missing\": 3")
+        assertEquals(ProjectCheck("2026-12-20", false, 5, missed = true, missing = 3), shown(text).item.checks.first())
+    }
+
     @Test
     fun pastTheLastCheckTheArrowIsAtTheEnd() {
         val item = shown(answer()).item
