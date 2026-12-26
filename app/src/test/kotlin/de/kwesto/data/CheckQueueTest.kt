@@ -105,6 +105,18 @@ class CheckQueueTest {
         assertTrue(!plain.has("params"))
     }
 
+    /** One answer holds for a day's ticks and taps, for an hour, and only for that account. */
+    @Test
+    fun aDayTheServerDoesNotTakeYetIsLeftAloneForAnHour() {
+        val days = NotYetDays()
+        assertTrue(!days.has(1, "2026-12-20", 0))
+        days.add(1, "2026-12-20", 5_000)
+        assertTrue(days.has(1, "2026-12-20", 5_000 + NOT_YET_MS - 1))
+        assertTrue(!days.has(1, "2026-12-20", 5_000 + NOT_YET_MS))
+        assertTrue(!days.has(1, "2026-12-21", 5_000))
+        assertTrue(!days.has(2, "2026-12-20", 5_000))
+    }
+
     @Test
     fun theWaitingTicksGoBackIntoThePage() {
         val queue = listOf(QueuedCheck(7, "2027-01-30"), QueuedCheck(8, "2027-01-29"), QueuedCheck(9, "2027-01-30"))

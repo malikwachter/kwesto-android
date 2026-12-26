@@ -1,6 +1,7 @@
 package de.kwesto.reminders
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -12,6 +13,7 @@ import androidx.work.WorkerParameters
 import de.kwesto.data.AccountSettings
 import de.kwesto.data.ERROR_OTHER_GAME
 import de.kwesto.data.KwestoServer
+import de.kwesto.data.NotYetDays
 import de.kwesto.data.QueueSend
 import de.kwesto.data.QueuedCheck
 import de.kwesto.data.QueuedTap
@@ -36,11 +38,12 @@ import java.util.concurrent.TimeUnit
  * network again (also with the app closed). What came of each one goes to the page ([results]).
  * The habit widgets' taps wait here too ([addTap], data/HabitWidget.kt), sent after the ticks.
  * What waits lies in its account's own file and is only ever sent with that account's login. While another
- * account plays it stays there; the server takes it up to 3 days later.
+ * account plays it stays there; the server takes it up to 3 days later (7 for an outage day, server 0.16+).
  */
 object CheckQueueing {
     internal const val WORK = "check-queue"
     private val sending = Mutex()   // the worker and the game's "server is back" never send the same tick twice
+    private val notYet = NotYetDays()   // only touched while [sending]
 
     private val sent = MutableSharedFlow<TickAnswer>(extraBufferCapacity = 64)
 
@@ -95,7 +98,10 @@ object CheckQueueing {
         true
     }
 
-    /** Sends what waits, oldest first. Returns how many got an answer; stops at the first that got none. */
+    /**
+     * Sends what waits, oldest first; stops at the first that got no answer. Returns how many are gone from the queue,
+     * counted or refused. What the server doesn't take yet ([QueueSend.NotYet]) stays and goes along with later answers.
+     */
     suspend fun send(context: Context, settings: AccountSettings): Int = sending.withLock {
         val queue = settings.loadQueue()
         val taps = settings.loadTaps()
@@ -112,9 +118,11 @@ object CheckQueueing {
         var answered = 0
         var reached = true
         for (check in queue) {
+            if (notYet.has(account.id, check.day, SystemClock.elapsedRealtime())) continue
             val result = server.queuedCheck(origin, cookie, check, game)
             Reminding.debug("queue: answer ${(result as? QueueSend.Refused)?.error ?: result}")
             if (result == QueueSend.NoServer) { reached = false; break }
+            if (result == QueueSend.NotYet) { notYet.add(account.id, check.day, SystemClock.elapsedRealtime()); continue }
             settings.editQueue { list -> list - check }
             sent.tryEmit(TickAnswer(account.id, check, result))
             answered++
@@ -123,9 +131,11 @@ object CheckQueueing {
         // A refused tap (too old, a pause day, the habit deleted) is dropped, and the habit widgets say so:
         // its "waiting" was shown as coming, so it must not just vanish.
         for (tap in taps.takeIf { reached }.orEmpty()) {
+            if (notYet.has(account.id, tap.day, SystemClock.elapsedRealtime())) continue
             val result = server.queuedTap(origin, cookie, tap, game)
             Reminding.debug("queue: tap answer ${(result as? QueueSend.Refused)?.error ?: result}")
             if (result == QueueSend.NoServer) break
+            if (result == QueueSend.NotYet) { notYet.add(account.id, tap.day, SystemClock.elapsedRealtime()); continue }
             settings.editTaps { list -> list.filter { it.id != tap.id } }
             answered++
             if (otherGame(result)) return@withLock answered.also { otherGame(context, settings) }
@@ -134,8 +144,16 @@ object CheckQueueing {
                 settings.saveTapRefused(RefusedTap(tap.quest, today, result.error))
             }
         }
-        if (answered > 0) Reminding.soon(context)   // the lists and the lasting notification change
+        // The lists and the lasting notification change. Not after a mere "not yet": the next answer would send it again
+        // and ask for the next one, round and round.
+        if (answered > 0) Reminding.soon(context)
         answered
+    }
+
+    /** Is there anything the server could take now? A tick made while [send] ran too: its own job was not started then (KEEP). */
+    suspend fun moreToSend(settings: AccountSettings): Boolean = sending.withLock {
+        val now = SystemClock.elapsedRealtime()
+        (settings.loadQueue().map { it.day } + settings.loadTaps().map { it.day }).any { !notYet.has(settings.account?.id ?: 0, it, now) }
     }
 
     private fun otherGame(result: QueueSend) = (result as? QueueSend.Refused)?.error == ERROR_OTHER_GAME
@@ -165,6 +183,6 @@ class CheckQueueWorker(context: Context, params: WorkerParameters) : CoroutineWo
         Reminding.debug("queue: worker runs (attempt ${runAttemptCount + 1})")
         val settings = Settings(applicationContext).active()
         CheckQueueing.send(applicationContext, settings)
-        return if (settings.waitingCount() > 0) Result.retry() else Result.success()
+        return if (CheckQueueing.moreToSend(settings)) Result.retry() else Result.success()
     }
 }

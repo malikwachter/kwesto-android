@@ -70,6 +70,9 @@ data class AutoBattle(
  * phase starting today shows). [firstDay]: a new game's first day, without boss and battle; null: a server
  * before 0.14, which doesn't say.
  * [nextBossWake]: the day change while there is no boss, it brings the next one.
+ * [outage]: nobody could reach the server for most of today (servers from 0.16 on): no battle and nothing is at risk, but
+ * ticks and taps count as always, so it is no pause day ([paused] is false). The server leaves out the reminders that
+ * would only press; what comes tomorrow is in the list already, so the app never drops a kind itself.
  */
 data class ReminderAnswer(
     val reminders: List<Reminder>,
@@ -91,6 +94,7 @@ data class ReminderAnswer(
     val nextBossWake: Long? = null,
     val streak: StreakCard? = null,
     val projects: List<ProjectItem>? = null,
+    val outage: Boolean = false,
 )
 
 /** The kinds this app version shows. The server may know more later: those are left out, not guessed at. */
@@ -147,6 +151,7 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     val boss = json.optJSONObject("boss")?.let { parseBoss(it, receivedAt) }   // servers from 0.10 on, with ?boss=1
     // `paused` is always sent by newer servers; older ones say it only in the parts that were asked for.
     val paused = json.optBoolean("paused", false) || sticky?.pause == true || home?.pause == true || boss?.paused == true
+    val outage = json.optBoolean("outage", false)   // servers from 0.16 on
     val habits = parseHabits(json.optJSONObject("habits"))   // servers from 0.12 on, with ?habits=1
     val streak = parseStreak(json.optJSONObject("streak"))   // servers from 0.15 on, with ?streak=1
     val projects = parseProjects(json.optJSONArray("projects"))   // the same, with ?projects=1
@@ -156,13 +161,14 @@ fun parseReminders(text: String, receivedAt: Long): ReminderAnswer? = runCatchin
     // also without the lasting notification. While the hero widget is placed always: a rest or boost
     // time started after closing the day begins tomorrow, and only the next answer brings its chip.
     // The habit widgets too: a new day starts every habit at 0 taps. And the streak's flame goes grey again,
-    // and a project has one day less.
-    val dayChangeWake = if (paused || phase != null || hero != null || habits != null || streak != null || projects != null) clock?.until else null
+    // and a project has one day less. And after an outage day there is a battle again.
+    val dayChangeWake = if (paused || outage || phase != null || hero != null || habits != null || streak != null || projects != null) clock?.until else null
     // The game's id (servers from 0.12 on): new after an import or a new game, see [gameReplaced].
     val game = gameOf(json)
     val firstDay = if (json.has("first_day")) json.optBoolean("first_day") else null
     ReminderAnswer(reminders, battle, sticky, home, hero, badges, goal, encounter, calendar, boss, paused, phase, dayChangeWake, habits, game,
-        firstDay = firstDay, nextBossWake = if (boss == null && firstDay != null) clock?.until else null, streak = streak, projects = projects)
+        firstDay = firstDay, nextBossWake = if (boss == null && firstDay != null) clock?.until else null, streak = streak, projects = projects,
+        outage = outage)
 }.getOrNull()
 
 /** "in" (seconds from the answer) as the phone's clock, like the reminders' times. */

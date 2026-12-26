@@ -191,6 +191,21 @@ class KwestoServerTest {
         assertEquals(ExportFetch.Failed, server.export(origin, login))
     }
 
+    /** Too old, but the admin could still mark that day as an outage day: the tick or tap keeps waiting. */
+    @Test
+    fun aTickForADayThatMayStillCountKeepsWaiting() = runBlocking {
+        val login = "kw_session=x"
+        val tick = QueuedCheck(7, "2026-12-21")
+        val tap = QueuedTap(7, "2026-12-21", "id-1")
+        fun answer(params: String) = listOf("check", "tap").forEach { answers["/api/quests/7/$it"] = Triple(400, error("error.late_too_old", params), null) }
+        answer("""{"days": 3, "again": true}""")
+        assertEquals(QueueSend.NotYet, server.queuedCheck(origin, login, tick))
+        assertEquals(QueueSend.NotYet, server.queuedTap(origin, login, tap))
+        answer("""{"days": 3}""")   // the day can't be marked any more, or an older server
+        assertEquals(QueueSend.Refused("error.late_too_old", """{"days":3}"""), server.queuedCheck(origin, login, tick))
+        assertEquals(QueueSend.Refused("error.late_too_old", """{"days":3}"""), server.queuedTap(origin, login, tap))
+    }
+
     @Test
     fun aRestartingServerIsNotAWrongAddress() = runBlocking {
         answers["/api/logged-in"] = Triple(502, "<html>Bad Gateway</html>", null)

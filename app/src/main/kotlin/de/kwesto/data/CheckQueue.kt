@@ -7,7 +7,8 @@ import java.time.LocalDate
 /**
  * Offline check-offs (server 0.10+): a tick that found no server waits on the phone and is sent later
  * with `"queued": true`. It counts for the game day it was made on, however late it arrives; the
- * server takes up to 3 days back (its LATE_CHECK_MAX_DAYS). The app's rule: the app ends the
+ * server takes up to 3 days back (its LATE_CHECK_MAX_DAYS), for a day nobody could reach it up to 7 (0.16+). Only the
+ * server knows these numbers: a tick waits until it says yes or no. The app's rule: the app ends the
  * game day offline too, so a tick only queues for the day it is *now*, and a clock set back is no
  * way into an earlier day (once a day was seen, nothing for an earlier one). Seen means: the server
  * said it, a tick waited for it, or the app counted on to it (an alarm, the page opening, a tick;
@@ -79,7 +80,28 @@ fun queueFromJson(text: String?): List<QueuedCheck> = runCatching {
 sealed interface QueueSend {
     data object Counted : QueueSend
     data class Refused(val error: String, val params: String? = null) : QueueSend
+    /**
+     * Too old, but the server's admin could still mark that day as one nobody could reach it (`"again": true` in the
+     * refusal, servers from 0.16 on), and then it counts: it keeps waiting ([NotYetDays]).
+     */
+    data object NotYet : QueueSend
     data object NoServer : QueueSend   // still unreachable (or logged out for now): it keeps waiting
+}
+
+/** So long the ticks and taps of a day the server doesn't take yet are left alone. */
+const val NOT_YET_MS = HOUR_MS
+
+/**
+ * The days the server answered with [QueueSend.NotYet], by account. The answer holds for the whole day, so its other ticks
+ * and taps needn't ask, and that day only every [NOT_YET_MS]: they are sent before each answer the reminders wait for.
+ * Only in memory: after a new start of the app one more question does no harm. Times: any clock that only goes on.
+ */
+class NotYetDays {
+    private val until = mutableMapOf<Pair<Int, String>, Long>()
+
+    fun add(account: Int, day: String, now: Long) { until[account to day] = now + NOT_YET_MS }
+
+    fun has(account: Int, day: String, now: Long): Boolean = now < (until[account to day] ?: Long.MIN_VALUE)
 }
 
 /** For the page: globalThis.kwestoQueueDone({id, day, ok, error, params}) (params: server 0.10 from dc3e01b). */

@@ -272,17 +272,21 @@ class KwestoServer(
             // [game]: the game it was ticked in, so a server with another game by now refuses it (ERROR_OTHER_GAME).
             val body = JSONObject().put("done", true).put("day", check.day).put("queued", true)
                 .apply { game?.let { put("game", it) } }.toString()
-            val response = request("$origin/api/quests/${check.quest}/check", body = body, cookie = cookie, quick = true)
-            when {
-                response.ok -> QueueSend.Counted
-                response.status == 400 && response.error.isNotEmpty() ->
-                    QueueSend.Refused(response.error, response.json?.optJSONObject("params")?.toString())
-                else -> QueueSend.NoServer.also { debugQueue("status ${response.status}") }
-            }
+            queueAnswer(request("$origin/api/quests/${check.quest}/check", body = body, cookie = cookie, quick = true))
         } catch (e: IOException) {
             debugQueue("no answer: ${e.javaClass.simpleName}")
             QueueSend.NoServer
         }
+    }
+
+    /** What a waiting tick or tap came to. Only Kwesto's own no counts (400 with an error), anything else is no answer. */
+    private fun queueAnswer(response: Response): QueueSend {
+        if (response.ok) return QueueSend.Counted
+        if (response.status != 400 || response.error.isEmpty()) {
+            return QueueSend.NoServer.also { debugQueue("status ${response.status}") }
+        }
+        val params = response.json?.optJSONObject("params")
+        return if (params?.optBoolean("again") == true) QueueSend.NotYet else QueueSend.Refused(response.error, params?.toString())
     }
 
     /**
@@ -325,13 +329,7 @@ class KwestoServer(
         try {
             val body = JSONObject().put("queued", true).put("day", tap.day).put("tap", tap.id)
                 .apply { game?.let { put("game", it) } }.toString()
-            val response = request("$origin/api/quests/${tap.quest}/tap", body = body, cookie = cookie, quick = true)
-            when {
-                response.ok -> QueueSend.Counted
-                response.status == 400 && response.error.isNotEmpty() ->
-                    QueueSend.Refused(response.error, response.json?.optJSONObject("params")?.toString())
-                else -> QueueSend.NoServer.also { debugQueue("tap: status ${response.status}") }
-            }
+            queueAnswer(request("$origin/api/quests/${tap.quest}/tap", body = body, cookie = cookie, quick = true))
         } catch (e: IOException) {
             debugQueue("tap: no answer: ${e.javaClass.simpleName}")
             QueueSend.NoServer

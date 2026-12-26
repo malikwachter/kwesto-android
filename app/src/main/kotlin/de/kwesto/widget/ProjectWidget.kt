@@ -54,8 +54,11 @@ import de.kwesto.data.PROJECT_WIDE_MIN_WIDTH
 import de.kwesto.data.ProjectShown
 import de.kwesto.data.Settings
 import de.kwesto.data.dayClock
+import de.kwesto.data.projectOf
 import de.kwesto.data.projectShown
 import de.kwesto.data.schemeOrDefault
+import de.kwesto.data.trailFromText
+import de.kwesto.data.trailToText
 import de.kwesto.data.wallOf
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.theme.HAMMER_STRIKE
@@ -94,13 +97,13 @@ class ProjectWidget : GlanceAppWidget() {
             val projects = kept.answer?.projects
             // The answer's own account, not the active one: after a switch both change in the same moment.
             val chosen = chosen(currentState(), kept.account)
-            val item = projects?.firstOrNull { it.id == chosen }
+            val item = projects?.let { projectOf(it, chosen) }
             val choose = actionStartActivity(chooseIntent(context, widget))
             Frame(c) {
                 when {
                     loggedOut -> LoggedOut(c)
                     // Before the first answer too: the choice needs none, its window asks by itself.
-                    chosen == null -> Words(context.getString(R.string.project_none_chosen), choose, c)
+                    chosen.isEmpty() -> Words(context.getString(R.string.project_none_chosen), choose, c)
                     projects == null -> Words(context.getString(R.string.now_open_game), openGame(context, "today"), c)
                     item == null -> Words(context.getString(R.string.project_gone), choose, c)
                     else -> Project(projectShown(item, dayClock(kept.text, kept.receivedAt), System.currentTimeMillis()), striking == widget, c)
@@ -113,17 +116,33 @@ class ProjectWidget : GlanceAppWidget() {
         /** The widget whose hammer strikes right now. Only while the app's process lives. */
         private val strikes = MutableStateFlow<Int?>(null)
 
-        /** A widget's own project, one for each account on this phone (as HabitWidgets.chosenKey). */
+        /** A widget's own project and the follow-ups it moved on to, for each account on this phone (as HabitWidgets.chosenKey). */
         fun chosenKey(account: Int) = stringPreferencesKey("project-$account")
 
-        fun chosen(state: Preferences, account: Int): Long? = state[chosenKey(account)]?.toLongOrNull()
+        fun chosen(state: Preferences, account: Int): List<Long> = trailFromText(state[chosenKey(account)])
 
         /** The window with the choice of a project. The address only makes each widget's intent its own. */
         fun chooseIntent(context: Context, widget: Int): Intent =
             Intent(context, ProjectWidgetSettingsActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
                 .setData("kwesto-widget:$widget".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-        suspend fun redraw(context: Context) = ProjectWidget().updateAll(context)
+        suspend fun redraw(context: Context) {
+            runCatching { moveOn(context) }
+            ProjectWidget().updateAll(context)
+        }
+
+        /** A shown project is finished and its series goes on: each widget remembers the next part ([projectOf]). */
+        private suspend fun moveOn(context: Context) {
+            val kept = Settings(context).loadReminders()
+            val projects = kept.answer?.projects ?: return
+            GlanceAppWidgetManager(context).getGlanceIds(ProjectWidget::class.java).forEach { id ->
+                updateAppWidgetState(context, id) { state ->
+                    val trail = chosen(state, kept.account)
+                    val next = projectOf(projects, trail)?.id
+                    if (next != null && next !in trail) state[chosenKey(kept.account)] = trailToText(trail + next)
+                }
+            }
+        }
 
         /** The [account]'s game was replaced, or the account is gone: its widgets ask to choose again. */
         suspend fun forgetChoices(context: Context, account: Int) {

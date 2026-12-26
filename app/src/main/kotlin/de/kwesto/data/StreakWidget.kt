@@ -11,7 +11,7 @@ import org.json.JSONObject
 /**
  * [days]: the streak as the server keeps it. [done] of [needed] quests make the day count ([met]); [needed] 0 = nothing
  * is due. Today joins [days] in the battle. [counted]: nothing is added any more: the battle was fought early (won or
- * lost), it is a pause day, or a new game's trial day.
+ * lost), it is a pause day, an outage day, or a new game's trial day.
  * [closed]: the player closed the day, its battle is still to come: no quest can be made up for any more.
  */
 data class StreakCard(val days: Int, val done: Int, val needed: Int, val met: Boolean, val counted: Boolean, val closed: Boolean = false)
@@ -21,8 +21,8 @@ internal fun parseStreak(s: JSONObject?): StreakCard? = s?.let {
         it.optBoolean("closed", false))
 }
 
-/** The flame burns ([COUNTS], [PAUSED], [FREE] = nothing is due) or is grey: today has to count first ([OPEN]), or there is only the number ([UNKNOWN]). */
-enum class StreakState(val burns: Boolean) { COUNTS(true), OPEN(false), PAUSED(true), FREE(true), UNKNOWN(false) }
+/** The flame burns ([COUNTS], [PAUSED], [FREE] = nothing is due, [SAFE] = an outage day, nothing can break it) or is grey: today has to count first ([OPEN]), or there is only the number ([UNKNOWN]). */
+enum class StreakState(val burns: Boolean) { COUNTS(true), OPEN(false), PAUSED(true), FREE(true), SAFE(true), UNKNOWN(false) }
 
 /** What the tile shows. [bricks]: one for each quest the day needs, [done] of them full; 0 = none. */
 data class StreakShown(val days: Int, val state: StreakState, val done: Int = 0, val bricks: Int = 0) {
@@ -38,7 +38,8 @@ const val STREAK_BRICKS_MAX = 6
  * new day counts, or the last battle took the streak, only the server knows. Null: an older server, or not asked yet.
  */
 fun streakNow(kept: KeptReminders, now: Long): StreakShown? {
-    val s = kept.answer?.streak ?: return null
+    val answer = kept.answer ?: return null
+    val s = answer.streak ?: return null
     val days = s.days + if (s.met && !s.counted) 1 else 0
     val clock = dayClock(kept.text, kept.receivedAt)
     return when {
@@ -48,6 +49,8 @@ fun streakNow(kept: KeptReminders, now: Long): StreakShown? {
         // Lost in the battle, or a new game's trial day: whatever is done now, today adds nothing.
         // The same once the day was closed without enough: only a win still counts it.
         s.closed || s.counted && (s.needed > 0 || days == 0) -> StreakShown(days, StreakState.UNKNOWN)
+        // Something may well be due on an outage day, it just isn't asked for: no words, instead of wrong ones.
+        answer.outage -> StreakShown(days, StreakState.SAFE)
         // Also once such a day was closed in the evening.
         s.needed <= 0 -> StreakShown(days, StreakState.FREE)
         else -> StreakShown(days, StreakState.OPEN, s.done.coerceIn(0, s.needed), s.needed)

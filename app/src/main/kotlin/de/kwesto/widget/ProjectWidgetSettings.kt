@@ -47,6 +47,7 @@ import de.kwesto.data.ProjectItem
 import de.kwesto.data.ReminderFetch
 import de.kwesto.data.Settings
 import de.kwesto.data.parseReminders
+import de.kwesto.data.projectOf
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.theme.Kwesto
@@ -79,7 +80,9 @@ class ProjectWidgetSettingsActivity : ComponentActivity() {
             val projects = projects(settings)
             setContent {
                 KwestoTheme(scheme = scheme) {
-                    ChooseProject(projects, ProjectWidget.chosen(state, account), onDone = { id ->
+                    // The mark stands at the project it shows now, also after it moved on in its series.
+                    val shown = projectOf(projects.orEmpty(), ProjectWidget.chosen(state, account))?.id
+                    ChooseProject(projects, shown, onDone = { id ->
                         lifecycleScope.launch { save(glanceId, account, id) }
                     }, onCancel = ::finish)
                 }

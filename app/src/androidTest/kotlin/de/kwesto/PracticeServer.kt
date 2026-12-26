@@ -33,6 +33,9 @@ class PracticeServer : AutoCloseable {
     /** The answer to a tick or tap that waited offline: null = counts, else this error. */
     @Volatile var refuse: String? = null
 
+    /** With [refuse]: the day may still come to count, so the app keeps the tick (`"again": true`, server 0.16+). */
+    @Volatile var again = false
+
     /** The next tap is counted, but its answer comes too late for the app (it gives up after 4 s). */
     @Volatile var nextTapIsSlow = false
 
@@ -114,7 +117,7 @@ class PracticeServer : AutoCloseable {
     private fun play(client: Socket, sent: JSONObject, tap: Boolean) {
         if (sent.optBoolean("queued")) {
             val error = if (sent.has("game") && sent.getString("game") != game) "error.other_game" else refuse
-            if (error != null) return send(client, 400, """{"error": "$error"}""")
+            if (error != null) return send(client, 400, """{"error": "$error", "params": {"again": $again}}""")
             if (tap) counted += sent.getString("tap")
         }
         if (tap && nextTapIsSlow) {

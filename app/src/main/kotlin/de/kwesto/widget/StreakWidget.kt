@@ -210,7 +210,7 @@ private fun streakWords(res: Resources, s: StreakShown): String? = when (s.state
     StreakState.OPEN -> res.getQuantityString(R.plurals.streak_missing, s.missing, s.missing)
     StreakState.PAUSED -> res.getString(R.string.streak_paused)
     StreakState.FREE -> res.getString(R.string.streak_free)
-    StreakState.UNKNOWN -> null
+    StreakState.SAFE, StreakState.UNKNOWN -> null
 }
 
 /** For TalkBack: "Streak: 23 days, today counts". */

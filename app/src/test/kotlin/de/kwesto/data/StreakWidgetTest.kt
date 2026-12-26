@@ -36,6 +36,18 @@ class StreakWidgetTest {
         assertFalse(StreakState.OPEN.burns)
     }
 
+    /** An outage day: the server asks for nothing (0 of 0), although quests may be due. Nothing is said, the flame burns. */
+    @Test
+    fun anOutageDayBreaksNothing() {
+        fun outage(days: Int, now: Long = 0) = streakNow(KeptReminders(
+            """{"reminders": [], "today": {"day": "2026-12-26", "until": 7200}, "paused": false, "outage": true,
+                "streak": {"days": $days, "done": 0, "needed": 0, "met": false, "counted": true, "closed": false}}""", 0, emptySet(), null), now)
+        assertEquals(StreakShown(22, StreakState.SAFE), outage(22))
+        assertEquals(StreakShown(0, StreakState.UNKNOWN), outage(0))
+        assertEquals(StreakShown(22, StreakState.UNKNOWN), outage(22, now = 3 * hour))
+        assertTrue(StreakState.SAFE.burns)
+    }
+
     /** The server says counted: true on these days too, although nothing was added. */
     @Test
     fun aDayThatAddsNothingPromisesNothing() {

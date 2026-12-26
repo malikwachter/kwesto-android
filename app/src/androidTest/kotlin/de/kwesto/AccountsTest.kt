@@ -82,6 +82,20 @@ class AccountsTest : DeviceTest() {
         assertEquals(0, first.waitingCount())
     }
 
+    /** Too old for now, but its day may still be marked as an outage day: the tick waits on, and isn't sent again at once. */
+    @Test
+    fun aTickThatMayStillCountIsKept() = runBlocking {
+        logInQuietly()
+        val own = settings.active()
+        own.editQueue { it + QueuedCheck(7, OLD_DAY) + QueuedCheck(8, OLD_DAY) }
+        server.refuse = "error.late_too_old"
+        server.again = true
+        repeat(2) { CheckQueueing.send(context, own) }
+        assertEquals(1, server.players.count { "/check" in it })   // one answer holds for the whole day
+        assertEquals(2, own.waitingCount())
+        assertFalse(CheckQueueing.moreToSend(own))
+    }
+
     @Test
     fun anAccountIsAddedAndRemoved() {
         logInQuietly()
@@ -129,5 +143,10 @@ class AccountsTest : DeviceTest() {
         see(text(R.string.accounts_log_in_again))   // the first one stays in the list
         seeButton(PracticeServer.SECOND).click()
         playing(PracticeServer.SECOND)
+    }
+
+    private companion object {
+        /** Not [PracticeServer.DAY]: the app leaves this day alone for an hour, also in the tests after this one. */
+        const val OLD_DAY = "2026-12-18"
     }
 }
