@@ -70,6 +70,7 @@ import de.kwesto.data.Settings
 import de.kwesto.data.StickyItem
 import de.kwesto.data.StickyMood
 import de.kwesto.data.StickyView
+import de.kwesto.data.battleEnd
 import de.kwesto.data.groupRuns
 import de.kwesto.data.rowStripe
 import de.kwesto.data.rowTime
@@ -252,7 +253,7 @@ private fun BattleRow(until: Long, onFight: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(R.string.remind_sticky_battle, clock(until)), Modifier.weight(1f),
+            stringResource(R.string.remind_sticky_battle, battleEnd(until, System.currentTimeMillis(), clock(until))), Modifier.weight(1f),
             style = MaterialTheme.typography.labelLarge, color = c.ink, fontWeight = FontWeight.Bold, maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

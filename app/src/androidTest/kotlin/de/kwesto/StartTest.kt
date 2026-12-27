@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
+import de.kwesto.ui.web.PetRefreshLayout
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
@@ -244,6 +245,56 @@ class StartTest : DeviceTest() {
         openApp()
         see(PracticeServer.GAME)
         assertEquals(null, server.asked("POST /api/login"))
+    }
+
+    /** The pet hangs from the upper edge as far as you pull. Let go too early, nothing happens; pulled enough, the page loads again. */
+    @Test
+    fun pullingDownLoadsTheGameAgain() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        fun loads() = server.requests.count { it.line == "GET /" }
+        fun pull(share: Float) {
+            val from = device.displayHeight / 4
+            device.swipe(device.displayWidth / 2, from, device.displayWidth / 2, from + (device.displayHeight * share).toInt(), 40)
+        }
+        val before = loads()
+        pull(0.06f)
+        Thread.sleep(1_000)   // there is nothing to wait for: it must stay as it is
+        assertEquals(before, loads())
+        pull(0.6f)
+        waitFor("the page to load again") { loads().takeIf { it > before } }
+        see(PracticeServer.GAME)
+        waitFor("the pet to be gone") {
+            val pulling = activities().flatMap { all(it.window.decorView) }.filterIsInstance<PetRefreshLayout>()
+            true.takeIf { pulling.isNotEmpty() && pulling.none { it.isRefreshing } }
+        }
+    }
+
+    /** Kwesto restarts, its proxy goes on answering: the app's card instead of the proxy's page, then the game by itself. */
+    @Test
+    fun aProxysErrorPageIsNoGame() {
+        logInQuietly()
+        server.proxy = 502
+        openApp()
+        see(text(R.string.page_error))
+        server.proxy = null
+        see(PracticeServer.GAME)
+        gone(text(R.string.page_error))
+    }
+
+    @Test
+    fun aProxysAnswerDuringTheGameShowsTheOfflineBar() {
+        logInQuietly()
+        openApp()
+        see(PracticeServer.GAME)
+        server.proxy = 503
+        see(PracticeServer.SAVE).click()
+        see(text(R.string.offline))
+        assertNotNull("The game must still be there", device.findObject(saying(PracticeServer.GAME)))
+        server.proxy = null
+        gone(text(R.string.offline))
+        see(PracticeServer.GAME)
     }
 
     @Test

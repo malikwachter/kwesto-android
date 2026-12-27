@@ -23,12 +23,47 @@ fun reach(message: JSONObject): Reach {
 }
 
 /**
+ * Did something else answer a call to `/api/…` in Kwesto's place? While Kwesto restarts (an update), the
+ * proxy in front of it still answers: 502, 503, 504, or a 404 page of its own. That counts like no answer
+ * at all, so the offline bar shows and ticks wait. Kwesto's own answers are always JSON ([json]), and its
+ * errors carry a key ("error.not_found"), in every version. Other refusals (a proxy's 401 or 413) say
+ * nothing about Kwesto being gone. PAGE_SCRIPT has the same rule for the page's calls.
+ */
+fun noServer(status: Int, json: JSONObject?): Boolean = when {
+    status == 200 -> json == null
+    status == 404 || status >= 500 -> !json?.optString("error").orEmpty().startsWith("error.")
+    else -> false
+}
+
+/**
  * How long to wait before asking the server again while it can't be reached: soon at first (a
  * short gap in the network), then less often, at most every [OFFLINE_RETRY_MAX_MS] (battery).
  * Only while the game is in front.
  */
 fun offlineRetryDelay(attempt: Int): Long =
     (OFFLINE_RETRY_FIRST_MS shl attempt.coerceIn(0, 6)).coerceAtMost(OFFLINE_RETRY_MAX_MS)
+
+/**
+ * Counts the tries for [offlineRetryDelay]. "Back" doesn't always last: with a slow server the page starts from its stored
+ * copy after 5 seconds (server 0.16+) and is offline again at once, although the server answers. Then the count goes on,
+ * or the page would load anew every few seconds under the player's fingers. Times: any clock that only goes on.
+ */
+class OfflineRetries {
+    private var attempt = 0
+    private var backAt: Long? = null
+
+    /** The server can't be reached (any more). */
+    fun lost(now: Long) {
+        val back = backAt
+        if (back != null && now - back >= OFFLINE_RETRY_MAX_MS) attempt = 0
+        backAt = null
+    }
+
+    /** The server can be reached again, whoever noticed it: the app or the page. */
+    fun back(now: Long) { backAt = now }
+
+    fun nextDelay(): Long = offlineRetryDelay(attempt++)
+}
 
 const val OFFLINE_RETRY_FIRST_MS = 3_000L
 const val OFFLINE_RETRY_MAX_MS = 60_000L

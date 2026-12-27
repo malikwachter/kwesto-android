@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.Locale
 
 /** The lasting notification's list and the day bar (data/Sticky.kt). */
 class StickyTest {
@@ -91,6 +94,18 @@ class StickyTest {
             "battle": $battle, "done": $done}"""),
         now = 0,
     )
+
+    /** After an outage of the server the last battle waits longer than until tomorrow. */
+    @Test
+    fun aBattleMoreThanADayAwayNamesItsDay() {
+        val zone = ZoneId.of("Europe/Berlin")
+        fun at(day: Int, hour: Int) = ZonedDateTime.of(2026, 12, day, hour, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val until = at(27, 12)   // a Sunday
+        assertEquals("12:00", battleEnd(until, at(26, 21), "12:00", zone, Locale.GERMANY))   // the usual evening
+        assertEquals("12:00", battleEnd(until, at(26, 13), "12:00", zone, Locale.GERMANY))
+        assertEquals("So 12:00", battleEnd(until, at(26, 8), "12:00", zone, Locale.GERMANY))
+        assertEquals("Sun 12:00", battleEnd(until, at(25, 21), "12:00", zone, Locale.US))
+    }
 
     @Test
     fun celebratesOnlyAllDoneElsePlain() {

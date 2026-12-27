@@ -26,7 +26,7 @@
     <string name="error_unreachable">Der Server ist nicht erreichbar (%1$s). Prüfe die Adresse und deine Verbindung.</string>
     <string name="error_unknown_name">Dieses Handy kennt den Namen des Servers nicht. Ein Server zu Hause: Ist das Handy in deinem Heimnetz oder per VPN damit verbunden? Auch privates DNS in den Android-Einstellungen kann Namen deines Routers verstecken.</string>
     <string name="error_local_network_denied">Dein Server ist im lokalen Netz, und Android lässt die App nur mit der Berechtigung „Lokales Netzwerk“ dorthin. Erlaube sie in den App-Einstellungen und versuch es nochmal.</string>
-    <string name="error_certificate">Dem Zertifikat des Servers wird nicht vertraut. Eigene CA? Installiere sie in den Android-Einstellungen (Sicherheit → Verschlüsselung &amp; Anmeldedaten).</string>
+    <string name="error_certificate">Dem Zertifikat des Servers wird nicht vertraut. Vielleicht ist es abgelaufen. Eigene CA? Installiere sie in den Android-Einstellungen (Sicherheit → Verschlüsselung &amp; Anmeldedaten).</string>
     <string name="error_not_kwesto">Unter dieser Adresse antwortet kein Kwesto-Server.</string>
     <string name="error_name_password_empty">Bitte gib Name und Passwort ein.</string>
     <string name="error_wrong_password">Name oder Passwort falsch.</string>

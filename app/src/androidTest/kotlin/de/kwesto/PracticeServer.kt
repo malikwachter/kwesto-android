@@ -24,16 +24,22 @@ class PracticeServer : AutoCloseable {
     /** The server is off: every call breaks without an answer, the address stays the same. */
     @Volatile var down = false
 
+    /** Only the proxy in front of it answers, as while Kwesto restarts: this status with an error page, for every call. */
+    @Volatile var proxy: Int? = null
+
     /** The game it runs (`game` in `/api/widget`). Ticks and taps that waited for another one are refused. */
     @Volatile var game: String? = null
 
     /** The answer to a tick or tap that waited offline: null = counts, else this error. */
     @Volatile var refuse: String? = null
 
+    /** With [refuse]: the day may still come to count, so the app keeps the tick (`"again": true`, server 0.16+). */
+    @Volatile var again = false
+
     /** The next tap is counted, but its answer comes too late for the app (it gives up after 4 s). */
     @Volatile var nextTapIsSlow = false
 
-    /** The ids of the waiting taps that counted. Like the real server, each id only once. */
+    /** The ids of the taps that counted. Like the real server (0.16+), each id only once, sent directly or after waiting. */
     val counted: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** Every request so far, e.g. "GET /api/widget?hero=1", and what was sent with it. */
@@ -83,7 +89,9 @@ class PracticeServer : AutoCloseable {
         val loggedIn = who != null
         if (who != null) players += "$who ${path.substringBefore("?")}"
         val route = "$method ${path.substringBefore("?")}"
+        val gone = proxy
         when {
+            gone != null -> send(client, gone, "<!doctype html><h1>$gone $PROXY_PAGE</h1>", type = "text/html")
             route == "GET /" -> send(client, 200, PAGE.replace(WHO, "playing: ${who ?: "nobody"}"), type = "text/html; charset=utf-8")
             route == "GET /api/logged-in" ->
                 send(client, 200, """{"logged_in": $loggedIn, "version": "0.13.0", "legal": [], "signup": false}""")
@@ -105,13 +113,13 @@ class PracticeServer : AutoCloseable {
         }
     }
 
-    /** A tick or a tap. What waited offline ("queued") can be refused, and a waiting tap's id counts once. */
+    /** A tick or a tap. What waited offline ("queued") can be refused, and a tap's id counts once. */
     private fun play(client: Socket, sent: JSONObject, tap: Boolean) {
         if (sent.optBoolean("queued")) {
             val error = if (sent.has("game") && sent.getString("game") != game) "error.other_game" else refuse
-            if (error != null) return send(client, 400, """{"error": "$error"}""")
-            if (tap) counted += sent.getString("tap")
+            if (error != null) return send(client, 400, """{"error": "$error", "params": {"again": $again}}""")
         }
+        if (tap && sent.has("tap")) counted += sent.getString("tap")
         if (tap && nextTapIsSlow) {
             nextTapIsSlow = false
             Thread.sleep(6_000)
@@ -195,6 +203,8 @@ class PracticeServer : AutoCloseable {
         const val FIGHT_ON = "Fight begins"
         const val FIGHT_OFF = "Fight over"
         const val STORE = "Store answers"
+        const val SAVE = "Save something"
+        const val PROXY_PAGE = "Practice proxy"
         const val LOG_OUT = "Leave account"
         const val OPEN_FORM = "New entry"
         const val STORED = "stored answers: yes"
@@ -225,6 +235,7 @@ class PracticeServer : AutoCloseable {
               <button onclick="tell({type: 'battle', on: false})">$FIGHT_OFF</button>
               <button onclick="openForm()">$OPEN_FORM</button>
               <button onclick="store()">$STORE</button>
+              <button onclick="fetch('/api/practice-key', { method: 'POST', body: '{}' })">$SAVE</button>
               <button onclick="document.getElementById('login').hidden = false">$LOG_OUT</button>
               <p id="stored">stored answers: ?</p>
               <p id="topic" hidden>$TOPIC</p>
@@ -239,6 +250,7 @@ class PracticeServer : AutoCloseable {
               </dialog>
               <script>
                 globalThis.kwestoJumps = ["new", "today", "battle", "idea"];
+                globalThis.kwestoPet = () => ({ pet: { species: "fox", age: "grown", mood: null, sad: false }, egg: false });
                 const tell = (message) => KwestoApp.postMessage(JSON.stringify(message));
                 // The real page's stored answers lie in the cache "kw-api" (its service worker).
                 const showStored = async () => {

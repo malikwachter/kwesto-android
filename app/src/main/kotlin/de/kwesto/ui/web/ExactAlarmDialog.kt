@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +33,7 @@ fun ExactAlarmDialog(onDone: () -> Unit) {
     Dialog(onDismissRequest = onDone) {
         PixelCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
             Text(stringResource(R.string.exact_title), style = MaterialTheme.typography.titleMedium, color = Kwesto.colors.text)
-            Text(stringResource(R.string.exact_text), style = MaterialTheme.typography.bodyMedium, color = Kwesto.colors.text)
+            Text(stringResource(R.string.exact_text), Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = Kwesto.colors.text)
             PixelButton(stringResource(R.string.exact_allow), {
                 openExactAlarmSettings(context)
                 onDone()

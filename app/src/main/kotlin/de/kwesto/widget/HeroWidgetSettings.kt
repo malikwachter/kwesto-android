@@ -104,7 +104,7 @@ private fun SettingsDialog(start: HeroCompact, pet: String, onDone: (HeroCompact
     Dialog(onDismissRequest = onCancel) {
         PixelCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
             Text(stringResource(R.string.hero_settings_title), style = MaterialTheme.typography.titleMedium, color = c.text)
-            Text(stringResource(R.string.hero_settings_compact), style = MaterialTheme.typography.bodyMedium, color = c.muted)
+            Text(stringResource(R.string.hero_settings_compact), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = c.muted)
             Row(
                 Modifier.fillMaxWidth().border(Pixel.frame, c.border).selectableGroup(),
             ) {
@@ -132,7 +132,7 @@ private fun SettingsDialog(start: HeroCompact, pet: String, onDone: (HeroCompact
                         }
                     }
             }
-            PixelButton(stringResource(R.string.hero_settings_done), { onDone(choice) }, Modifier.fillMaxWidth())
+            PixelButton(stringResource(R.string.hero_settings_done), { onDone(choice) }, Modifier.padding(top = 16.dp).fillMaxWidth())
         }
     }
 }

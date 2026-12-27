@@ -65,16 +65,18 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/start/StartHero.kt`, `…/data/StartScreen.kt` | the start screen: the hopping hero, the start theme per scheme; its steps and times | how it hops |
 | `res/values/start.xml`, `res/drawable/ic_start_hero*.xml`, `start_window.xml` | Android's own part of the start: colors, themes, the hero standing still; the first two made by `tools/icon.py` | – |
 | `…/ui/login/LoginScreen.kt` | the native login | login look |
+| `…/ui/login/LoginHero.kt` | the hero above it: walks while waiting, shakes after a no, hops after a yes (steps in `StartScreen.kt`) | how it moves |
 | `…/data/AppLock.kt` | app lock rules: the "lock again after" choices, when it locks again, what the page gets | the choices, default time |
 | `…/ui/lock/AppLockGate.kt` | app lock while the app runs: locked or not, the page's switch, Android's unlock dialog (`Unlocker`) | – |
 | `…/ui/lock/LockScreen.kt` | the lock screen over the game | lock screen look |
 | `…/ui/web/GameScreen.kt` | the WebView: settings, links, file picker, export, back button | browser behavior |
 | `…/ui/web/Bridge.kt` | the page's messages to the app (one `when` over `type`, table below) and what they may change on the screen (`BridgeHost`) | a new bridge message |
 | `…/ui/web/Reconnect.kt` | pull to refresh around the WebView, finding the server again while offline | when the page reloads |
+| `…/ui/web/PetRefresh.kt`, `…/data/PullPet.kt` | the pet that hangs from the upper edge while pulling and loading; its steps, faces and pictures | how it moves |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
-| `…/data/Offline.kt` | offline: the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing |
+| `…/data/Offline.kt` | offline: whether an answer is Kwesto's own or a proxy's (`noServer`), the page's "reach" message, how often to ask the server again (`OfflineRetries`), the bar's "as of" time | retry timing, what counts as "no server" |
 | `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), back online (turns green), pause day (gold) | look of the bars |
-| `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, the queue as text, the page's answer | the waiting rules |
+| `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, which days the server doesn't take yet, the queue as text, the page's answer | the waiting rules |
 | `…/reminders/CheckQueueing.kt` | offline ticks and habit taps: keeping, sending (WorkManager once there is a network), the answers for the page | – |
 | `…/data/FolderBackup.kt` | folder backup rules: file name per game day, which of the app's own files go (7 newest stay), reading the export answer, what the page gets | the backup rules |
 | `…/backup/FolderBackups.kt` | folder backup: the picked folder (SAF, lasting permission), one backup (export, write, clean up), once a day (WorkManager) | – |
@@ -131,7 +133,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/data/StreakWidget.kt` | the tile "Streak": reading `streak`, what it shows (`streakNow`), when the flame flares up | from when on it has words (`STREAK_WIDE_MIN_WIDTH`) |
 | `…/widget/StreakWidget.kt` | the tile "Streak" (Glance): drawing, the flare, its receiver | look of the tile |
 | `res/xml/streak_widget.xml` | the tile "Streak"'s size and description for the launcher | first size |
-| `…/data/ProjectWidget.kt` | the widget "Project": reading `projects`, the days left (`projectShown`), where each brick and today's arrow stand (`wallOf`) | when it gets narrow (`PROJECT_WIDE_MIN_WIDTH`) |
+| `…/data/ProjectWidget.kt` | the widget "Project": reading `projects`, which one shows (`projectOf`), the days left (`projectShown`), where each brick and today's arrow stand (`wallOf`) | when it gets narrow (`PROJECT_WIDE_MIN_WIDTH`) |
 | `…/ui/theme/WallScene.kt` | that wall as a picture, like `siege.js` on the server | a change of the page's wall |
 | `…/widget/ProjectWidget.kt` | the widget "Project" (Glance): drawing, the tap with the hammer, its receiver | look of the widget |
 | `…/widget/ProjectWidgetSettings.kt` | its choice of a project when placing or holding it | – |
@@ -198,9 +200,11 @@ changes nothing in the game. It talks to the app through `KwestoApp`
 | `app-backup` | ⚙ "App" → "Backup to folder" (server 0.11+): `do` = `folder` ("Choose folder", "Change") or `off` | `folder`: Android's folder picker, then the first backup at once; `off`: no more backups, the permission is given back, the files stay. Both answer with new capabilities |
 | `app-lock` | ⚙ "App" → "App lock" (server 0.12+): `on` = true/false, or `after` = seconds (0, 60, 300, 1800) | on: Android's unlock dialog once, only then on (cancelled: stays off); off: at once. Answers with new capabilities |
 | `app-icon` | ⚙ "App" → "Icon in your colors" (server 0.14+): `on` = true/false | keeps it on this phone, answers with new capabilities; the icon changes when the app is left (`AppIcon.kt`) |
-| `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
+| `reach` | a call to `/api/…` failed without an answer, or got one the service worker kept (server 0.10+, header `X-Kwesto-Stored`), or one a proxy gave in Kwesto's place (see below) (`ok: false`, `since` = last answer or when it was stored), or got one again (`ok: true`); only changes | shows the offline bar, asks the server again (3 s, doubling, at most every minute, only in front); once it answers, reloads the page, or with a popup open only lets the page ask again (`globalThis.__kwestoCovered()`). Pulling down or "Try again" while offline asks the server first, never reloads into an error page. A page that didn't load, or loaded (service worker) but never got an answer, is hidden behind the card with "Try again" and "Log out" (forgets the login, the waiting ticks, the newest game day seen and the page's stored game state, no server needed). With the stored state (server 0.10+) a cold start without network shows the last game, ticks wait. Such a start can fail once (WebView's error page) before the service worker brings the page: any `reach` message clears that failed load |
+| `no-game` | the page at `/` has neither `#app` nor `#login` (every server version has both): a proxy's error page, also one an older service worker kept. The rest of the script doesn't run there | like a page that didn't load: the card, and asking the server again |
 | `pull` | at each touch: may pulling down reload the page here (`ok`; not in a popup, menu, the battle or a scrolled box) | lets the pull-to-refresh (`SwipeRefreshLayout` around the WebView) start or not |
-| `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and not before the newest game day seen (the server's, a waiting tick's, or one the app counted on to itself at an alarm, a page load or a tick: `Settings.countDayNow`; a guard against a clock set back by mistake, the server takes late ticks up to 3 days) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
+| `pet` | at a touch: `hero` = what `globalThis.kwestoPet()` returns (server 0.16+), `pet` and `egg` as in `/api/widget`'s `hero`; only changes | the pet that hangs from the edge while pulling. An older server: the pet of the last answer for a widget, else a paw |
+| `queue-check` | a tick in the page found no server (server 0.10+, only with `offline_queue: true`): `id`, `day` = the page's game day | keeps it if `day` is the game day now (`data/CheckQueue.kt`) and not before the newest game day seen (the server's, a waiting tick's, or one the app counted on to itself at an alarm, a page load or a tick: `Settings.countDayNow`; a live answer's day always replaces it, also a later one: the server's clock may have been ahead; a guard against a clock set back by mistake, the server takes late ticks up to 3 days, for an outage day 7) and sends it later with `"queued": true` (WorkManager once there is a network, and at once whenever the page or the reminders reach the server again); answers `globalThis.kwestoQueueDone({id, day, ok, error, params})` once sent, or at once if it can't wait; after every page load it hands today's ticks still waiting to `globalThis.kwestoQueueWaiting([{id, day}])` (server 4d2249d), so their marks survive a reopen |
 | `open` | a popup, the ☰ menu or the battle is open or not (server 0.10+, with `globalThis.kwestoBack`), or ⚙ can go one step back (server 0.13+, `kwestoCanGoBack()`, asked again at the page's event `kwestoback`) | back calls `kwestoBack()` first (closes the topmost, or one step back in ⚙), with nothing open Android's own back with its preview |
 | `shown` | the page has drawn the game for the first time (its frame `#app` starts hidden, in every server version) | the start screen goes (`ui/start/StartHero.kt`) |
 | `share-badge` | "Share" under a badge in the hero's page (only shown with `share_badge: true`): `key`, `step`, `tier`, `day` | draws the card and opens Android's share sheet (`share/BadgeShare.kt`) |
@@ -218,6 +222,26 @@ page's ⚙). The patterns and the switch are the server's; an older server just 
 `share_text: true` shows "Share" at a project's tasks as text (server 0.15+).
 `offline_queue: true` lets the page hand ticks without network to the app (`queue-check`, server 0.10+).
 
+**A proxy in Kwesto's place:** while Kwesto restarts (an update), the reverse proxy in front of it goes on answering:
+502, 503, 504, or a 404 page of its own. That counts as "no server": offline bar or card instead of the proxy's page,
+ticks and taps wait. The rule is `noServer` in `data/Offline.kt`, once more in `PAGE_SCRIPT` for the page's calls: a 200
+without JSON, or a 404 or 5xx without Kwesto's error key (`{"error": "error.…"}`), didn't come from Kwesto. It needs
+nothing new from the server, so it works with every version. Other refusals (a proxy's 401 or 413) are none of that.
+At the login a 5xx says "can't be reached (HTTP 502)", not "no Kwesto server at this address".
+
+**A server that can't save** (its disk is full, 0.16+) answers every POST with 500 `error.disk_full` or `error.cant_save`,
+while everything can still be read. That is Kwesto's own answer, so no offline bar. Nothing of the call was saved: ticks and
+taps from the widgets and notifications wait like without a server (`cantSave` in `data/KwestoServer.kt`).
+
+**A slow server:** from 0.16 on a starting page gets its stored copy after 5 seconds without an answer, which counts as
+offline. The app then finds the server and loads the page again. `OfflineRetries` keeps counting if that didn't last a
+minute, so a slow server doesn't reload the page every few seconds.
+
+**A bad certificate** (run out while playing, for example) looks like "offline" to the page. Pulling down or "Try again"
+asks the server itself and then shows the login's text about it (`CertificateDialog` in `ui/web/Reconnect.kt`); the tries
+in the background stay silent. `badCertificate` in `data/KwestoServer.kt` tells it from a connection that only broke off,
+also at the login.
+
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
 
@@ -225,7 +249,7 @@ and draws its own parts, the app answers through the bridge.
 
 Up to 6 accounts (`ACCOUNTS_MAX`) on any mix of servers, also several on one server. One is active: the game, widgets, reminders, offline ticks and the backup are its. The others wait with everything they have; a waiting tick is sent when its account plays again (the server takes it up to 3 days later).
 
-- **On the phone:** `settings` holds what belongs to the phone and the list (`accounts`), `account-<id>` what belongs to one account. Ids are never given out twice. Whoever starts something for an account gets its `AccountSettings` once (`Settings.active()`) and keeps it to the end, so a job that is overtaken by a switch still writes to the right file. What it wants to show goes through `Reminding.ifActive`, which takes turns with `Reminding.switchTo`. Rows of the widgets and buttons of the notifications carry their account's id; a tap that comes after the switch does nothing.
+- **On the phone:** `settings` holds what belongs to the phone and the list (`accounts`), `account-<id>` what belongs to one account. Ids are never given out twice. Whoever starts something for an account gets its `AccountSettings` once (`Settings.active()`) and keeps it to the end, so a job that is overtaken by a switch still writes to the right file. What it wants to show goes through `Reminding.ifActive`, which takes turns with `Reminding.switchTo`. Rows of the widgets and buttons of the notifications carry their account's id; a tap that comes after the switch does nothing. A damaged file starts empty (`startEmpty` in `data/Settings.kt`) instead of crashing the app at every start: without the phone's file the app asks for the login again, without an account's file its waiting ticks and its backup folder are gone.
 - **In the WebView:** a profile per account (`WebProfiles.kt`, androidx.webkit `MULTI_PROFILE`): own cookies, own page storage, own offline copy. Nothing is swapped or cleared when switching. The first account uses the default profile. A WebView without profiles: no `accounts` in the capabilities, so no row in ⚙, and there is one account as before. Profiles of removed accounts are emptied at once and deleted at the next start (one in use can't be deleted).
 - **The way there:** the app sends `"accounts": {"count", "max"}` in the capabilities; the page shows a row and sends `app-accounts`. The page never gets the other accounts' names or servers.
 - **Logging out** keeps the account in the list ("Log in again"), its waiting ticks go. Removing (long press) deletes everything of it on this phone; its login is ended at the server too. Without a network it stays in the server's device list until it runs out.
@@ -246,8 +270,21 @@ One picture in two parts (draft S1, decided 2026-12-23), so nothing jumps betwee
   A page that loads but never says `shown` gets 5 s. With Android's animations off the hero stands still.
   Under the app lock the lock screen shows instead.
 
+**Right after a login** the hero is already there: it hops twice where it stood above the card (`ArrivedHero`), and
+again after a rest, until the page says `shown`. If a keyboard had pushed it out of sight, the start screen shows as always.
+
 After a change of a scheme's `night` or of the hero: `python3 tools/icon.py` (`StartHeroTest` notices a
 forgotten color).
+
+## Pull to refresh and waiting at the login
+
+Drafts P2 and W2, decided 2026-12-26. Both move in visible steps of 90 ms and stand still with Android's animations off.
+
+- **Pull to refresh:** `PetRefreshLayout` is Android's `SwipeRefreshLayout`. Its round circle can't be exchanged, so it stays
+  and does the work, but nobody sees it (`alpha` 0): the pet is drawn as far out as the circle has come. Its happy face says
+  "let go now". A lonely or sad pet has none. Without a pet the egg hangs there, before the first one the paw.
+- **Waiting at the login:** the hero walks on the spot, the ground moves along. The card keeps its height. TalkBack hears of
+  it as of a progress bar (`progressSemantics`). Any error after waiting makes the hero shake, a yes makes it hop.
 
 ## App icon in the scheme's color (switch needs a server from v0.14)
 
@@ -358,6 +395,8 @@ the switches per kind in its ⚙); the app knows no game rule.
   day change, filled up to now, points at the shown quests' times (red = missed, gold = to come), the
   pointer an emerald pixel diamond (`ic_day_tracker`), all done: full and green with a pixel star
   (`ic_day_star`). Older Android: a list (`InboxStyle`, up to 9 lines, the count on top).
+- **The battle's end** (`battleEnd`, also in the window and the widget): "until 12:00", with the weekday in front once it is
+  a day or more away ("until Sun 12:00"). So long it only waits after an outage of the server (0.16+).
 - **Wake-ups** (`stickyWakeUps`, part of `nextAlarm`): the day change, every shown time and an hour
   before (countdown), the next daily entering the server's 3-hour window, the battle's deadline and an
   hour before. Each alarm asks the server again, so the list changes as the day goes on. Offline past
@@ -578,7 +617,8 @@ draft T3, decided 2026-12-26). From 140 dp on with words. A tap opens the quest 
   `met`, `counted`, `closed`). Shown is `days`, plus 1 if `met` and not `counted`: today joins the streak in the battle.
   `met` is the server's word, never worked out from `done` and `needed`: a win counts below the share, a death never.
   `closed` without `met`: the day was closed without enough, no tick helps any more. Then only the number, grey.
-- **The flame** burns when today counts, on a pause day and when nothing is due; else it is grey. More than 6 quests
+- **The flame** burns when today counts, on a pause day, on an outage day (then without words: something may well be due,
+  it just can't break anything) and when nothing is due; else it is grey. More than 6 quests
   (`STREAK_BRICKS_MAX`): only the words count them.
 - **After the day change** without an answer only the number is left, grey: what the battle did only the server knows.
   The new day itself is asked for by the alarm at the day change (`dayChangeWake`).
@@ -590,9 +630,12 @@ One project's wall as on the quest page (`widget/ProjectWidget.kt`, rules in `da
 `ui/theme/WallScene.kt`; draft P1, decided 2026-12-26). Only to look at, nothing can be ticked.
 
 - **Its values:** while one is placed, `Reminding` adds `projects=1`; the server adds `projects`, open ones only (`id`,
-  `title`, `done`, `total`, `start`, `deadline`, `plan`, `behind_days`, `asked`, `checks`, `working`).
+  `title`, `done`, `total`, `start`, `deadline`, `plan`, `behind_days`, `asked`, `checks`, `working`, and from 0.16 on `follows`: the finished parts of its series before it).
 - **The choice:** each widget keeps its own project for each account (Glance state `project-<account>`), chosen in
   `ProjectWidgetSettingsActivity`. Finished or deleted: the server lists it no more, the widget offers to choose again.
+- **A series goes on:** once the chosen project is finished, the widget shows the open one whose `follows` names it
+  (`projectOf`), also if that is only created later. It remembers its way ("4,9", `moveOn`): the first of them that is open
+  counts, so a project unticked on the same day comes back, and a finished part can be deleted without the widget losing its place.
   A replaced game or a removed account takes the choice away, as with the habits.
 - **The wall:** a block per check, equally wide; gold = to do, green floor = done, red stripes = the open ones among
   the first `asked`; the next check has a frame, the arrow is today. A missed
@@ -617,13 +660,14 @@ kinds: "habits" is a list (draft L1), "one habit" one big button for a 1×1 spot
   the choice.
 - **A row:** stripe green (good) or red (bad), title, the week ("2/3 d" days of the goal, "1/3 free"
   taps left of the limit), today's taps, + or −.
-- **A tap** sends `POST /api/quests/<id>/tap`; the answer's `habit` replaces the row at once, its
+- **A tap** sends `POST /api/quests/<id>/tap` with an id of its own (`tap`, server 0.16+, older ones ignore it): if
+  the answer gets lost, the tap waits under the same id and doesn't count twice. The answer's `habit` replaces the row at once, its
   messages give the badge ("+12 XP", "free 0/3", "attack"). Badge and ↶ stay 5 s (`UNDO_MS`); ↶ sends
   `{"undo": true}`. The 5 s run outside the tap's broadcast: Android hands the app one at a time, so waiting
   inside it would hold up ↶ and the reminders' alarm. A pause day or a closed day greys the rows and blocks taps.
 - **Offline:** the tap waits (`CheckQueueing.addTap`, only for the game day it is now, like a tick) and
   counts for its own day once sent (`"queued": true`, `day`, `tap` id, the server takes up to 3 days
-  back). The row counts it already, marked "waiting"; ↶ on a waiting tap takes it out unsent. A bad
+  back, see "Outage days"). The row counts it already, marked "waiting"; ↶ on a waiting tap takes it out unsent. A bad
   tap sent after that day's battle counts in the limit but attacks no more.
 - **A waiting tap the server refuses** (pause day, day closed meanwhile, too old, habit deleted) is
   kept as a note (`RefusedTap`, `Settings.tapRefusedFlow`): the widget with that habit says "A waiting
@@ -701,6 +745,21 @@ widget "Paused today". `pausedNow` (`data/PauseDay.kt`) reads the kept answer: t
 (always sent by servers from v0.10), else `sticky`, `home` or `boss` if one of them came. Only for the
 answer's game day: at its end (`pauseEnds`) the bar goes by itself, before any new answer. Its end is also an alarm (`dayChangeWake` in `nextAlarm`), so the hero widget's tag goes on time.
 
+## Outage days (needs a server from v0.16)
+
+A day on which nobody could reach the server for 12 hours or more. The server decides it, `/api/widget` says it as `outage`
+(always sent). It is no pause day (`paused` is false): there is no battle, but ticks and taps count, so nothing is
+locked and no bar shows.
+
+- **Reminders:** the server leaves out the ones that would only press (evening, battle, result, low HP, overdue, weekly
+  goal). What comes on the next day is in the list already, so the app drops no kind itself.
+- **Widgets:** the boss says "No battle tonight", the streak burns without words, the lists stay full. The day change is an
+  alarm (`dayChangeWake`), then there is a battle again.
+- **Late ticks and taps:** the server takes them up to 7 days back for an outage day. A day can also be marked by the admin
+  later; while that is possible, the refusal carries `"again": true` and the tick stays in the queue (`QueueSend.NotYet`). It
+  is sent again along with later answers, but its day asks only once an hour (`NotYetDays`): the ticks are sent before each
+  answer, and an alarm has only seconds for both. Not known to the page: its waiting mark is only for today's ticks.
+
 ## Rest time and boost time (needs a server from v0.11)
 
 `phase` in `/api/widget` (`kind` "rest" or "boost", `until` its last game day, inclusive) is there only
@@ -726,7 +785,7 @@ and something is on. The season is never shown: it is there every day and change
 
 Once a day the app saves the game with its settings (`POST /api/export` with `"settings": true`, the "all" kind) into a folder the player picks in ⚙ "App", e.g. one Syncthing shares. Android's folder picker (Storage Access Framework) gives a lasting permission for that one folder; the app needs no storage permission.
 
-- One file per game day, `kwesto-<day>-auto.json`; a second run on the same day writes over it. The 7 newest of these stay, older ones are deleted. Any other file in the folder (a manual export) is never touched.
+- One file per game day, `kwesto-<day>-auto.json`; a second run on the same day writes over it. The 7 newest of these stay, older ones are deleted. Any other file in the folder (a manual export) is never touched. A file that couldn't be written to its end (the storage is full) is taken away again (`writeWhole`): half a backup would count as the newest and can't be loaded.
 - WorkManager, every 24 hours, only with a network. No answer from the server or logged out: nothing happens, no problem shown. An answer without a usable file, or writing fails: `problem: "failed"`. Folder deleted or permission gone: `problem: "folder_gone"`.
 - What the page gets in `capabilities`: `backup: {folder, last, problem}`. `folder` null = off, `last` = the game day of the newest file written.
 - A new game (dev-mode reset, an import: the server's `game` in the export answer changes, servers from v0.11) must not push the old game's backups out: before its first backup, the old auto files are renamed to `kwesto-<day>-earlier-game.json` (a second one that day `-earlier-game-2.json`), which the cleanup never touches. A folder app that can't rename: nothing is written, `problem: "failed"`. The last backup's `game` is kept in the settings with its folder (also after "off"): a folder whose game the app doesn't know but which already holds auto files counts as a new game too (`isNewGame`). No `game` (older server): as before.

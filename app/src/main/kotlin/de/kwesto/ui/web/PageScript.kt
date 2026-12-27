@@ -19,9 +19,14 @@ package de.kwesto.ui.web
  *   2 seconds). The app asks for the reminders again (reminders/Reminding.kt).
  * - "reach": the page's calls to /api/… got an answer (`ok: true`) or failed without one (`ok: false`,
  *   `since` = the time of the last answer). An answer the service worker kept (X-Kwesto-Stored) counts
- *   as none, `since` is then when it was stored. Only changes. The app shows its offline bar (data/Offline.kt).
+ *   as none, `since` is then when it was stored. So does one a proxy gives in Kwesto's place (noServer in
+ *   data/Offline.kt). Only changes. The app shows its offline bar.
+ * - "no-game": the start page isn't Kwesto's: a proxy answered for it while Kwesto restarts. The app hides it
+ *   behind its card and looks for the server. Nothing else of this script runs there.
  * - "pull": at each touch, whether pulling down there may reload the page (`ok`): not in an open
  *   popup or menu, the battle, or a box that is scrolled. Only changes.
+ * - "pet": at a touch, whose pet it is (`hero`: `pet` and `egg` as in /api/widget's hero), from the page's
+ *   `globalThis.kwestoPet` (server 0.16+). Pull to refresh shows it (ui/web/PetRefresh.kt). Only changes.
  *
  * - "shown": the game has been drawn for the first time (the page's frame `#app` starts hidden). The app's
  *   start screen goes then (ui/start/StartHero.kt).
@@ -45,6 +50,11 @@ internal const val PAGE_SCRIPT = """
   const send = (message) => KwestoApp.postMessage(JSON.stringify(message));
 
   const login = document.getElementById("login");
+  const game = document.getElementById("app");
+  // Every version's start page has both. Without them it is a proxy's error page, also one an older service
+  // worker has kept. Its other pages (the guide for own CSS) have neither, but another address.
+  if (location.pathname === "/" && !login && !game) return send({ type: "no-game" });
+
   if (login) {
     const check = () => { if (!login.hidden) send({ type: "logged-out" }); };
     new MutationObserver(check).observe(login, { attributes: true, attributeFilter: ["hidden"] });
@@ -52,7 +62,6 @@ internal const val PAGE_SCRIPT = """
   }
 
   // Told after the next drawn picture, so no blank page shows in between; a page nobody sees draws none.
-  const game = document.getElementById("app");
   const tellShown = () => {
     const tell = () => send({ type: "shown" });
     if (document.hidden) tell(); else requestAnimationFrame(() => requestAnimationFrame(tell));
@@ -78,7 +87,7 @@ internal const val PAGE_SCRIPT = """
   const jumps = globalThis.kwestoJumps;
   send({ type: "jumps", list: Array.isArray(jumps) ? jumps.filter((j) => typeof j === "string") : [] });
 
-  // Can the server be reached? Every answer to /api/… says yes (any status: 401 is an answer too),
+  // Can the server be reached? Every answer of Kwesto to /api/… says yes (any status: 401 is an answer too),
   // a call that fails without one says no. Only changes are sent; "since" = the last answer.
   // An answer the service worker kept (server 0.10+, header X-Kwesto-Stored = when it was stored)
   // is no answer from the server: it says no, and "since" is the time it was stored.
@@ -94,6 +103,15 @@ internal const val PAGE_SCRIPT = """
     send({ type: "reach", ok, since: lastAnswer });
   };
 
+  // Did Kwesto itself answer? The same rule as noServer in data/Offline.kt: a proxy's 502, 503, 504 or its own
+  // 404 page are no answer from Kwesto. The page reads the answer too, so this reads a copy.
+  const fromKwesto = async (response) => {
+    if (response.ok) return (response.headers.get("Content-Type") || "").startsWith("application/json");
+    if (response.status !== 404 && response.status < 500) return true;
+    const body = await response.clone().json().catch(() => null);
+    return String(body?.error || "").startsWith("error.");
+  };
+
   // Something was saved (every change in the game is a POST to /api/…): the app asks for the
   // reminders again, so a daily's new time counts at once. Several saves in a row: one message.
   let changed = 0;
@@ -103,17 +121,21 @@ internal const val PAGE_SCRIPT = """
     const post = String(options?.method || "GET").toUpperCase() === "POST";
     const url = new URL(input instanceof Request ? input.url : String(input), location.href);
     if (url.origin === location.origin && url.pathname.startsWith("/api/")) {
-      result.then((response) => {
+      const noAnswer = () => {
+        reach(false);
+        // Logging out must work without the server too (a server gone for good): the app forgets the login.
+        if (post && url.pathname === "/api/logout") send({ type: "logged-out" });
+      };
+      result.then(async (response) => {
         const stored = Number(response.headers.get("X-Kwesto-Stored")) || 0;
-        reach(!stored, stored);
+        if (stored) return reach(false, stored);
+        if (!(await fromKwesto(response))) return noAnswer();
+        reach(true);
         if (!post || !response.ok) return;
         clearTimeout(changed);
         changed = setTimeout(() => send({ type: "changed" }), 2000);
       }, (error) => {
-        if (error?.name === "AbortError") return;
-        reach(false);
-        // Logging out must work without the server too (a server gone for good): the app forgets the login.
-        if (post && url.pathname === "/api/logout") send({ type: "logged-out" });
+        if (error?.name !== "AbortError") noAnswer();
       });
     }
     return result;
@@ -129,12 +151,20 @@ internal const val PAGE_SCRIPT = """
   };
   globalThis.__kwestoCovered = covered;
   let pull = null;
+  let pet = "";
+  const tellPet = () => {
+    let hero = null;
+    try { hero = globalThis.kwestoPet?.(); } catch { }   // the game isn't there yet
+    const text = hero ? JSON.stringify(hero) : "";
+    if (text && text !== pet) { pet = text; send({ type: "pet", hero }); }
+  };
   document.addEventListener("touchstart", (event) => {
     let ok = !covered();
     for (let el = event.target; ok && el instanceof Element && el !== document.documentElement; el = el.parentElement) {
       if (el.scrollTop > 0 || getComputedStyle(el).position === "fixed") ok = false;
     }
     if (ok !== pull) { pull = ok; send({ type: "pull", ok }); }
+    if (ok) tellPet();
   }, { capture: true, passive: true });
 
   // The keyboard slides in and makes the page shorter step by step. The WebView scrolls the focused field
@@ -193,5 +223,7 @@ internal const val PAGE_SCRIPT = """
 /**
  * The server answers again, but a popup is open in the page: no reload. The page asks once by
  * itself, through PAGE_SCRIPT's watched fetch, so it knows too and reports "reach" again on the next gap.
+ * X-Kwesto-Wait (server 0.16+): the service worker waits for the real answer, a stored one would say "offline" again.
  */
-internal const val PROBE_SCRIPT = """globalThis.fetch("/api/logged-in", { cache: "no-store" }).catch(() => {});"""
+internal const val PROBE_SCRIPT =
+    """globalThis.fetch("/api/logged-in", { cache: "no-store", headers: { "X-Kwesto-Wait": "1" } }).catch(() => {});"""

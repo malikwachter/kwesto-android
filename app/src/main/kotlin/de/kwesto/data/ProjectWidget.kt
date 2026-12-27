@@ -14,10 +14,14 @@ import java.time.temporal.ChronoUnit
 /** One check of the timeline: a milestone or the deadline. By [day], [need] tasks should be done; [missed]: they weren't, [missing] were left. */
 data class ProjectCheck(val day: String, val open: Boolean, val need: Int, val missed: Boolean = false, val missing: Int = 0)
 
-/** [asked]: so many tasks should be done by now. [behindDays]: null while the project is on track. [working]: the task in progress. */
+/**
+ * [asked]: so many tasks should be done by now. [behindDays]: null while the project is on track. [working]: the task in progress.
+ * [follows]: the finished parts of its series before it, the newest first (servers from 0.16 on, else none).
+ */
 data class ProjectItem(
     val id: Long, val title: String, val done: Int, val total: Int, val start: String?, val deadline: String?,
     val onPlan: Boolean?, val behindDays: Int, val asked: Int, val checks: List<ProjectCheck>, val working: String?,
+    val follows: List<Long> = emptyList(),
 )
 
 private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
@@ -38,9 +42,24 @@ internal fun parseProjects(list: JSONArray?): List<ProjectItem>? = list?.let {
                  }
             },
             working = p.optJSONObject("working")?.text("title"),
+            follows = p.optJSONArray("follows").let { ids -> List(ids?.length() ?: 0) { k -> ids!!.optLong(k) } },
         )
     }
 }
+
+/**
+ * The project a widget shows. [trail]: the one the player chose, then each follow-up it moved on to. The first that is still
+ * open counts, so a project unticked on the same day comes back. Else the open part of the series after one of them. The
+ * trail is needed once the player deletes the finished part: then no project names it any more. Null: nothing goes on.
+ */
+fun projectOf(projects: List<ProjectItem>, trail: List<Long>): ProjectItem? =
+    trail.firstNotNullOfOrNull { id -> projects.firstOrNull { it.id == id } }
+        ?: trail.asReversed().firstNotNullOfOrNull { id -> projects.firstOrNull { id in it.follows } }
+
+/** The [trail] as text and back ("4,9"); a widget placed with app 0.9 has only its one id there. */
+fun trailToText(trail: List<Long>): String = trail.joinToString(",")
+
+fun trailFromText(text: String?): List<Long> = text.orEmpty().split(",").mapNotNull { it.toLongOrNull() }
 
 /**
  * A project on the game day [today]. [daysLeft]: below 0 past the deadline, null without one. [onPlan] is only known on the

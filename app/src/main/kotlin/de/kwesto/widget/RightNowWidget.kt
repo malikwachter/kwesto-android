@@ -56,6 +56,7 @@ import de.kwesto.data.StickyMood
 import de.kwesto.data.StickyView
 import de.kwesto.data.WidgetLine
 import de.kwesto.data.WidgetMood
+import de.kwesto.data.battleEnd
 import de.kwesto.data.homeState
 import de.kwesto.data.openCount
 import de.kwesto.data.rowStripe
@@ -285,7 +286,7 @@ private fun BattleRow(until: Long, c: KwestoColors) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            context.getString(R.string.remind_sticky_battle, clock(context, until)), GlanceModifier.defaultWeight(),
+            context.getString(R.string.remind_sticky_battle, battleEnd(until, System.currentTimeMillis(), clock(context, until))), GlanceModifier.defaultWeight(),
             style = text(c.ink, 12, bold = true), maxLines = 1,
         )
         Text(

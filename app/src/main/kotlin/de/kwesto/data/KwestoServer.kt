@@ -8,7 +8,9 @@ import java.net.InetAddress
 import java.net.URI
 import java.net.URL
 import java.net.UnknownHostException
-import javax.net.ssl.SSLException
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -74,10 +76,10 @@ sealed interface ReminderFetch {
     data object Failed : ReminderFetch
 }
 
-/** What became of the notification's "done" button. */
 /**
+ * What became of the notification's "done" button.
  * DONE, DAY_OVER (the notification's day is over), FAILED (the server said no, or logged out).
- * OFFLINE: no answer at all, the tick may wait (data/CheckQueue.kt). QUEUED: it waits now.
+ * OFFLINE: no answer from Kwesto, the tick may wait (data/CheckQueue.kt). QUEUED: it waits now.
  */
 enum class CheckOff { DONE, DAY_OVER, FAILED, OFFLINE, QUEUED }
 
@@ -94,7 +96,7 @@ data class TapAnswer(val result: TapResult, val badge: TapBadge = TapBadge.Count
 sealed interface ExportFetch {
     data class Ok(val file: ExportFile) : ExportFetch
     data object LoggedOut : ExportFetch
-    /** No answer at all (offline, server down): nothing to show, the next day tries again. */
+    /** No answer from Kwesto (offline, server down): nothing to show, the next day tries again. */
     data object NoAnswer : ExportFetch
     /** An answer, but no usable file (an error, too big, not Kwesto). */
     data object Failed : ExportFetch
@@ -121,6 +123,14 @@ fun unreachability(error: IOException): Unreachability {
 }
 
 /**
+ * Is the server's certificate the problem (run out, from an unknown CA, for another name)? A secure connection also
+ * breaks for other reasons, a bad network for example: then the certificate may be fine, and the server just isn't reached.
+ */
+fun badCertificate(error: IOException): Boolean = generateSequence<Throwable>(error) { it.cause }.any {
+    it is CertificateException || it is CertPathValidatorException || it is SSLPeerUnverifiedException
+}
+
+/**
  * The app's mark at the end of the User-Agent: "KwestoAndroid/0.3.0 (Pixel 8)". The server names the
  * login after the model in ⚙ ("Kwesto App · Pixel 8"; older servers: "Kwesto App · Android").
  * The model is left out when it holds anything but plain letters, digits and " ._+-" or is too
@@ -138,14 +148,21 @@ fun appAgentMark(version: String, model: String): String {
  *
  * [userAgent] is the WebView's plus "KwestoAndroid/…": the server names the login after it in ⚙
  * ("Kwesto App · Pixel 8", see [appAgentMark]), and the WebView sends the same one later, so it is one device there.
+ * [log]: where the debug app's notes go (unit tests have no logcat).
  */
-class KwestoServer(private val userAgent: String) {
+class KwestoServer(
+    private val userAgent: String,
+    private val log: (String) -> Unit = { Log.i("KwestoReminders", it) },
+) {
 
     /** Is there a Kwesto server at [origin]? Asks "/api/logged-in", which answers without a login. */
     suspend fun check(origin: String): CheckResult =
         call(CheckResult.Certificate, CheckResult::Unreachable) {
             val response = request("$origin/api/logged-in", body = null)
             val json = response.json
+            // An error from the proxy: the address may well be right, Kwesto is only gone for now. Any other
+            // foreign answer (a page, a 404) looks like a wrong address.
+            if (response.status >= 500 && response.noServer) return@call CheckResult.Unreachable(response.gone)
             if (response.status != 200 || json == null || !json.has("logged_in")) return@call CheckResult.NotKwesto
             val legal = json.optJSONArray("legal")
             CheckResult.Ok(
@@ -167,6 +184,7 @@ class KwestoServer(private val userAgent: String) {
             val body = JSONObject().put("name", name).put("password", password)
                 .apply { if (code != null) put("code", code) }
             val response = request("$origin/api/login", body.toString())
+            if (response.noServer) return@call LoginResult.Unreachable(response.gone)
             when (response.error) {
                 "" -> if (response.status == 200) {
                     val left = response.json?.takeIf { it.has("recovery_left") }?.optInt("recovery_left")
@@ -190,6 +208,7 @@ class KwestoServer(private val userAgent: String) {
         call(SignupResult.Certificate, SignupResult::Unreachable) {
             val body = JSONObject().put("name", name).put("password", password).toString()
             val response = request("$origin/api/signup", body)
+            if (response.noServer) return@call SignupResult.Unreachable(response.gone)
             when (response.error) {
                 "" -> if (response.status == 200) {
                     response.sessionCookie?.let { SignupResult.Ok(it) } ?: SignupResult.ServerError("no cookie")
@@ -244,6 +263,7 @@ class KwestoServer(private val userAgent: String) {
             val body = JSONObject().put("done", true).apply { if (day != null) put("day", day) }.toString()
             val response = request("$origin/api/quests/$quest/check", body = body, cookie = cookie, quick = true)
             when {
+                response.noServer || response.cantSave -> CheckOffAnswer(CheckOff.OFFLINE)
                 response.status == 200 -> CheckOffAnswer(CheckOff.DONE, earnedXp(response.json))
                 response.error == "error.day_over" -> CheckOffAnswer(CheckOff.DAY_OVER)
                 else -> CheckOffAnswer(CheckOff.FAILED)   // logged out, day closed, quest gone: the page shows why
@@ -262,28 +282,35 @@ class KwestoServer(private val userAgent: String) {
             // [game]: the game it was ticked in, so a server with another game by now refuses it (ERROR_OTHER_GAME).
             val body = JSONObject().put("done", true).put("day", check.day).put("queued", true)
                 .apply { game?.let { put("game", it) } }.toString()
-            val response = request("$origin/api/quests/${check.quest}/check", body = body, cookie = cookie, quick = true)
-            when {
-                response.status == 200 -> QueueSend.Counted
-                response.status == 400 && response.error.isNotEmpty() ->
-                    QueueSend.Refused(response.error, response.json?.optJSONObject("params")?.toString())
-                else -> QueueSend.NoServer.also { debugQueue("status ${response.status}") }
-            }
+            queueAnswer(request("$origin/api/quests/${check.quest}/check", body = body, cookie = cookie, quick = true))
         } catch (e: IOException) {
             debugQueue("no answer: ${e.javaClass.simpleName}")
             QueueSend.NoServer
         }
     }
 
+    /** What a waiting tick or tap came to. Only Kwesto's own no counts (400 with an error), anything else is no answer. */
+    private fun queueAnswer(response: Response): QueueSend {
+        if (response.ok) return QueueSend.Counted
+        if (response.status != 400 || response.error.isEmpty()) {
+            return QueueSend.NoServer.also { debugQueue("status ${response.status}") }
+        }
+        val params = response.json?.optJSONObject("params")
+        return if (params?.optBoolean("again") == true) QueueSend.NotYet else QueueSend.Refused(response.error, params?.toString())
+    }
+
     /**
      * A habit widget's tap (server 0.12+, older ones answer without `habit`): one tap for today, or with
      * [undo] one back. The answer brings the habit as it is now, so the widget needs no second request.
+     * [id]: the tap's own id (server 0.16+, older ones ignore it). If the answer gets lost, the tap waits with the
+     * same id ([queuedTap]), and a server that counted it already doesn't count it again.
      */
-    suspend fun tap(origin: String, cookie: String, quest: Long, undo: Boolean = false): TapAnswer = withContext(Dispatchers.IO) {
+    suspend fun tap(origin: String, cookie: String, quest: Long, undo: Boolean = false, id: String? = null): TapAnswer = withContext(Dispatchers.IO) {
         try {
-            val body = JSONObject().apply { if (undo) put("undo", true) }.toString()
+            val body = JSONObject().apply { if (undo) put("undo", true) else if (id != null) put("tap", id) }.toString()
             val response = request("$origin/api/quests/$quest/tap", body = body, cookie = cookie, quick = true)
             when {
+                response.noServer || response.cantSave -> TapAnswer(TapResult.OFFLINE)
                 response.status == 200 -> TapAnswer(
                     TapResult.DONE, tapBadge(response.json),
                     response.json?.optJSONObject("habit")?.let { runCatching { parseHabitItem(it) }.getOrNull() },
@@ -303,7 +330,7 @@ class KwestoServer(private val userAgent: String) {
      */
     suspend fun logout(origin: String, cookie: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            request("$origin/api/logout", body = "{}", cookie = cookie, quick = true).status == 200
+            request("$origin/api/logout", body = "{}", cookie = cookie, quick = true).ok
         } catch (_: IOException) {
             false
         }
@@ -314,13 +341,7 @@ class KwestoServer(private val userAgent: String) {
         try {
             val body = JSONObject().put("queued", true).put("day", tap.day).put("tap", tap.id)
                 .apply { game?.let { put("game", it) } }.toString()
-            val response = request("$origin/api/quests/${tap.quest}/tap", body = body, cookie = cookie, quick = true)
-            when {
-                response.status == 200 -> QueueSend.Counted
-                response.status == 400 && response.error.isNotEmpty() ->
-                    QueueSend.Refused(response.error, response.json?.optJSONObject("params")?.toString())
-                else -> QueueSend.NoServer.also { debugQueue("tap: status ${response.status}") }
-            }
+            queueAnswer(request("$origin/api/quests/${tap.quest}/tap", body = body, cookie = cookie, quick = true))
         } catch (e: IOException) {
             debugQueue("tap: no answer: ${e.javaClass.simpleName}")
             QueueSend.NoServer
@@ -334,7 +355,7 @@ class KwestoServer(private val userAgent: String) {
     suspend fun badgesSeen(origin: String, cookie: String, steps: Int): Boolean = withContext(Dispatchers.IO) {
         try {
             val body = JSONObject().put("steps", steps).toString()
-            request("$origin/api/badges/seen", body = body, cookie = cookie, quick = true).status == 200
+            request("$origin/api/badges/seen", body = body, cookie = cookie, quick = true).ok
         } catch (_: IOException) {
             false
         }
@@ -351,6 +372,8 @@ class KwestoServer(private val userAgent: String) {
             val response = request("$origin/api/export", body = body, cookie = cookie, limit = EXPORT_MAX)
             when {
                 response.status == 401 -> ExportFetch.LoggedOut
+                // Not asked of a 200: the big file would be parsed twice (parseExport looks at it anyway).
+                response.status != 200 && response.noServer -> ExportFetch.NoAnswer
                 response.status != 200 || response.text.length >= EXPORT_MAX -> ExportFetch.Failed
                 else -> parseExport(response.text)?.let { ExportFetch.Ok(it) } ?: ExportFetch.Failed
             }
@@ -377,10 +400,8 @@ class KwestoServer(private val userAgent: String) {
         withContext(Dispatchers.IO) {
             try {
                 block()
-            } catch (_: SSLException) {
-                certificate
             } catch (e: IOException) {
-                unreachable(unreachability(e))
+                if (badCertificate(e)) certificate else unreachable(unreachability(e))
             }
         }
 
@@ -389,6 +410,17 @@ class KwestoServer(private val userAgent: String) {
         // Lazy: the export's big answer is only parsed where it is read (data/FolderBackup.kt parseExport).
         val json: JSONObject? by lazy { runCatching { JSONObject(text) }.getOrNull() }
         val error: String by lazy { json?.optString("error").orEmpty() }
+        /** Something else answered in Kwesto's place (data/Offline.kt). */
+        val noServer: Boolean get() = noServer(status, json)
+        /** The same as a reason for the login screen: "HTTP 502". */
+        val gone: Unreachability get() = Unreachability.Other("HTTP $status")
+        /**
+         * Kwesto is there but can't write, its disk is full for example (server 0.16+). Nothing of the call was saved, so a
+         * tick or tap can wait for better times just like without a server.
+         */
+        val cantSave: Boolean get() = error == "error.disk_full" || error == "error.cant_save"
+        /** Kwesto itself said yes. */
+        val ok: Boolean get() = status == 200 && !noServer
         val sessionCookie: String? get() = findSessionCookie(setCookies)
         fun param(name: String, default: Int) = json?.optJSONObject("params")?.optInt(name, default) ?: default
     }
@@ -430,7 +462,7 @@ class KwestoServer(private val userAgent: String) {
 
     /** Debug app only, into logcat next to the reminders: why a queued tick keeps waiting. */
     private fun debugQueue(text: String) {
-        if (BuildConfig.DEBUG) Log.i("KwestoReminders", "queue: $text")
+        if (BuildConfig.DEBUG) log("queue: $text")
     }
 
     private companion object {

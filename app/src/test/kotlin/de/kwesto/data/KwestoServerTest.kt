@@ -10,7 +10,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 import java.net.InetSocketAddress
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /**
  * The app's server calls against a small stand-in for the Kwesto server, which answers the way
@@ -19,7 +24,7 @@ import java.net.InetSocketAddress
 class KwestoServerTest {
     private lateinit var http: HttpServer
     private lateinit var origin: String
-    private val server = KwestoServer("Test KwestoAndroid/dev")
+    private val server = KwestoServer("Test KwestoAndroid/dev", log = {})
 
     /** What the stand-in answers per path: status, body, and a Set-Cookie header or null. */
     private val answers = mutableMapOf<String, Triple<Int, String, String?>>()
@@ -154,6 +159,103 @@ class KwestoServerTest {
         assertEquals(ReminderFetch.Failed, server.reminders(origin, "kw_session=x"))
         answers["/api/widget"] = Triple(401, "<html>Unauthorized</html>", null)
         assertEquals(ReminderFetch.Failed, server.reminders(origin, "kw_session=x"))
+    }
+
+    /** While Kwesto restarts, the proxy in front of it answers: nothing may get lost or count as done. */
+    @Test
+    fun aProxysAnswerIsNoAnswer() = runBlocking {
+        val login = "kw_session=x"
+        val tick = QueuedCheck(7, "2026-12-26")
+        val tap = QueuedTap(7, "2026-12-26", "id-1")
+        val page = "<html>Bad Gateway</html>"
+        for (status in listOf(502, 503, 504, 404, 200)) {
+            val paths = listOf("quests/7/check", "quests/7/tap", "logout", "badges/seen", "login", "signup")
+            for (path in paths) answers["/api/$path"] = Triple(status, page, null)
+            assertEquals("$status", CheckOff.OFFLINE, server.checkOff(origin, login, 7, "2026-12-26").result)
+            assertEquals("$status", TapResult.OFFLINE, server.tap(origin, login, 7).result)
+            assertEquals("$status", QueueSend.NoServer, server.queuedCheck(origin, login, tick))
+            assertEquals("$status", QueueSend.NoServer, server.queuedTap(origin, login, tap))
+            assertFalse("$status", server.logout(origin, login))
+            assertFalse("$status", server.badgesSeen(origin, login, 1))
+            val gone = Unreachability.Other("HTTP $status")
+            assertEquals(LoginResult.Unreachable(gone), server.login(origin, "hero", "secret123"))
+            assertEquals(SignupResult.Unreachable(gone), server.signup(origin, "newhero", "secret123"))
+        }
+        answers["/api/export"] = Triple(502, page, null)
+        assertEquals(ExportFetch.NoAnswer, server.export(origin, login))
+    }
+
+    /** The answer to a tap can get lost although it counted: then it goes again with the same id. */
+    @Test
+    fun aTapCarriesItsIdFromTheFirstTryOn() = runBlocking {
+        val path = "/api/quests/7/tap"
+        answers[path] = Triple(200, """{"messages": []}""", null)
+        server.tap(origin, "kw_session=x", 7, id = "id-1")
+        assertEquals("id-1", received[path]!!.getString("tap"))
+        assertFalse(received[path]!!.has("queued"))   // it counts for today, whatever day the phone thinks it is
+        server.queuedTap(origin, "kw_session=x", QueuedTap(7, "2026-12-26", "id-1"))
+        assertEquals("id-1", received[path]!!.getString("tap"))
+        server.tap(origin, "kw_session=x", 7, undo = true, id = "id-1")
+        assertFalse(received[path]!!.has("tap"))      // taking back is no tap of its own
+    }
+
+    @Test
+    fun kwestosOwnNoIsStillANo() = runBlocking {
+        val login = "kw_session=x"
+        assertEquals(CheckOff.FAILED, server.checkOff(origin, login, 7, "2026-12-26").result)   // 404 error.not_found
+        assertEquals(TapResult.FAILED, server.tap(origin, login, 7).result)
+        answers["/api/quests/7/check"] = Triple(500, error("error.internal"), null)
+        assertEquals(CheckOff.FAILED, server.checkOff(origin, login, 7, "2026-12-26").result)
+        answers["/api/export"] = Triple(500, error("error.internal"), null)
+        assertEquals(ExportFetch.Failed, server.export(origin, login))
+    }
+
+    /** The server's disk is full: it answers, but saves nothing. A tick or tap waits, a new one and one that waits already. */
+    @Test
+    fun aServerThatCantSaveLosesNothing() = runBlocking {
+        val login = "kw_session=x"
+        for (key in listOf("error.disk_full", "error.cant_save")) {
+            for (path in listOf("check", "tap")) answers["/api/quests/7/$path"] = Triple(500, error(key), null)
+            assertEquals(key, CheckOff.OFFLINE, server.checkOff(origin, login, 7, "2026-12-27").result)
+            assertEquals(key, TapResult.OFFLINE, server.tap(origin, login, 7, id = "id-1").result)
+            assertEquals(key, QueueSend.NoServer, server.queuedCheck(origin, login, QueuedCheck(7, "2026-12-27")))
+            assertEquals(key, QueueSend.NoServer, server.queuedTap(origin, login, QueuedTap(7, "2026-12-27", "id-1")))
+        }
+    }
+
+    /** Too old, but the admin could still mark that day as an outage day: the tick or tap keeps waiting. */
+    @Test
+    fun aTickForADayThatMayStillCountKeepsWaiting() = runBlocking {
+        val login = "kw_session=x"
+        val tick = QueuedCheck(7, "2026-12-21")
+        val tap = QueuedTap(7, "2026-12-21", "id-1")
+        fun answer(params: String) = listOf("check", "tap").forEach { answers["/api/quests/7/$it"] = Triple(400, error("error.late_too_old", params), null) }
+        answer("""{"days": 3, "again": true}""")
+        assertEquals(QueueSend.NotYet, server.queuedCheck(origin, login, tick))
+        assertEquals(QueueSend.NotYet, server.queuedTap(origin, login, tap))
+        answer("""{"days": 3}""")   // the day can't be marked any more, or an older server
+        assertEquals(QueueSend.Refused("error.late_too_old", """{"days":3}"""), server.queuedCheck(origin, login, tick))
+        assertEquals(QueueSend.Refused("error.late_too_old", """{"days":3}"""), server.queuedTap(origin, login, tap))
+    }
+
+    @Test
+    fun aRestartingServerIsNotAWrongAddress() = runBlocking {
+        answers["/api/logged-in"] = Triple(502, "<html>Bad Gateway</html>", null)
+        assertEquals(CheckResult.Unreachable(Unreachability.Other("HTTP 502")), server.check(origin))
+        answers["/api/logged-in"] = Triple(404, "<html>Not Found</html>", null)
+        assertEquals(CheckResult.NotKwesto, server.check(origin))
+    }
+
+    /** Only a real problem with the certificate says so. A secure connection that breaks off is a bad network or a wrong port. */
+    @Test
+    fun onlyABadCertificateIsCalledOne() = runBlocking {
+        val runOut = SSLHandshakeException("Chain validation failed").apply { initCause(CertificateException(CertPathValidatorException("timestamp check failed"))) }
+        assertTrue(badCertificate(runOut))
+        assertTrue(badCertificate(SSLPeerUnverifiedException("Hostname example.org not verified")))
+        assertFalse(badCertificate(SSLHandshakeException("Connection closed by peer")))
+        assertFalse(badCertificate(IOException("timeout")))
+        // This test server speaks plain HTTP: no secure connection comes about.
+        assertTrue(server.check(origin.replace("http://", "https://")) is CheckResult.Unreachable)
     }
 
     @Test

@@ -47,6 +47,7 @@ import de.kwesto.data.ProjectItem
 import de.kwesto.data.ReminderFetch
 import de.kwesto.data.Settings
 import de.kwesto.data.parseReminders
+import de.kwesto.data.projectOf
 import de.kwesto.data.schemeOrDefault
 import de.kwesto.reminders.Reminding
 import de.kwesto.ui.theme.Kwesto
@@ -79,7 +80,9 @@ class ProjectWidgetSettingsActivity : ComponentActivity() {
             val projects = projects(settings)
             setContent {
                 KwestoTheme(scheme = scheme) {
-                    ChooseProject(projects, ProjectWidget.chosen(state, account), onDone = { id ->
+                    // The mark stands at the project it shows now, also after it moved on in its series.
+                    val shown = projectOf(projects.orEmpty(), ProjectWidget.chosen(state, account))?.id
+                    ChooseProject(projects, shown, onDone = { id ->
                         lifecycleScope.launch { save(glanceId, account, id) }
                     }, onCancel = ::finish)
                 }
@@ -117,7 +120,7 @@ private fun ChooseProject(projects: List<ProjectItem>?, start: Long?, onDone: (L
     val c = Kwesto.colors
     Dialog(onDismissRequest = onCancel) {
         PixelCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-            Text(stringResource(R.string.project_choose), style = MaterialTheme.typography.titleMedium, color = c.text)
+            Text(stringResource(R.string.project_choose), Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.titleMedium, color = c.text)
             if (projects.isNullOrEmpty()) {
                 val words = if (projects == null) R.string.project_choose_unknown else R.string.project_choose_empty
                 Text(stringResource(words), style = MaterialTheme.typography.bodyMedium, color = c.muted)
@@ -143,7 +146,7 @@ private fun ChooseProject(projects: List<ProjectItem>?, start: Long?, onDone: (L
             }
             // Nothing picked from this list: Done only closes, the widget keeps the choice it had.
             val pick = projects?.firstOrNull { it.id == chosen }?.id
-            PixelButton(stringResource(R.string.hero_settings_done), { if (pick == null) onCancel() else onDone(pick) }, Modifier.fillMaxWidth())
+            PixelButton(stringResource(R.string.hero_settings_done), { if (pick == null) onCancel() else onDone(pick) }, Modifier.padding(top = 16.dp).fillMaxWidth())
         }
     }
 }

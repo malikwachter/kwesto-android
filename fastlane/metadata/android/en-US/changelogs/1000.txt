@@ -1,0 +1,8 @@
+Calmer when the server is away.
+- Server restarting behind a proxy: offline bar instead of an error page, ticks and taps wait
+- Outage days: no pressing reminders, your streak keeps burning, late ticks are kept
+- A habit tap never counts twice
+- Widget "Project" moves on to the next part of a series
+- Your pet peeks in when you pull to refresh, the hero walks while you log in
+- Damaged settings no longer stop the app
+Belongs to server 0.16 (outage days, series, pet, taps): update both together.

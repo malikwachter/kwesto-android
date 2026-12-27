@@ -4,8 +4,12 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.io.OutputStream
 
 class FolderBackupTest {
     @Test
@@ -127,5 +131,50 @@ class FolderBackupTest {
         assertNull(plain.game)
         assertFalse(plain.ahead)
         assertEquals(BackupProblem.TEST_TIME, BackupProblem.of("test_time"))
+    }
+
+    /** A file in the folder; [room]: how many bytes fit before the storage is full. */
+    private class Paper(var text: String?, val room: Int = Int.MAX_VALUE) {
+        fun open(): OutputStream {
+            text = ""
+            return object : OutputStream() {
+                override fun write(b: Int) {
+                    if (text!!.length >= room) throw IOException("no space left")
+                    text += b.toChar()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aBackupIsWrittenWholeOrNotAtAll() {
+        val good = Paper(null)
+        assertTrue(writeWhole("""{"day": 1}""", created = true, good::open) { good.text = null })
+        assertEquals("""{"day": 1}""", good.text)
+
+        for (before in listOf(null, "this morning's")) {   // a new file, and one written over
+            val full = Paper(before, room = 4)
+            assertThrows(IOException::class.java) { writeWhole("""{"day": 1}""", created = before == null, full::open) { full.text = null } }
+            assertNull("Half a file stayed: ${full.text}", full.text)
+        }
+    }
+
+    @Test
+    fun aFileThatCouldNotBeOpenedKeepsItsBackup() {
+        val old = Paper("this morning's")
+        assertThrows(IOException::class.java) { writeWhole("new", created = false, { throw FileNotFoundException() }) { old.text = null } }
+        assertFalse(writeWhole("new", created = false, { null }) { old.text = null })
+        assertEquals("this morning's", old.text)
+
+        val new = Paper("")   // just made, still empty: it goes again
+        assertFalse(writeWhole("new", created = true, { null }) { new.text = null })
+        assertNull(new.text)
+    }
+
+    /** A folder app that can't delete either: the reason for the failure still comes through. */
+    @Test
+    fun aHalfFileThatCannotBeRemovedHidesNothing() {
+        val full = Paper(null, room = 1)
+        assertThrows(IOException::class.java) { writeWhole("new", created = true, full::open) { error("can't delete") } }
     }
 }

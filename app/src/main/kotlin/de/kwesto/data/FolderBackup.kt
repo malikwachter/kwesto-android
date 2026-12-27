@@ -1,6 +1,8 @@
 package de.kwesto.data
 
 import org.json.JSONObject
+import java.io.IOException
+import java.io.OutputStream
 
 /**
  * The daily backup into a folder the player picked (backup/FolderBackups.kt does the Android part).
@@ -66,6 +68,26 @@ fun isNewGame(known: String?, now: String?, names: Collection<String>): Boolean 
  */
 fun backupsToDelete(names: Collection<String>, keep: Int = BACKUP_KEEP): List<String> =
     names.filter { AUTO_NAME.matches(it) }.distinct().sortedDescending().drop(keep)
+
+/**
+ * Writes [text] into the file behind [open], just [created] or the same day's older one. Broken off halfway (the
+ * storage is full): the file is taken away ([remove]). Half a backup can't be loaded, but would count as one of the
+ * newest and push a good one out. An older file that couldn't even be opened is still whole and stays.
+ * False: the folder app gave nothing to write into.
+ */
+fun writeWhole(text: String, created: Boolean, open: () -> OutputStream?, remove: () -> Unit): Boolean {
+    var broken = created
+    try {
+        open()?.use {
+            broken = true   // opening it emptied it
+            it.write(text.toByteArray())
+        } ?: return false.also { if (created) runCatching(remove) }
+        return true
+    } catch (e: IOException) {
+        if (broken) runCatching(remove)
+        throw e
+    }
+}
 
 /**
  * The server's export (`POST /api/export`): the file's [text] and the game [day] it belongs to, [game]

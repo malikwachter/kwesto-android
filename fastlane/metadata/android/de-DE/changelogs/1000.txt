@@ -1,0 +1,8 @@
+Ruhiger, wenn der Server weg ist.
+- Neustart hinter Proxy: Offline-Leiste statt Fehlerseite, Häkchen warten
+- Ausfalltage: keine drängenden Erinnerungen, die Serie brennt, späte Häkchen bleiben
+- Gewohnheits-Tipps zählen nie doppelt
+- Widget „Projekt“ zeigt den nächsten Teil einer Serie
+- Dein Haustier guckt beim Aktualisieren rein, der Held läuft beim Anmelden
+- Kaputte Einstellungen stoppen die App nicht mehr
+Gehört zu Server 0.16 (Ausfalltage, Serien, Haustier, Tipps): zusammen aktualisieren.

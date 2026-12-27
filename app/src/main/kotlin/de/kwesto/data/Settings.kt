@@ -2,10 +2,12 @@ package de.kwesto.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -22,14 +24,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
-private val Context.dataStore by preferencesDataStore(name = "settings")
+/**
+ * A damaged file (the phone went off while writing, a broken storage) starts empty. Without this every look into it
+ * fails, so the app would crash at each start until its data is cleared by hand. Lost with the phone's file: the list
+ * of accounts, so the app asks for the login again. The games themselves are on the server.
+ */
+internal fun startEmpty() = ReplaceFileCorruptionHandler { emptyPreferences() }
+
+private val Context.dataStore by preferencesDataStore(name = "settings", corruptionHandler = startEmpty())
 
 /** One file per account, opened once per process (DataStore allows no second one on the same file). */
 private val accountStores = ConcurrentHashMap<Int, DataStore<Preferences>>()
 
 private fun accountStore(context: Context, id: Int): DataStore<Preferences> = accountStores.computeIfAbsent(id) {
     val app = context.applicationContext
-    PreferenceDataStoreFactory.create { app.preferencesDataStoreFile(accountFile(id)) }
+    PreferenceDataStoreFactory.create(startEmpty()) { app.preferencesDataStoreFile(accountFile(id)) }
 }
 
 private const val NOBODY = 0   // no account: a file that stays empty

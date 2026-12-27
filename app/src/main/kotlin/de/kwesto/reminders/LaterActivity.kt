@@ -3,7 +3,10 @@ package de.kwesto.reminders
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,14 +73,16 @@ private fun LaterDialog(choices: List<Int>, onPick: suspend (Int) -> Unit, onCan
     val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onCancel) {
         PixelCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-            Text(stringResource(R.string.later_title), style = MaterialTheme.typography.titleMedium, color = Kwesto.colors.text)
-            choices.forEach { minutes ->
-                val label = if (minutes < 60) {
-                    pluralStringResource(R.plurals.later_minutes, minutes, minutes)
-                } else {
-                    pluralStringResource(R.plurals.later_hours, minutes / 60, minutes / 60)
+            Text(stringResource(R.string.later_title), Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.titleMedium, color = Kwesto.colors.text)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                choices.forEach { minutes ->
+                    val label = if (minutes < 60) {
+                        pluralStringResource(R.plurals.later_minutes, minutes, minutes)
+                    } else {
+                        pluralStringResource(R.plurals.later_hours, minutes / 60, minutes / 60)
+                    }
+                    PixelButton(label, { scope.launch { onPick(minutes) } }, Modifier.fillMaxWidth())
                 }
-                PixelButton(label, { scope.launch { onPick(minutes) } }, Modifier.fillMaxWidth())
             }
             PixelLink(stringResource(R.string.later_cancel), onCancel, Modifier.align(Alignment.CenterHorizontally))
         }

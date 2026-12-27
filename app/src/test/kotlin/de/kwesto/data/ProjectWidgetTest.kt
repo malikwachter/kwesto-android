@@ -32,6 +32,33 @@ class ProjectWidgetTest {
         assertEquals(2 * hour, parseReminders(answer(), 0)!!.dayChangeWake)
     }
 
+    private fun series(vararg parts: Pair<Int, String>) = parseReminders(
+        """{"reminders": [], "projects": [${parts.joinToString { """{"id": ${it.first}, "title": "Part"${it.second}}""" }}]}""", 0)!!.projects!!
+
+    /** Finished: the widget goes on with the part after it, also over two finished at once. */
+    @Test
+    fun theWidgetFollowsItsSeries() {
+        val open = series(4 to """, "follows": []""", 7 to """, "follows": []""")
+        assertEquals(4L, projectOf(open, listOf(4))?.id)
+        assertEquals(9L, projectOf(series(7 to """, "follows": []""", 9 to """, "follows": [4]"""), listOf(4))?.id)
+        assertEquals(12L, projectOf(series(12 to """, "follows": [9, 4]"""), listOf(4))?.id)
+        assertNull(projectOf(series(7 to """, "follows": []"""), listOf(4)))   // finished, nothing follows (yet)
+        assertNull(projectOf(series(7 to ""), listOf(4)))   // an older server doesn't say
+        assertNull(projectOf(open, emptyList()))   // nothing chosen: never just any project
+    }
+
+    /** It moved on from 4 to 9 and remembers both. */
+    @Test
+    fun theTrailHelpsWhenAPartIsUntickedOrDeleted() {
+        val trail = trailFromText(trailToText(listOf(4L, 9L)))
+        assertEquals(listOf(4L, 9L), trail)
+        assertEquals(4L, projectOf(series(4 to """, "follows": []""", 9 to """, "follows": []"""), trail)?.id)   // 4 is open again
+        assertEquals(9L, projectOf(series(9 to """, "follows": []"""), trail)?.id)   // 4 was deleted
+        assertEquals(12L, projectOf(series(12 to """, "follows": [9]"""), trail)?.id)
+        assertEquals(listOf(4L), trailFromText("4"))   // chosen with app 0.9
+        assertEquals(emptyList<Long>(), trailFromText(null))
+    }
+
     /** One day less at once, but whether it is still on track only the server knows. */
     @Test
     fun offlineAfterTheDayChange() {

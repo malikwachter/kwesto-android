@@ -278,7 +278,7 @@ object Reminding {
                 debug("plan: " + answer.reminders.joinToString(", ") { "${it.kind} ${clock(it.time)}" }.ifEmpty { "nothing" })
                 val kept = settings.loadReminders()
                 petPleased(settings, kept.answer, answer, now)
-                dayClock(fetch.text, now)?.let { settings.saveNewestDay(it.day) }   // offline ticks: no earlier day after this
+                dayClock(fetch.text, now)?.let { settings.saveServerDay(it.day) }   // offline ticks: no earlier day after this
                 settings.saveReminders(
                     KeptReminders(fetch.text, now, keepShown(kept.shown, answer, now), knownBattle(kept.seenBattle, answer), bossAsked = fetch.bossAsked),
                 )
@@ -360,6 +360,7 @@ object Reminding {
             fresh?.let { encounterWaits(context, settings, it) }
             fresh?.let { petPleased(settings, keptAnswer, it, now) }
             val shown = keepShown(kept.shown + due.map { it.key }, answer, now)
+            if (fetch is ReminderFetch.Ok && fresh != null) dayClock(fetch.text, now)?.let { settings.saveServerDay(it.day) }
             settings.saveReminders(
                 if (fetch is ReminderFetch.Ok && fresh != null) {
                     KeptReminders(fetch.text, now, shown, battle ?: kept.seenBattle, bossAsked = fetch.bossAsked)

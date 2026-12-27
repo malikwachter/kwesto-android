@@ -173,6 +173,14 @@ class AccountSettings(val account: Account?, private val store: DataStore<Prefer
     }
 
     /**
+     * The game day in a live answer: it always replaces the newest one, also a later one. The server's clock may have
+     * been wrong for a while (weeks ahead): else no tick could wait offline until the real date has caught up.
+     */
+    suspend fun saveServerDay(day: String) {
+        store.edit { it[newestDayKey] = day }
+    }
+
+    /**
      * The game day at [now] as the app counts it on from the [kept] answer (data/CheckQueue.kt gameDayAt),
      * also kept as the newest: a day the app counted on by itself (offline over the day change) is seen
      * too, so a clock set back afterwards can't queue a tick for the day before. Null: not known.

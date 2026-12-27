@@ -17,6 +17,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -76,7 +77,6 @@ import de.kwesto.R
 import de.kwesto.backup.FolderBackups
 import de.kwesto.data.Account
 import de.kwesto.data.Jump
-import de.kwesto.data.Reach
 import de.kwesto.data.RepeatGuard
 import de.kwesto.data.START_MAX_AFTER_LOAD_MS
 import de.kwesto.data.Settings
@@ -297,11 +297,7 @@ fun GameScreen(
                     queueWaitingScript(own.loadQueue(), today)?.let { view.evaluateJavascript(it, null) }
                 }
             },
-            onLoadFailed = {
-                connection.loadFailed = true
-                // Also on a cold start without network, before the page could say so itself.
-                if (connection.reach.ok) connection.reach = Reach(ok = false)
-            },
+            onLoadFailed = { connection.pageFailed() },
             onRendererGone = { crashed ->
                 if (crashed) CrashCatcher.webViewCrashed(context)
                 // Dying again and again: stop here instead of reloading forever, the player decides.
@@ -503,6 +499,7 @@ fun GameScreen(
         // Dialogs are windows of their own and would lie above the lock screen: they wait below it.
         if (about && !covered) AboutDialog(onDismiss = { about = false })
         if (askExact && !covered) ExactAlarmDialog(onDone = { askExact = false })
+        if (connection.badCertificate && !covered) CertificateDialog(onClose = { connection.badCertificate = false })
         if (connection.noGame || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
@@ -611,6 +608,13 @@ private fun createWebView(
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             // Only when the page itself fails (offline the service worker usually still has it).
             if (request.isForMainFrame) onLoadFailed(view)
+        }
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            // The start page never comes with an error from Kwesto itself: a proxy answers while Kwesto restarts.
+            // Said here before that page shows; behind a service worker only PAGE_SCRIPT notices ("no-game").
+            val proxy = response.statusCode == 404 || response.statusCode >= 500
+            if (request.isForMainFrame && request.url.path == "/" && proxy) onLoadFailed(view)
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
