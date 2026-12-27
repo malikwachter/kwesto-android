@@ -131,7 +131,7 @@ private fun ChooseDialog(habits: List<HabitItem>?, start: List<Long>, single: Bo
     Dialog(onDismissRequest = onCancel) {
         PixelCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
             Text(
-                stringResource(if (single) R.string.habits_choose_one else R.string.habits_choose),
+                stringResource(if (single) R.string.habits_choose_one else R.string.habits_choose), Modifier.padding(bottom = 16.dp),
                 style = MaterialTheme.typography.titleMedium, color = c.text,
             )
             when {
@@ -166,7 +166,7 @@ private fun ChooseDialog(habits: List<HabitItem>?, start: List<Long>, single: Bo
             PixelButton(
                 stringResource(R.string.hero_settings_done),
                 { if (habits == null) onCancel() else onDone(habits.map { it.id }.filter { it in chosen }) },
-                Modifier.fillMaxWidth(),
+                Modifier.padding(top = 16.dp).fillMaxWidth(),
             )
         }
     }
