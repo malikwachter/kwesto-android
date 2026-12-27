@@ -499,6 +499,7 @@ fun GameScreen(
         // Dialogs are windows of their own and would lie above the lock screen: they wait below it.
         if (about && !covered) AboutDialog(onDismiss = { about = false })
         if (askExact && !covered) ExactAlarmDialog(onDone = { askExact = false })
+        if (connection.badCertificate && !covered) CertificateDialog(onClose = { connection.badCertificate = false })
         if (connection.noGame || rendererStopped) {
             LoadError(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),

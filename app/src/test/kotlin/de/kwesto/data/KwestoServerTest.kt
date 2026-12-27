@@ -10,7 +10,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 import java.net.InetSocketAddress
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /**
  * The app's server calls against a small stand-in for the Kwesto server, which answers the way
@@ -239,6 +244,18 @@ class KwestoServerTest {
         assertEquals(CheckResult.Unreachable(Unreachability.Other("HTTP 502")), server.check(origin))
         answers["/api/logged-in"] = Triple(404, "<html>Not Found</html>", null)
         assertEquals(CheckResult.NotKwesto, server.check(origin))
+    }
+
+    /** Only a real problem with the certificate says so. A secure connection that breaks off is a bad network or a wrong port. */
+    @Test
+    fun onlyABadCertificateIsCalledOne() = runBlocking {
+        val runOut = SSLHandshakeException("Chain validation failed").apply { initCause(CertificateException(CertPathValidatorException("timestamp check failed"))) }
+        assertTrue(badCertificate(runOut))
+        assertTrue(badCertificate(SSLPeerUnverifiedException("Hostname example.org not verified")))
+        assertFalse(badCertificate(SSLHandshakeException("Connection closed by peer")))
+        assertFalse(badCertificate(IOException("timeout")))
+        // This test server speaks plain HTTP: no secure connection comes about.
+        assertTrue(server.check(origin.replace("http://", "https://")) is CheckResult.Unreachable)
     }
 
     @Test

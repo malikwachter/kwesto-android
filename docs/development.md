@@ -237,6 +237,11 @@ taps from the widgets and notifications wait like without a server (`cantSave` i
 offline. The app then finds the server and loads the page again. `OfflineRetries` keeps counting if that didn't last a
 minute, so a slow server doesn't reload the page every few seconds.
 
+**A bad certificate** (run out while playing, for example) looks like "offline" to the page. Pulling down or "Try again"
+asks the server itself and then shows the login's text about it (`CertificateDialog` in `ui/web/Reconnect.kt`); the tries
+in the background stay silent. `badCertificate` in `data/KwestoServer.kt` tells it from a connection that only broke off,
+also at the login.
+
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
 

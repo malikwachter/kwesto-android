@@ -8,7 +8,9 @@ import java.net.InetAddress
 import java.net.URI
 import java.net.URL
 import java.net.UnknownHostException
-import javax.net.ssl.SSLException
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLPeerUnverifiedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -118,6 +120,14 @@ fun unreachability(error: IOException): Unreachability {
         "EPERM" in text || "Operation not permitted" in text -> Unreachability.Blocked
         else -> Unreachability.Other(error.javaClass.simpleName)
     }
+}
+
+/**
+ * Is the server's certificate the problem (run out, from an unknown CA, for another name)? A secure connection also
+ * breaks for other reasons, a bad network for example: then the certificate may be fine, and the server just isn't reached.
+ */
+fun badCertificate(error: IOException): Boolean = generateSequence<Throwable>(error) { it.cause }.any {
+    it is CertificateException || it is CertPathValidatorException || it is SSLPeerUnverifiedException
 }
 
 /**
@@ -390,10 +400,8 @@ class KwestoServer(
         withContext(Dispatchers.IO) {
             try {
                 block()
-            } catch (_: SSLException) {
-                certificate
             } catch (e: IOException) {
-                unreachable(unreachability(e))
+                if (badCertificate(e)) certificate else unreachable(unreachability(e))
             }
         }
 
