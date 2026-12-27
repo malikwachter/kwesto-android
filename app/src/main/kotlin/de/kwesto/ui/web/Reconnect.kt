@@ -3,6 +3,7 @@ package de.kwesto.ui.web
 import android.os.SystemClock
 import android.webkit.WebView
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -188,7 +189,7 @@ internal fun CertificateDialog(onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
         PixelCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
             Text(stringResource(R.string.error_certificate), style = MaterialTheme.typography.bodyMedium, color = Kwesto.colors.text)
-            PixelButton(stringResource(R.string.about_close), onClose, Modifier.fillMaxWidth())
+            PixelButton(stringResource(R.string.about_close), onClose, Modifier.padding(top = 16.dp).fillMaxWidth())
         }
     }
 }
