@@ -253,7 +253,7 @@ class KwestoServer(
             val body = JSONObject().put("done", true).apply { if (day != null) put("day", day) }.toString()
             val response = request("$origin/api/quests/$quest/check", body = body, cookie = cookie, quick = true)
             when {
-                response.noServer -> CheckOffAnswer(CheckOff.OFFLINE)
+                response.noServer || response.cantSave -> CheckOffAnswer(CheckOff.OFFLINE)
                 response.status == 200 -> CheckOffAnswer(CheckOff.DONE, earnedXp(response.json))
                 response.error == "error.day_over" -> CheckOffAnswer(CheckOff.DAY_OVER)
                 else -> CheckOffAnswer(CheckOff.FAILED)   // logged out, day closed, quest gone: the page shows why
@@ -300,7 +300,7 @@ class KwestoServer(
             val body = JSONObject().apply { if (undo) put("undo", true) else if (id != null) put("tap", id) }.toString()
             val response = request("$origin/api/quests/$quest/tap", body = body, cookie = cookie, quick = true)
             when {
-                response.noServer -> TapAnswer(TapResult.OFFLINE)
+                response.noServer || response.cantSave -> TapAnswer(TapResult.OFFLINE)
                 response.status == 200 -> TapAnswer(
                     TapResult.DONE, tapBadge(response.json),
                     response.json?.optJSONObject("habit")?.let { runCatching { parseHabitItem(it) }.getOrNull() },
@@ -406,6 +406,11 @@ class KwestoServer(
         val noServer: Boolean get() = noServer(status, json)
         /** The same as a reason for the login screen: "HTTP 502". */
         val gone: Unreachability get() = Unreachability.Other("HTTP $status")
+        /**
+         * Kwesto is there but can't write, its disk is full for example (server 0.16+). Nothing of the call was saved, so a
+         * tick or tap can wait for better times just like without a server.
+         */
+        val cantSave: Boolean get() = error == "error.disk_full" || error == "error.cant_save"
         /** Kwesto itself said yes. */
         val ok: Boolean get() = status == 200 && !noServer
         val sessionCookie: String? get() = findSessionCookie(setCookies)

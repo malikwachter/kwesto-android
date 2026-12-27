@@ -43,6 +43,28 @@ fun noServer(status: Int, json: JSONObject?): Boolean = when {
 fun offlineRetryDelay(attempt: Int): Long =
     (OFFLINE_RETRY_FIRST_MS shl attempt.coerceIn(0, 6)).coerceAtMost(OFFLINE_RETRY_MAX_MS)
 
+/**
+ * Counts the tries for [offlineRetryDelay]. "Back" doesn't always last: with a slow server the page starts from its stored
+ * copy after 5 seconds (server 0.16+) and is offline again at once, although the server answers. Then the count goes on,
+ * or the page would load anew every few seconds under the player's fingers. Times: any clock that only goes on.
+ */
+class OfflineRetries {
+    private var attempt = 0
+    private var backAt: Long? = null
+
+    /** The server can't be reached (any more). */
+    fun lost(now: Long) {
+        val back = backAt
+        if (back != null && now - back >= OFFLINE_RETRY_MAX_MS) attempt = 0
+        backAt = null
+    }
+
+    /** The server can be reached again, whoever noticed it: the app or the page. */
+    fun back(now: Long) { backAt = now }
+
+    fun nextDelay(): Long = offlineRetryDelay(attempt++)
+}
+
 const val OFFLINE_RETRY_FIRST_MS = 3_000L
 const val OFFLINE_RETRY_MAX_MS = 60_000L
 

@@ -1,5 +1,6 @@
 package de.kwesto.ui.web
 
+import android.os.SystemClock
 import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,9 +19,9 @@ import de.kwesto.data.CheckResult
 import de.kwesto.data.KwestoServer
 import de.kwesto.data.AccountSettings
 import de.kwesto.data.HeroCard
+import de.kwesto.data.OfflineRetries
 import de.kwesto.data.Reach
 import de.kwesto.data.heroNow
-import de.kwesto.data.offlineRetryDelay
 import de.kwesto.data.queueDoneScript
 import de.kwesto.reminders.CheckQueueing
 import de.kwesto.ui.theme.Kwesto
@@ -141,11 +142,12 @@ internal fun rememberPullRefresh(
     swipe.setOnRefreshListener { if (connection.reach.ok && !connection.noGame) webView.reload() else tryAgain() }
     // By itself now and then, while the game is in front.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val retries = remember(webView) { OfflineRetries() }
     LaunchedEffect(webView, connection.reach.ok, connection.loadFailed) {
-        if (connection.reach.ok && !connection.loadFailed) return@LaunchedEffect
-        var attempt = 0
+        if (connection.reach.ok && !connection.loadFailed) return@LaunchedEffect retries.back(SystemClock.elapsedRealtime())
+        retries.lost(SystemClock.elapsedRealtime())
         while (true) {
-            delay(offlineRetryDelay(attempt++))
+            delay(retries.nextDelay())
             lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
             if (backOnline()) return@LaunchedEffect
         }

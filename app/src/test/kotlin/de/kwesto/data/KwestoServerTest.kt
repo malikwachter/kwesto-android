@@ -205,6 +205,19 @@ class KwestoServerTest {
         assertEquals(ExportFetch.Failed, server.export(origin, login))
     }
 
+    /** The server's disk is full: it answers, but saves nothing. A tick or tap waits, a new one and one that waits already. */
+    @Test
+    fun aServerThatCantSaveLosesNothing() = runBlocking {
+        val login = "kw_session=x"
+        for (key in listOf("error.disk_full", "error.cant_save")) {
+            for (path in listOf("check", "tap")) answers["/api/quests/7/$path"] = Triple(500, error(key), null)
+            assertEquals(key, CheckOff.OFFLINE, server.checkOff(origin, login, 7, "2026-12-27").result)
+            assertEquals(key, TapResult.OFFLINE, server.tap(origin, login, 7, id = "id-1").result)
+            assertEquals(key, QueueSend.NoServer, server.queuedCheck(origin, login, QueuedCheck(7, "2026-12-27")))
+            assertEquals(key, QueueSend.NoServer, server.queuedTap(origin, login, QueuedTap(7, "2026-12-27", "id-1")))
+        }
+    }
+
     /** Too old, but the admin could still mark that day as an outage day: the tick or tap keeps waiting. */
     @Test
     fun aTickForADayThatMayStillCountKeepsWaiting() = runBlocking {

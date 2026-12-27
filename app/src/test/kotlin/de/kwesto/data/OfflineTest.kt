@@ -66,6 +66,23 @@ class OfflineTest {
         assertEquals(OFFLINE_RETRY_FIRST_MS, offlineRetryDelay(-1))
     }
 
+    /** A slow server: "back" and offline again right after each new load must not reload the page every few seconds. */
+    @Test
+    fun aServerBackForAMomentDoesNotStartTheCountAnew() {
+        val retries = OfflineRetries()
+        retries.back(0)
+        retries.lost(1_000)
+        assertEquals(OFFLINE_RETRY_FIRST_MS, retries.nextDelay())
+        retries.back(4_000)
+        retries.lost(9_000)
+        assertEquals(2 * OFFLINE_RETRY_FIRST_MS, retries.nextDelay())
+        retries.lost(15_000)   // still gone (the page itself failed to load, too): goes on as well
+        assertEquals(4 * OFFLINE_RETRY_FIRST_MS, retries.nextDelay())
+        retries.back(30_000)
+        retries.lost(30_000 + OFFLINE_RETRY_MAX_MS)   // it was really back: soon again
+        assertEquals(OFFLINE_RETRY_FIRST_MS, retries.nextDelay())
+    }
+
     @Test
     fun todayOnlyTheTime() {
         assertEquals("09:12", offlineSince(at(20, 9, 12), at(20, 10, 0), zone, Locale.GERMAN))

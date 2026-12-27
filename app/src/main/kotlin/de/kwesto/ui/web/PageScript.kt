@@ -223,5 +223,7 @@ internal const val PAGE_SCRIPT = """
 /**
  * The server answers again, but a popup is open in the page: no reload. The page asks once by
  * itself, through PAGE_SCRIPT's watched fetch, so it knows too and reports "reach" again on the next gap.
+ * X-Kwesto-Wait (server 0.16+): the service worker waits for the real answer, a stored one would say "offline" again.
  */
-internal const val PROBE_SCRIPT = """globalThis.fetch("/api/logged-in", { cache: "no-store" }).catch(() => {});"""
+internal const val PROBE_SCRIPT =
+    """globalThis.fetch("/api/logged-in", { cache: "no-store", headers: { "X-Kwesto-Wait": "1" } }).catch(() => {});"""

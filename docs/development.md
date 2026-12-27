@@ -74,7 +74,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `…/ui/web/Reconnect.kt` | pull to refresh around the WebView, finding the server again while offline | when the page reloads |
 | `…/ui/web/PetRefresh.kt`, `…/data/PullPet.kt` | the pet that hangs from the upper edge while pulling and loading; its steps, faces and pictures | how it moves |
 | `…/ui/web/PageScript.kt` | the script put into the page and what it reports to the app | new bridge messages |
-| `…/data/Offline.kt` | offline: whether an answer is Kwesto's own or a proxy's (`noServer`), the page's "reach" message, how often to ask the server again, the bar's "as of" time | retry timing, what counts as "no server" |
+| `…/data/Offline.kt` | offline: whether an answer is Kwesto's own or a proxy's (`noServer`), the page's "reach" message, how often to ask the server again (`OfflineRetries`), the bar's "as of" time | retry timing, what counts as "no server" |
 | `…/ui/web/OfflineBar.kt` | the slim bars above the game: offline (red), back online (turns green), pause day (gold) | look of the bars |
 | `…/data/CheckQueue.kt` | offline ticks: which game day it is offline (the app counts the day change on), when a tick may wait, which days the server doesn't take yet, the queue as text, the page's answer | the waiting rules |
 | `…/reminders/CheckQueueing.kt` | offline ticks and habit taps: keeping, sending (WorkManager once there is a network), the answers for the page | – |
@@ -228,6 +228,14 @@ ticks and taps wait. The rule is `noServer` in `data/Offline.kt`, once more in `
 without JSON, or a 404 or 5xx without Kwesto's error key (`{"error": "error.…"}`), didn't come from Kwesto. It needs
 nothing new from the server, so it works with every version. Other refusals (a proxy's 401 or 413) are none of that.
 At the login a 5xx says "can't be reached (HTTP 502)", not "no Kwesto server at this address".
+
+**A server that can't save** (its disk is full, 0.16+) answers every POST with 500 `error.disk_full` or `error.cant_save`,
+while everything can still be read. That is Kwesto's own answer, so no offline bar. Nothing of the call was saved: ticks and
+taps from the widgets and notifications wait like without a server (`cantSave` in `data/KwestoServer.kt`).
+
+**A slow server:** from 0.16 on a starting page gets its stored copy after 5 seconds without an answer, which counts as
+offline. The app then finds the server and loads the page again. `OfflineRetries` keeps counting if that didn't last a
+minute, so a slow server doesn't reload the page every few seconds.
 
 New app features that show in the page should go the same way: the page asks what the app can do
 and draws its own parts, the app answers through the bridge.
