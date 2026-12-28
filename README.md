@@ -1,65 +1,99 @@
+<div align="center">
+
+<img src="fastlane/metadata/android/en-US/images/icon.png" width="128" height="128" alt="The app's icon: Kwesto's pixel hero">
+
 # Kwesto for Android
 
-The Android app for [Kwesto](#the-server), the gamified to-do app you host yourself.
-Log in to your own Kwesto server once, natively, and play the game as if it were part of the phone.
+**The pixel RPG for your to-dos, at home on your phone.**<br>
+Widgets, reminders without Google, offline ticks. For your own Kwesto server.
+
+[![Release](https://img.shields.io/github/v/release/malikwachter/kwesto-android?style=flat-square&label=release&labelColor=2e1117&color=ffc53d)](https://github.com/malikwachter/kwesto-android/releases/latest)
+[![Tests](https://img.shields.io/github/actions/workflow/status/malikwachter/kwesto-android/test.yml?branch=main&style=flat-square&label=tests&labelColor=2e1117)](https://github.com/malikwachter/kwesto-android/actions/workflows/test.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-ffc53d?style=flat-square&labelColor=2e1117)](LICENSE)
+[![Android 8 or newer](https://img.shields.io/badge/android-8%2B-3fcfae?style=flat-square&labelColor=2e1117)](#install)
+[![Trackers: none](https://img.shields.io/badge/trackers-none-ffc53d?style=flat-square&labelColor=2e1117)](#how-it-works)
+[![Kwesto server](https://img.shields.io/github/v/release/malikwachter/kwesto?style=flat-square&label=server&labelColor=2e1117&color=3fcfae)](https://github.com/malikwachter/kwesto)
+
+[Features](#features) · [Install](#install) · [The server](#the-server) · [How it works](#how-it-works) · [Development](docs/development.md)
+
+</div>
 
 ## Features
 
-- Native login: enter your server's address, then your name and password
-- Checks the address first: is a Kwesto server there, which version does it run
-- Create a new account right in the app, if the server's admin allows sign-up
-- Two-factor login: asks for the 6-digit code from your authenticator app (or a recovery code), if your account has it switched on
-- The game itself is the server's own page, logged in, always the version your server runs
-- Up to 6 accounts on one phone, also on different servers; one of them plays, you switch in ⚙, with a server from v0.15
-- The look follows the server: the status bar takes the page's color scheme
-- Import and export of your game work like in the browser
-- Battles vibrate (boss hit, critical hit, level-up, new badge; switch in ⚙) and keep the screen on, with a server from v0.7; full screen during a fight with a server from v0.15
-- Long press on the icon: "New quest", "New idea", "Today", "Battle"; share text or a link to Kwesto to fill in a new quest or idea (you confirm it), with a server from v0.8 (ideas: v0.15)
-- Share a project's tasks as text to any other app, with a server from v0.15
-- The app icon in your color scheme's color, if you switch it on (switch needs a server from v0.14)
-- Quick Settings tile "New quest"
-- Rest time and boost time in the hero widget and the lasting notification
-- Links in quest notes open in your browser, the back button works in the page and closes its popups first
-- Reminders as notifications, without Google push: evening, morning summary (with today's calendar), dailies, deadlines, the battle and its result; "Done" and "Later" right in the notification; each kind can be switched off in ⚙
-- A lasting notification "right now" with what's next today, if you want it
-- More notifications: a new badge (shared as a pixel picture), enough gold for your savings goal, a random encounter waiting
-- Home screen widgets: "Right now" (check quests off), "Hero" (level, HP, gold, pet), "Pet" (your pet on its meadow, tap it), "Pet & boss" (the quest page's stage, with a server from v0.14), "Boss & encounter" (today's boss, threatened hits, time to the battle, the waiting encounter), "Habits" (tap habits from the home screen, also offline), "Streak" and "Project" (its wall and the days left; both with a server from v0.15)
-- Daily backup into a folder you pick (e.g. one Syncthing shares), the last 7 days stay. The file is not encrypted and holds your whole game (with the mood logbook if you use it): a folder that another app syncs takes it off the phone
-- Offline: ticks wait without a network and are sent later for their own day; pull down to refresh, a slim bar while the server can't be reached
-- Optional app lock: fingerprint, face or the phone's PIN when opening the game, with a server from v0.12
-- Logging out in ⚙ (or a login that ran out) brings you back to the native login
-- German and English; follows your game's colour scheme (the phone's dark or light mode before the first login)
-- Servers in your home network work too (Android 17 asks for the local network permission)
-- Small: one APK of about 3 MB, no trackers, no Google services, ready for F-Droid
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/img/feature-widgets.png" height="84" alt=""><br>
+      <b>Widgets</b><br>
+      Nine for your home screen: check quests off, tap habits, watch your pet and tonight's boss.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/img/feature-reminders.png" height="84" alt=""><br>
+      <b>Reminders</b><br>
+      Notifications without Google push, for dailies, deadlines and the battle. "Done" and "Later" right in them.
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/img/feature-offline.png" height="84" alt=""><br>
+      <b>Offline</b><br>
+      No network? Your ticks wait and are sent later, each for its own day.
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/img/feature-login.png" height="84" alt=""><br>
+      <b>Native login</b><br>
+      Two-factor codes, up to six accounts, and a lock by fingerprint or PIN if you want one.
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/img/feature-phone.png" height="84" alt=""><br>
+      <b>Part of the phone</b><br>
+      Shortcuts on the icon, share a text into a new quest, a Quick Settings tile, battles that vibrate.
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/img/feature-small.png" height="84" alt=""><br>
+      <b>Small and private</b><br>
+      One APK of about 3 MB. No trackers, no Google services.
+    </td>
+  </tr>
+</table>
+
+Everything else it can do: [all features](docs/features.md).
 
 ## Install
 
-Download the APK from the latest release and open it on your phone.
-To get updates automatically, add this repository's address to [Obtainium](https://obtainium.imranr.dev/).
+The recommended way is **[Obtainium](https://obtainium.imranr.dev/)**: it installs the app straight from this repository's
+releases and keeps it up to date. Add an app there and paste this address:
+
+```
+https://github.com/malikwachter/kwesto-android
+```
+
+Or download the APK from the [latest release](https://github.com/malikwachter/kwesto-android/releases/latest) and open it on your phone.
 
 Requirements: Android 8 or newer, and a Kwesto server reachable over **HTTPS**. A certificate from your own
 CA works once that CA is installed on the phone (Android settings → Security → Encryption & credentials).
 
+Rather build it yourself? With JDK 21 and the Android SDK it is one line, more in [development](docs/development.md):
+
+```bash
+./gradlew assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
+```
+
 ## The server
 
-The app is a client only: it needs a running Kwesto server (self-hosted, as a container).
-How to host one is described in the server's README.
+The app is a client only: it needs a running **[Kwesto server](https://github.com/malikwachter/kwesto)**, which you host yourself
+as a small container. Its README has the quick start. Older servers work too: what a server can't do yet, the app leaves out.
 
 ## How it works
 
-```
-Native login ──POST /api/login──► Kwesto server
-     │ cookie into the WebView's cookie store
-     ▼
-WebView ──► the server's page (the whole game)
-     └─ small bridge: logged out, page color, file export ──► the app
-```
+You log in natively, once. From then on the game is your server's own page, always in the version your server runs,
+and the app adds what a browser can't: widgets, notifications, shortcuts, offline ticks.
 
-The app never stores your password. The login is the server's own cookie, kept in the WebView like
-in a browser; logging out of this device in ⚙ ends it on the server too.
+No trackers, no ads, no Google services: the app only talks to the server you enter. It never stores your password.
+The login is the server's own cookie, kept in the WebView like in a browser; logging out of this device in ⚙ ends it on the server too.
 
-Development, building and releases: [docs/development.md](docs/development.md)
+## More
 
-## License
+[All features](docs/features.md) · [Development and building](docs/development.md) · [Releases](https://github.com/malikwachter/kwesto-android/releases) · [Kwesto server](https://github.com/malikwachter/kwesto)
 
-[GPL-3.0-or-later](LICENSE)
+<sub>Kwesto for Android is free software under the [GNU General Public License v3.0 or later](LICENSE).</sub>
