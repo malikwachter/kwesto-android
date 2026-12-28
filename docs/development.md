@@ -171,7 +171,7 @@ so the server lists them as one device in ⚙, named after the model ("Kwesto Ap
 | `app/src/main/res/values*/strings.xml` | **all visible texts**, English and German | wording, new languages |
 | `app/src/androidTest/` | device tests: `DeviceTest.kt` (what all of them need), `WidgetHostTest.kt` (the same for widgets), `PracticeServer.kt` (the stand-in server), one file per topic | a screen, notification or widget changes |
 | `tools/icon.py` | makes from the pixel hero: the launcher icon (usual and one per scheme), the small symbols (notifications, the tile "New quest"), the start screen's hero and its themes (colors read from `Theme.kt`) | change one of them, or a scheme's background |
-| `docs/img/` | the README's pictures: one per key feature, and `screens.png` (three phone screenshots side by side, from `fastlane/…/phoneScreenshots/`). Made by the server repository's `tools/readme_images.js`, because the sprites live there. Run in the server's folder: `deno run --allow-read --allow-write tools/readme_images.js --app ../kwesto-android` | never by hand |
+| `docs/img/` | the README's pictures: one per key feature, and `screens.png`, three phones side by side. For now only its middle phone is a screenshot (the demo game); the home screen and the notifications are drawn after the app, with its own texts and colors. Three real screenshots in `fastlane/…/phoneScreenshots/` replace it, with the same command. Made by the server repository's `tools/readme_images.js`, because the sprites live there. Run in the server's folder: `deno run --allow-read --allow-write tools/readme_images.js --app ../kwesto-android` | never by hand |
 | `README.md`, `docs/features.md` | the README is the short front page (six key features, install); every feature has its line in `docs/features.md` | a new feature: `docs/features.md`; the README only if it changes one of the six |
 | `gradle/libs.versions.toml` | all versions of libraries and plugins | updates |
 | `.github/workflows/` | tests on every push, release on every version tag or by hand | CI and releases |
@@ -921,7 +921,7 @@ The app is built to be accepted by F-Droid:
 - Only free libraries (AndroidX, Jetpack Compose, Kotlin coroutines), from Google's Maven and Maven Central. No Google Play Services, Firebase, ML Kit, crash reporting or analytics. New libraries must keep it that way.
 - No dependency metadata blob in the APK (`dependenciesInfo` off), no network access besides the server the player enters.
 - `versionName` and `versionCode` are written out in `app/build.gradle.kts`, so F-Droid's update check (tags) can read them.
-- Store texts, icon and changelogs live in `fastlane/metadata/android/` (`en-US`, `de-DE`); `tools/icon.py` also makes the store icon. Screenshots go to `images/phoneScreenshots/`: `1-widgets.png`, `2-game.png`, `3-notifications.png` (a store shows them in this order; the README's large picture is put together from these three).
+- Store texts, icon and changelogs live in `fastlane/metadata/android/` (`en-US`, `de-DE`); `tools/icon.py` also makes the store icon. Screenshots go to `images/phoneScreenshots/`: `1-widgets.png`, `2-game.png`, `3-notifications.png` (a store shows them in this order). None are taken yet; once they are, the README's large picture is put together from them.
 - Release builds are meant to be reproducible: the same source gives the same APK, so F-Droid can publish it with our signature.
 
 ## Android 17: local network

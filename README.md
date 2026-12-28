@@ -16,6 +16,8 @@ Widgets, reminders without Google, offline ticks. For your own Kwesto server.
 
 [Features](#features) · [Install](#install) · [The server](#the-server) · [How it works](#how-it-works) · [Development](docs/development.md)
 
+<img src="docs/img/screens.png" width="830" alt="The app on three phones: widgets on the home screen, the game, and its notifications">
+
 </div>
 
 ## Features
